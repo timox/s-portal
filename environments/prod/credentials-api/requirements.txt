@@ -5,6 +5,6 @@ cryptography~=44.0.3
 gunicorn~=23.0.0
 requests~=2.34.2
 # dns-check (routes/portal_apps.py) : resolution A contre un NS impose
-dnspython~=2.7.0
+dnspython~=2.9.2
 markdown~=3.7
 bleach~=6.4.0
