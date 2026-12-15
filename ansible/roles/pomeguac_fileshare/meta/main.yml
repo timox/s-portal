@@ -1,0 +1,4 @@
+---
+# Dépendances meta minimales (principe 4). Le playbook inclut explicitement
+# pomeguac_config (rend le .env avec FILESHARE_*) avant ce rôle.
+dependencies: []

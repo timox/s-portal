@@ -1,0 +1,36 @@
+---
+# =============================================================================
+# pomeguac_guacamole_filetransfer_ext — defaults
+# =============================================================================
+# Extension custom Guacamole "Secure File Transfer" : depot de fichiers dans un
+# staging local scanne par antivirus, mise a disposition dans le drive une fois
+# "clean". Pas d'API externe, pas d'OIDC autonome (auth implicite via session
+# Guacamole).
+#
+# Build Maven sur GitHub Actions
+# (.github/workflows/build-filetransfer-extension.yml) dans un container
+# maven:3.9-eclipse-temurin-17. Le JAR est publie sur une release rolling
+# `guacamole-filetransfer-ext-latest`. Ce role fetch le JAR (priorite build
+# local dist/, fallback GitHub release) + restart guacamole-web.
+#
+# Pas de Maven/JDK sur le controleur Ansible ni dans l'EE AWX.
+# =============================================================================
+
+# URL du JAR sur la GitHub release rolling
+pomeguac_guacamole_filetransfer_ext_download_url: "https://github.com/{{ pomeguac_github_repository }}/releases/download/guacamole-filetransfer-ext-latest/guacamole-filetransfer.jar"
+
+# Destination sur la VM cible (mount docker extensions-extra)
+pomeguac_guacamole_filetransfer_ext_dest_dir: "/data/guacamole/extensions"
+pomeguac_guacamole_filetransfer_ext_dest_name: "guacamole-filetransfer.jar"
+
+# Forcer le re-download meme si le JAR existe deja
+# Utile apres un rebuild GitHub Actions pour appliquer la nouvelle version.
+# -e pomeguac_guacamole_filetransfer_ext_rebuild=true
+pomeguac_guacamole_filetransfer_ext_rebuild: false
+
+# Redemarrer guacamole-web apres deploy du JAR (pour recharger l'extension)
+pomeguac_guacamole_filetransfer_ext_restart: true
+
+# Conteneur guacamole-web a redemarrer quand le JAR change. Surcharge par chaque
+# instance Guacamole qui embarque l'extension (ex : bastion-guac-web sur .90).
+pomeguac_guacamole_filetransfer_ext_container: "guacamole-web"

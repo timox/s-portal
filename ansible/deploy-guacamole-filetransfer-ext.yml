@@ -1,0 +1,51 @@
+---
+# =============================================================================
+# deploy-guacamole-filetransfer-ext.yml — Extension Guacamole Secure File
+# Transfer
+# =============================================================================
+#
+# Playbook AUTONOME pour l'extension de transfert de fichiers securise dans
+# Guacamole (staging scanne AV -> drive). Separe de deploy-guacamole.yml pour
+# permettre d'iterer sur l'extension sans redeployer la stack.
+#
+# Ce playbook :
+#   1. Fetch le JAR (build local dist/ ou fallback GitHub release rolling
+#      guacamole-filetransfer-ext-latest)
+#   2. Copie le JAR vers /data/guacamole/extensions/guacamole-filetransfer.jar
+#      sur la VM cible
+#   3. Redemarre guacamole-web pour recharger l'extension (si JAR change)
+#
+# La VM cible est soit la VM principale (pomeguac), soit le satellite
+# guacamole (pomeguac_guacamole). Utiliser --limit pour cibler explicitement.
+# Le Guacamole du navigateur confine (.90) recoit l'extension par son propre
+# role (pomeguac_bastion_guac), avec les partages CIFS staging/drive/quarantine.
+#
+# Usage :
+#   ansible-playbook ansible/deploy-guacamole-filetransfer-ext.yml \
+#     -i ansible/inventory/hosts.yml --limit portal-sat1.example.lan
+#
+#   # Forcer un re-download apres rebuild GitHub Actions :
+#   ansible-playbook ansible/deploy-guacamole-filetransfer-ext.yml \
+#     -i ansible/inventory/hosts.yml --limit portal-sat1.example.lan \
+#     -e pomeguac_guacamole_filetransfer_ext_rebuild=true
+#
+# Prerequis :
+#   - guacamole-web deploye sur la cible (pomeguac_guacamole ou pomeguac)
+#   - guacamole.properties.j2 deja rendu avec la section filetransfer-* et
+#     `filetransfer` dans extension-priority (fait par pomeguac_guacamole)
+#   - Volumes /staging (rw), /drive (ro), /quarantine (ro) montes dans
+#     guacamole-web (environments/prod/guacamole/docker-compose.yml)
+# =============================================================================
+
+- name: Deploy Guacamole Secure File Transfer extension
+  hosts: pomeguac:pomeguac_guacamole
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  roles:
+    - role: pomeguac_guacamole_filetransfer_ext
+      tags:
+        - filetransfer-ext

@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# pomeguac_oidcwarden role defaults
+# =============================================================================
+# OIDCWarden is a Vaultwarden fork with advanced OIDC/SSO support.
+# This role deploys the service via docker compose using the project's
+# existing environments/prod/oidcwarden/docker-compose.yml and .env file.
+#
+# Activate deployment by setting pomeguac_deploy_oidcwarden: true
+# (defined in group_vars/all/main.yml).
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project base directory
+# Defaults to the global pomeguac_project_dir (set in group_vars/all/main.yml).
+# Override here if this service lives in a different location.
+# -----------------------------------------------------------------------------
+pomeguac_oidcwarden_project_dir: "{{ pomeguac_project_dir }}"
+
+# -----------------------------------------------------------------------------
+# Service version
+# -----------------------------------------------------------------------------
+# Filet de securite : l'INVENTAIRE fait foi (group_vars/all/main.yml).
+# Aligne le 23/08/2026 sur la version reellement deployee, un defaut perime
+# induisant en erreur quiconque lit le role sans lire l'inventaire.
+pomeguac_oidcwarden_version: "v2026.10.1-1"
+
+# -----------------------------------------------------------------------------
+# Network configuration
+# -----------------------------------------------------------------------------
+pomeguac_oidcwarden_port: 8222
+
+# -----------------------------------------------------------------------------
+# OIDC / SSO settings
+# -----------------------------------------------------------------------------
+pomeguac_oidcwarden_client_id: vaultwarden
+
+# SSO-only mode: disables non-SSO login when true
+pomeguac_oidcwarden_sso_only: false
+
+# Roles mapping from OIDC token
+pomeguac_oidcwarden_roles_enabled: true
+pomeguac_oidcwarden_roles_token_path: "/resource_access/vaultwarden/roles"
+
+# Organisation provisioning from OIDC groups
+pomeguac_oidcwarden_orgs_enabled: true
+pomeguac_oidcwarden_orgs_revocation: true
+pomeguac_oidcwarden_orgs_token_path: "/groups"
+
+# -----------------------------------------------------------------------------
+# Registration settings
+# -----------------------------------------------------------------------------
+pomeguac_oidcwarden_signups_allowed: false
+pomeguac_oidcwarden_invitations_allowed: true
+
+# -----------------------------------------------------------------------------
+# Data directory on the host (mounted into the container)
+# -----------------------------------------------------------------------------
+pomeguac_oidcwarden_data_dir: /data/vaultwarden

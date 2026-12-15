@@ -1,0 +1,15 @@
+{
+  "name": "pomeguac-portal-front",
+  "private": true,
+  "description": "Front du portail (scripts globaux window.X). package.json = outillage dev uniquement (lint code mort). Le build image = Dockerfile.web + build-front.js.",
+  "scripts": {
+    "lint": "eslint --config eslint.config.mjs www"
+  },
+  "devDependencies": {
+    "@babel/core": "^7",
+    "@babel/eslint-parser": "^7",
+    "@babel/preset-react": "^7",
+    "eslint": "^9",
+    "eslint-plugin-react": "^7"
+  }
+}

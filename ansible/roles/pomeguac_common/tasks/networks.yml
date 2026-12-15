@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# Create Docker bridge networks — local to this host only.
+#
+# MULTI-VM PRINCIPLE:
+#   Each host creates only the networks listed in pomeguac_docker_networks.
+#   The default value (in defaults/main.yml) covers all networks for a
+#   single-VM deployment. In multi-VM scenarios, override this variable
+#   per host group (group_vars/<group>.yml) so each VM only creates the
+#   networks its services actually need.
+#
+#   Example — a dedicated Guacamole VM would set:
+#     pomeguac_docker_networks:
+#       - guacamole-net
+#       - prod_apps-net     # if HAProxy routes to it
+#
+#   Communication between VMs goes via physical IP/hostname through the
+#   pomeguac_*_backend_host variables — no cross-host Docker networking.
+# =============================================================================
+
+- name: Create Docker bridge networks on this host
+  community.docker.docker_network:
+    name: "{{ item }}"
+    driver: bridge
+    state: present
+  loop: "{{ pomeguac_docker_networks }}"
+  loop_control:
+    label: "{{ item }}"

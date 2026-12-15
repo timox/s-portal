@@ -1,0 +1,50 @@
+---
+# =============================================================================
+# deploy-antibot.yml — Deploiement autonome du service anti-bot (coeur)
+# =============================================================================
+#
+# Playbook AUTONOME : deploie `antibot` + `antibot-redis` sur le coeur, interne
+# a pomeguac-net. Ne touche ni HAProxy ni oauth2-proxy ni l'agent.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois
+#   - pomeguac_deploy_antibot: true dans l'inventaire
+#   - OpenBao joignable depuis le controleur avec l'AppRole d'ecriture
+#     (pomeguac_openbao_write_approle_*) : les secrets vivent dans apps/antibot
+#   - image ghcr.io/<owner>/pomeguac/antibot:<pomeguac_release_version>
+#     publiee par release.yml
+#
+# Apres le premier deploiement, repasser l'agent du coeur (capability
+# app:antibot), la route HAProxy et api-v2 :
+#   ansible-playbook ansible/deploy-core.yml --tags haproxy,agent
+#
+# Usage :
+#   ansible-playbook ansible/deploy-antibot.yml
+#   ansible-playbook ansible/deploy-antibot.yml -e pomeguac_antibot_recreate=always
+# =============================================================================
+
+- name: Deploy anti-bot service
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source unique de verite) vers la cible +
+    # rendu du .env (DEPLOY_ANTIBOT pour les capabilities du portail). Sans
+    # cette etape les modifs cote controleur ne se propagent pas -> drift.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_antibot
+      tags:
+        - antibot
+        - deploy

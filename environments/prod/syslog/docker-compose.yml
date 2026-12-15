@@ -1,0 +1,42 @@
+# =============================================================================
+# SYSLOG - Collecteur de logs centralise (rsyslog)
+# =============================================================================
+# Recoit les logs depuis :
+#   - ESET PROTECT (via NXLog sur les endpoints)
+#   - Services internes Docker (driver syslog)
+#   - Equipements reseau (firewalls, switches)
+#
+# Ports exposes :
+#   - TCP/514  : Syslog TCP (fiable, recommande)
+#   - UDP/514  : Syslog UDP (compatibilite legacy)
+#   - TCP/1514 : Syslog TLS (chiffre, pour sources externes)
+# =============================================================================
+
+services:
+  syslog:
+    image: rsyslog/syslog_appliance_alpine:${RSYSLOG_VERSION:-8.2406}
+    container_name: syslog
+    profiles: ["syslog"]
+    restart: unless-stopped
+    ports:
+      - "${SYSLOG_TCP_PORT:-514}:514/tcp"
+      - "${SYSLOG_UDP_PORT:-514}:514/udp"
+      - "${SYSLOG_TLS_PORT:-1514}:1514/tcp"
+    volumes:
+      - ./config/rsyslog.conf:/etc/rsyslog.conf:ro
+      - ./config/eset.conf:/etc/rsyslog.d/eset.conf:ro
+      - ${SYSLOG_LOG_DIR:-/data/syslog/logs}:/var/log/remote
+      - ${DATA_DIR:-/data}/certs:/certs:ro
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD", "ls", "/var/run/rsyslogd.pid"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

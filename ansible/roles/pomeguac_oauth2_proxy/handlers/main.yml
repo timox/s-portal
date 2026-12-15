@@ -1,0 +1,20 @@
+---
+# =============================================================================
+# oauth2_proxy Role - Handlers
+# =============================================================================
+# Event-triggered tasks for restarting/reloading services
+
+# Les handlers utilisent 'docker restart <name>' plutot que docker_container
+# avec restart: true, car docker_container tente de (re)creer le container
+# s'il n'existe pas, ce qui exige 'image'. Or au premier deploiement les
+# handlers se declenchent avant la creation des containers -> erreur
+# 'Cannot create container when image is not specified'.
+# failed_when: false : si le container n'existe pas encore, le deploy suivant
+# le creera de toute facon.
+
+- name: restart oauth2-proxy
+  ansible.builtin.command:
+    cmd: "docker restart {{ oauth2_proxy_container_name }}"
+  changed_when: true
+  failed_when: false
+  throttle: 1

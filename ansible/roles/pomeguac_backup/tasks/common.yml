@@ -1,0 +1,33 @@
+---
+# Common tasks: check /save mounted + create base directories
+# Loaded for every scope (core, guacamole, linshare, oidcwarden, headscale, syncin).
+
+- name: Check that /save partition is mounted
+  ansible.builtin.stat:
+    path: /save
+  register: _pomeguac_save_stat
+  tags:
+    - backup
+    - run_backup
+
+- name: Warn if /save is not mounted (backups skipped)
+  ansible.builtin.debug:
+    msg: "/save n'est pas monté sur {{ inventory_hostname }} — configuration backup ignorée."
+  when: not (_pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir)
+  tags:
+    - backup
+    - run_backup
+
+- name: Ensure backup root + log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - "{{ pomeguac_backup_root_dir }}"
+    - "{{ pomeguac_backup_log_dir }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup

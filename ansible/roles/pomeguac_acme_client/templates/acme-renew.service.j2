@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=ACME renewal of {{ acme_cert.name }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/acme-renew-{{ acme_cert.name }}
+SyslogIdentifier=acme-renew-{{ acme_cert.name }}

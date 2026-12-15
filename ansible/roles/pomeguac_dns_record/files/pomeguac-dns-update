@@ -1,0 +1,49 @@
+#!/bin/bash
+# =============================================================================
+# pomeguac-dns-update : une mise à jour d'une zone DNS de l'AD, signée en GSS-TSIG.
+#
+#   pomeguac-dns-update set    <zone> <nom> <type> <valeur> [ttl]   remplace l'ensemble
+#   pomeguac-dns-update delete <zone> <nom> <type>                  supprime l'ensemble
+#   pomeguac-dns-update add    <zone> <nom> <type> <valeur> [ttl]   ajoute une valeur
+#   pomeguac-dns-update remove <zone> <nom> <type> <valeur>         retire une valeur
+#
+# Environnement (obligatoire) : DNS_UPDATE_SERVER (nom du DC, pour le SPN DNS/<nom>),
+# DNS_UPDATE_PRINCIPAL, DNS_UPDATE_KEYTAB (fichier), KRB5_CONFIG.
+# Le nom doit appartenir à la zone : refus sinon, avant tout contact avec l'AD.
+# Ticket Kerberos dans un cache temporaire, détruit en sortie.
+# Posé par roles/pomeguac_dns_record (client.yml) ; exécuté tel quel sur le contrôleur.
+# =============================================================================
+set -euo pipefail
+
+usage() { sed -n '4,7p' "$0" >&2; exit 2; }
+[ $# -ge 4 ] || usage
+: "${DNS_UPDATE_SERVER:?}" "${DNS_UPDATE_PRINCIPAL:?}" "${DNS_UPDATE_KEYTAB:?}" "${KRB5_CONFIG:?}"
+
+op=$1 zone=${2%.} name=${3%.} type=$4 value=${5:-} ttl=${6:-3600}
+zone=${zone,,} name=${name,,}
+case "$name" in
+  "$zone" | *".$zone") ;;
+  *) echo "pomeguac-dns-update : $name n'appartient pas à la zone $zone" >&2; exit 1 ;;
+esac
+case "$type" in
+  TXT)   rdata="\"$value\"" ;;
+  CNAME) rdata="${value%.}." ;;
+  A)     rdata=$value ;;
+  *) echo "pomeguac-dns-update : type $type non pris en charge (A, CNAME, TXT)" >&2; exit 2 ;;
+esac
+case "$op" in
+  set | add | remove) [ -n "$value" ] || usage ;;
+esac
+case "$op" in
+  set)    lines="update delete $name. $type"$'\n'"update add $name. $ttl $type $rdata" ;;
+  delete) lines="update delete $name. $type" ;;
+  add)    lines="update add $name. $ttl $type $rdata" ;;
+  remove) lines="update delete $name. $type $rdata" ;;
+  *) usage ;;
+esac
+
+ccache=$(mktemp)
+trap 'KRB5CCNAME="FILE:$ccache" kdestroy 2>/dev/null || true; rm -f "$ccache"' EXIT
+export KRB5CCNAME="FILE:$ccache"
+kinit -k -t "$DNS_UPDATE_KEYTAB" "$DNS_UPDATE_PRINCIPAL"
+printf 'server %s\nzone %s\n%s\nsend\n' "$DNS_UPDATE_SERVER" "$zone" "$lines" | nsupdate -g

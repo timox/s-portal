@@ -1,0 +1,66 @@
+---
+# =============================================================================
+# deploy-openbao.yml — Deploiement autonome de OpenBao (coffre de secrets)
+# =============================================================================
+#
+# Playbook AUTONOME : deploie OpenBao (fork open-source de Vault) sur la VM
+# satellite DÉDIÉE OpenBao (10.0.1.84), sans regenerer le core.
+#
+# OpenBao est l'autorite centrale des secrets/cles. Au 1er run le container
+# demarre descelle (Static Key auto-unseal) mais NON initialise : lancer
+# `bao operator init` une fois, hors Ansible (cf doc §9).
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois
+#   - pomeguac_openbao_unseal_key renseigne dans secrets.yml
+#     (openssl rand -base64 32)
+#
+# Variables heritees (group_vars) :
+#   pomeguac_domain                domaine principal
+#   pomeguac_openbao_version       version du container (defaut 2.4.1)
+#   pomeguac_openbao_hostname      hostname public (UI)
+#   pomeguac_openbao_data_dir      storage raft
+#
+# Usage :
+#   ansible-playbook ansible/deploy-openbao.yml
+#
+# Conception : environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md
+# Depuis AWX : template "Portail - Deploy OpenBao"
+# =============================================================================
+
+- name: Deploy OpenBao secrets vault
+  hosts: pomeguac_openbao
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_openbao: true
+    # Defense en profondeur : ce playbook cible un satellite. On pose le flag ici
+    # (en plus du group_var pomeguac_openbao.yml) pour que pomeguac_config ne
+    # deploie JAMAIS credentials-api ici, meme si le group_var manque
+    # (ex. inventaire AWX desynchronise). Cf roles/pomeguac_config/tasks/main.yml.
+    pomeguac_config_satellite_mode: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source unique de verite) vers la cible.
+    # Sans cette etape, les modifs cote 1.80 (docker-compose.yml, config HCL,
+    # .env) ne se propagent pas a la VM satellite -> drift.
+    # Cf docs/05-securite/MATRICE-FLUX.md et feedback_ansible_role_compose_sync.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_openbao
+      tags:
+        - openbao
+        - deploy
+

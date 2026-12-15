@@ -1,0 +1,1 @@
+../../../ansible/scripts/misc/generate-selfsigned-certs.sh

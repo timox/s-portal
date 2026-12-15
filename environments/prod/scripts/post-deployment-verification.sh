@@ -1,0 +1,1 @@
+../../../ansible/scripts/common/post-deployment-verification.sh

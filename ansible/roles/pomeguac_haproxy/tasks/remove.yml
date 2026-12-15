@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# Suppression HAProxy
+# =============================================================================
+
+- name: "HAProxy | Arrêt et suppression docker compose"
+  community.docker.docker_compose_v2:
+    project_src: "{{ haproxy_config_dir }}"
+    state: absent
+  tags: [haproxy, haproxy-deploy]
+  ignore_errors: true
+
+- name: "HAProxy | Suppression fichiers configuration (optionnel)"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ haproxy_config_file }}"
+    - "{{ haproxy_compose_file }}"
+    - "{{ haproxy_lua_dir }}"
+    - "{{ haproxy_config_dir }}"
+  tags: [haproxy]
+  when: haproxy_cleanup | default(false) | bool
+
+- name: "HAProxy | Log de suppression"
+  ansible.builtin.debug:
+    msg: "HAProxy supprimé"
+  tags: [haproxy]

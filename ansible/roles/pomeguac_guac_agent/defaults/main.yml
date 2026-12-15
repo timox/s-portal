@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# pomeguac_guac_agent role defaults
+# =============================================================================
+# Guac Agent: lightweight HTTP API for Guacamole RDP drive management
+# Handles purge operations + introspection of /data/guacamole/drive
+# =============================================================================
+
+# Feature flag: enable guac-agent deployment (default: false)
+pomeguac_deploy_guac_agent: false
+
+# HTTP server configuration
+pomeguac_guac_agent_port: 9098
+pomeguac_guac_agent_listen_addr: "0.0.0.0"
+
+# Data paths
+pomeguac_guac_agent_drive_path: "/data/guacamole/drive"
+pomeguac_guac_agent_script_path: "/data/guacamole/guac-agent.py"
+pomeguac_guac_agent_token_file: "/data/guacamole/guac-agent.token"
+pomeguac_guac_agent_log_dir: "/var/log/guacamole"
+
+# Scan ClamAV a la demande (vue utilisateur) : l'agent (hote, root) lance
+# clamdscan --stream DANS le conteneur scanner (qui monte /drive et atteint
+# clamd sur guacamole-net). La log est ecrite dans le dossier de l'utilisateur.
+pomeguac_guac_agent_scanner_container: "guacamole-drive-scanner"
+pomeguac_guac_agent_clamav_host: "guacamole-clamav"
+pomeguac_guac_agent_clamav_port: 3310
+pomeguac_guac_agent_drive_uid: 64200   # guacd : proprietaire des fichiers drive
+pomeguac_guac_agent_drive_gid: 64200
+
+# Upload utilisateur : on depose dans le STAGING (sas), pas directement dans le
+# drive -> le scanner existant analyse puis livre au drive si propre (airlock).
+pomeguac_guac_agent_staging_path: "/data/guacamole/staging"
+pomeguac_guac_agent_max_upload_bytes: 524288000   # 500 Mo
+
+# Public URL for credentials-api to reach this agent
+pomeguac_guac_agent_url: "http://10.0.1.86:9098"
+
+# Guac Agent token (secret, from inventaire — must be set in group_vars/all/secrets.yml)
+# Default placeholder (will fail if not overridden)
+pomeguac_guac_agent_token: "PLACEHOLDER-CHANGE-ME-IN-SECRETS-YML"

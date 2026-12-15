@@ -1,0 +1,635 @@
+  /api/applications:
+    get:
+      tags: [portal-apps]
+      operationId: portalListApplications
+      summary: Lister les applications du portail
+      description: >
+        [portal-api] Renvoie le tableau des applications persistées (id, name,
+        description, icon, url, color, groups, category, tags). Sert à peupler la
+        grille d'accueil ; le filtrage par groupes utilisateur est fait côté front.
+      x-alimentation:
+        source: Fichier /data/applications.json (DATA_DIR).
+        mecanisme: "Lecture + JSON.parse ; supporte l'ancien format (array) et le nouveau ({categories,applications}). [server.js:425-438]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Tableau des applications." }
+        '500': { description: "Erreur de lecture/parse du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    post:
+      tags: [portal-apps]
+      operationId: portalSaveApplications
+      summary: Remplacer la liste des applications (admin)
+      description: >
+        [portal-api] Persiste le tableau d'applications fourni. Admin requis
+        (groupe PORTAL_ADMIN_GROUP via isAdminRequest). Préserve les categories
+        existantes. Chaque application doit avoir au minimum id, name, url.
+      x-alimentation:
+        source: Corps de requête (array d'applications) écrit dans /data/applications.json.
+        mecanisme: "Validation (array + champs id/name/url), fusion avec categories, fs.writeFile. [server.js:634-683]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [id, name, url]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  url: { type: string }
+                  description: { type: string }
+                  icon: { type: string }
+                  color: { type: string }
+                  category: { type: string }
+                  groups: { type: array, items: { type: string } }
+                  tags: { type: array, items: { type: string } }
+      responses:
+        '200': { description: "Sauvegarde réussie ({success,count})." }
+        '400': { description: "Format invalide (pas un tableau, ou app sans id/name/url).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur d'écriture du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/categories:
+    get:
+      tags: [portal-apps]
+      operationId: portalListCategories
+      summary: Lister les catégories d'applications
+      description: >
+        [portal-api] Renvoie les catégories de regroupement des applications
+        (id, name, icon, color, description, order). Fallback sur les catégories
+        par défaut (admin, collab, monitoring, storage, dev, other) si absentes.
+      x-alimentation:
+        source: Champ categories de /data/applications.json, sinon DEFAULT_CATEGORIES.
+        mecanisme: "Lecture JSON ; en cas d'erreur, renvoie quand même DEFAULT_CATEGORIES (jamais 500). [server.js:578-592]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Tableau des catégories." }
+    post:
+      tags: [portal-apps]
+      operationId: portalSaveCategories
+      summary: Remplacer la liste des catégories (admin)
+      description: >
+        [portal-api] Persiste le tableau de catégories. Admin requis (groupe
+        PORTAL_ADMIN_GROUP via isAdminRequest). Préserve les applications existantes.
+      x-alimentation:
+        source: Corps de requête (array de catégories) écrit dans /data/applications.json.
+        mecanisme: "Validation (array), fusion avec applications, fs.writeFile. [server.js:595-631]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  icon: { type: string }
+                  color: { type: string }
+                  description: { type: string }
+                  order: { type: integer }
+      responses:
+        '200': { description: "Sauvegarde réussie ({success,count})." }
+        '400': { description: "Format invalide — tableau attendu.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur d'écriture du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/user:
+    get:
+      tags: [portal-identity]
+      operationId: portalGetUser
+      summary: Identité de l'utilisateur courant
+      description: >
+        [portal-api] Renvoie l'identité dérivée des headers injectés par
+        oauth2-proxy (authenticated, email, user, name, groups). Les groupes
+        sont parsés en CSV ou en tableau JSON.
+      x-alimentation:
+        source: Headers X-Forwarded-* / X-Auth-Request-* (oauth2-proxy via HAProxy).
+        mecanisme: "Lecture des headers email/user/groups/preferred-username, parsing des groupes. [server.js:441-483]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Identité de l'utilisateur authentifié." }
+        '401': { description: "Aucun header oauth2-proxy présent (non authentifié).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur serveur.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/config:
+    get:
+      tags: [portal-config]
+      operationId: portalGetConfig
+      summary: Configuration publique du portail
+      description: >
+        [portal-api] Renvoie le domaine, les groupes seed (superAdmin/users) et
+        le catalogue APPLICATIONS_CONFIG (seed dérivé des variables d'environnement).
+      x-alimentation:
+        source: Variables d'environnement (DOMAIN, PORTAL_ADMIN_GROUP, PORTAL_USER_GROUP, *_URL).
+        mecanisme: "Constantes calculées au boot depuis process.env. [server.js:486-500]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Configuration ({domain,groups,applications})." }
+        '500': { description: "Erreur serveur.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/capabilities:
+    get:
+      tags: [portal-admin]
+      operationId: portalGetCapabilities
+      summary: Descripteur dynamique des applications déployables (admin)
+      description: >
+        [portal-api] Descripteur dérivé des variables d'environnement (store =
+        .env rendu par Ansible depuis l'inventaire). Ancré sur les flags
+        DEPLOY_<APP> puis enrichi par convention <APP>_<PROP> (hostname, url,
+        backendHost/Port, oidcClientId, version). Secrets JAMAIS exposés
+        (deny SECRET/PASSWORD/TOKEN et suffixes *_KEY/*_PASS). Admin requis.
+      x-alimentation:
+        source: Variables d'environnement du conteneur (process.env).
+        mecanisme: "Scan des clés DEPLOY_* + suffixes CAP_PROPS, filtre isSecretEnvKey. [server.js:514-542]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Descripteur ({generatedFrom,domain,keycloakIssuer,apps})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur serveur.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/groups:
+    get:
+      tags: [portal-identity]
+      operationId: portalListGroups
+      summary: Lister les groupes AD référencés
+      description: >
+        [portal-api] Renvoie la liste triée et dédupliquée des groupes utilisés
+        dans les applications, augmentée des groupes seed (user + admin). Sert
+        aux sélecteurs de groupes côté admin.
+      x-alimentation:
+        source: Champ groups des applications de /data/applications.json + groupes seed.
+        mecanisme: "Lecture JSON, extraction Set des groupes, ajout SEED_USER/ADMIN_GROUP, tri. [server.js:545-575]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Tableau de noms de groupes." }
+        '500': { description: "Erreur de lecture du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/admin/haproxy-acl:
+    get:
+      tags: [portal-admin]
+      operationId: portalGetHaproxyAcl
+      summary: Matrice ACL/backends HAProxy (live, admin)
+      description: >
+        [portal-api] Lit le haproxy.cfg en vigueur et le parse en matrice de
+        contrôle d'accès : hosts (host_<name>), bypass OIDC natif (is_oidc_native),
+        groupes autorisés (<name>_authorized), règles deny 403, backends/servers,
+        règles d'auth/redirect et de rate limiting, plus une synthèse. Admin requis.
+        Dépend de `docker exec haproxy cat …` — échoue si le conteneur haproxy est absent.
+      x-alimentation:
+        source: Fichier /usr/local/etc/haproxy/haproxy.cfg dans le conteneur haproxy.
+        mecanisme: "execFile docker exec haproxy cat haproxy.cfg + parsing regex (ACL/backend/deny/rate). [server.js:717-861]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Matrice ACL ({rows,summary,cfg,routes,backends,auth_rules,rate_rules})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Lecture haproxy.cfg impossible (docker exec en échec).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/syslog/hosts:
+    get:
+      tags: [portal-logs]
+      operationId: portalSyslogHosts
+      summary: Lister les hôtes source des logs syslog (admin)
+      description: >
+        [portal-api] Renvoie les IPs source (sous-dossiers) des logs collectés
+        par le rsyslog central (UDP/514) sur le core, montés dans le conteneur.
+        Admin requis.
+      x-alimentation:
+        source: Répertoire /syslog-logs (montage du collecteur rsyslog du core).
+        mecanisme: "fs.readdir withFileTypes, filtre des sous-dossiers, tri. [server.js:870-879]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Liste des hôtes ({hosts})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur de lecture (montage /syslog-logs absent).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/syslog/hosts/{host}/containers:
+    get:
+      tags: [portal-logs]
+      operationId: portalSyslogContainers
+      summary: Lister les fichiers de log d'un hôte (admin)
+      description: >
+        [portal-api] Renvoie les noms de containers (fichiers .log sans extension)
+        pour un hôte donné. Validation stricte du paramètre host + protection
+        anti path-traversal (chemin canonique contenu dans /syslog-logs). Admin requis.
+      x-alimentation:
+        source: Répertoire /syslog-logs/<host>.
+        mecanisme: "Validation regex host, path.resolve + containment, fs.readdir, filtre *.log. [server.js:882-901]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string }, description: "IP/nom de l'hôte source (sous-dossier de /syslog-logs)." }
+      responses:
+        '200': { description: "Liste des containers ({host,containers})." }
+        '400': { description: "host invalide ou path traversal détecté.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur de lecture du répertoire.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/syslog/hosts/{host}/{container}:
+    get:
+      tags: [portal-logs]
+      operationId: portalSyslogTail
+      summary: Lire le log d'un container (tail JSON, ou SSE si ?follow) (admin)
+      description: >
+        [portal-api] Sans `follow` : renvoie les N dernières lignes en JSON
+        (tail -n, plafonné 5000). Avec `?follow=1` (ou `follow=true`) : flux SSE
+        (text/event-stream) alimenté par `tail -F`, heartbeat 25 s, fermeture sur
+        déconnexion client. Validation host/container + anti path-traversal. Admin requis.
+      x-alimentation:
+        source: Fichier /syslog-logs/<host>/<container>.log.
+        mecanisme: "execFile tail -n (mode JSON) ou spawn tail -F + res.write SSE (mode follow). [server.js:904-962]"
+      x-releve: "Flux SSE — en tension avec API-METHODE (pas de SSE dans l'API ; suivi temps réel = syslog centralisé). À trancher (Q4)."
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: host, in: path, required: true, schema: { type: string }, description: "IP/nom de l'hôte source." }
+        - { name: container, in: path, required: true, schema: { type: string }, description: "Nom du container (fichier .log)." }
+        - { name: tail, in: query, required: false, schema: { type: integer, default: 200 }, description: "Nombre de lignes (max 5000 en JSON, 1000 en SSE)." }
+        - { name: follow, in: query, required: false, schema: { type: string, enum: ['1', 'true'] }, description: "Active le flux SSE temps réel." }
+      responses:
+        '200': { description: "Mode JSON : {host,container,lines[]}. Mode follow : flux text/event-stream.", content: { application/json: {}, text/event-stream: {} } }
+        '400': { description: "host/container invalide ou path traversal détecté.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: "Fichier de log introuvable (mode JSON).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur serveur.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/admin/info:
+    get:
+      tags: [portal-admin]
+      operationId: portalAdminInfo
+      summary: Tableau de bord système (équivalent live de deploy --info) (admin)
+      description: >
+        [portal-api] Agrège l'état système : containers locaux, réseaux Docker,
+        certificat TLS wildcard (subject/issuer/expiration/empreinte + jours
+        restants), usage disque /data (du + df) et infos hôte (hostname, uptime,
+        kernel, version docker). Chaque sous-collecte est tolérante aux pannes
+        (helper safe). Admin requis.
+      x-alimentation:
+        source: docker ps/network ls, openssl sur cert /data/certs/wildcard.*.crt, du+df /data, commandes hôte.
+        mecanisme: "Promise.all de execFile (docker, openssl, sh -c 'du…/df…', sh -c hostname/uptime/uname). [server.js:980-1066]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Synthèse ({host,cert,disk,networks,containers,generatedAt})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur serveur.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/docker/containers:
+    get:
+      tags: [portal-docker]
+      operationId: portalDockerContainers
+      summary: Lister les containers Docker locaux (admin)
+      description: >
+        [portal-api] Renvoie les containers (name, status, image) triés par nom,
+        via `docker ps -a`. Admin requis. Dépend de l'accès au socket Docker.
+      x-alimentation:
+        source: Démon Docker local (docker ps -a).
+        mecanisme: "execFile docker ps -a --format, split tabulé, tri par nom. [server.js:1069-1090]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Tableau des containers ([{name,status,image}])." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur docker ps (socket Docker injoignable).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/docker/logs/{container}:
+    get:
+      tags: [portal-docker]
+      operationId: portalDockerLogs
+      summary: Stream des logs d'un container via SSE (admin)
+      description: >
+        [portal-api] Flux SSE (text/event-stream) des logs d'un container
+        (`docker logs --tail N --timestamps`, suivi `-f` actif par défaut, désactivable
+        avec `?follow=false`). Validation stricte du nom de container. Auto-fermeture
+        après 5 min en mode follow (anti épuisement CPU de dockerd). Admin requis.
+      x-alimentation:
+        source: Démon Docker local (docker logs).
+        mecanisme: "spawn docker logs -f --tail N --timestamps + res.write event-stream, timeout 5 min. [server.js:1096-1171]"
+      x-releve: "Flux SSE — en tension avec API-METHODE (pas de SSE dans l'API ; suivi temps réel = syslog centralisé). À trancher (Q4)."
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: container, in: path, required: true, schema: { type: string }, description: "Nom du container Docker." }
+        - { name: tail, in: query, required: false, schema: { type: integer, default: 100 }, description: "Nombre de lignes initiales (1–5000)." }
+        - { name: follow, in: query, required: false, schema: { type: string, enum: ['false'] }, description: "follow=false désactive le suivi temps réel." }
+      responses:
+        '200': { description: "Flux SSE des logs.", content: { text/event-stream: {} } }
+        '400': { description: "Nom de container invalide.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/tailscale/services:
+    get:
+      tags: [portal-vpn]
+      operationId: portalTailscaleServices
+      summary: Lister les services accessibles via VPN Headscale
+      description: >
+        [portal-api] Renvoie les services VPN, filtrés par groupes utilisateur
+        (mêmes groupes que les applications ; un service sans groupes ou marqué
+        'tous' est visible par tous). Retourne un tableau vide si le fichier est absent.
+      x-alimentation:
+        source: Fichier /data/tailscale-services.json (DATA_DIR).
+        mecanisme: "Lecture JSON, filtrage par header X-Forwarded-Groups ; ENOENT -> []. [server.js:1181-1212]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Tableau des services VPN visibles." }
+        '500': { description: "Erreur de lecture du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    post:
+      tags: [portal-vpn]
+      operationId: portalSaveTailscaleServices
+      summary: Remplacer la liste des services VPN (admin)
+      description: >
+        [portal-api] Persiste le tableau de services VPN. Admin requis (groupe
+        PORTAL_ADMIN_GROUP via isAdminRequest). Chaque service doit avoir id et name.
+      x-alimentation:
+        source: Corps de requête (array de services) écrit dans /data/tailscale-services.json.
+        mecanisme: "Validation (array + id/name), fs.writeFile {services}. [server.js:1215-1240]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  groups: { type: array, items: { type: string } }
+      responses:
+        '200': { description: "Sauvegarde réussie ({success,count})." }
+        '400': { description: "Format invalide (pas un tableau, ou service sans id/name).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur d'écriture du fichier.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/authz/permissions:
+    get:
+      tags: [portal-authz]
+      operationId: portalAuthzPermissions
+      summary: Permissions Keycloak de l'utilisateur courant
+      description: >
+        [portal-api] Évalue les permissions PERMIT de l'utilisateur courant via
+        Keycloak Authorization Services (service account + Policy Evaluation API).
+        Le username provient des headers oauth2-proxy. Renvoie 503 si Keycloak
+        AuthZ n'est pas configuré (KC_URL / KC_AUTHZ_CLIENT_SECRET).
+      x-alimentation:
+        source: Keycloak Admin API (token client_credentials portal-authz, realm KC_REALM).
+        mecanisme: "getKcAdminToken + lookup user + POST authz policy/evaluate (entitlements). [server.js:1247-1267]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Permissions ({username,permissions})." }
+        '401': { description: "Non authentifié — username introuvable dans les headers.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur d'évaluation des permissions.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Keycloak AuthZ non configuré.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/authz/resources:
+    get:
+      tags: [portal-authz]
+      operationId: portalAuthzResources
+      summary: Lister les resources Keycloak AuthZ (admin)
+      description: >
+        [portal-api] Renvoie les resources définies dans le resource-server du
+        client portal-authz (id, name, displayName, type, uris). Admin requis.
+        Renvoie 503 si Keycloak AuthZ n'est pas configuré.
+      x-alimentation:
+        source: Keycloak Admin API (resource-server/resource du client portal-authz).
+        mecanisme: "getKcAdminToken + résolution clientUUID + GET authz/resource-server/resource. [server.js:1270-1302]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Liste des resources ({resources})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: "Client AuthZ non trouvé dans le realm.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Keycloak (token/listing).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Keycloak AuthZ non configuré.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/nodes:
+    get:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleNodes
+      summary: Lister les machines du tailnet (admin)
+      description: >
+        [portal-api] Renvoie les noeuds Headscale (id, name, hostname, IPv4/IPv6,
+        user, online, lastSeen, routes approuvées/disponibles). Admin requis.
+        Renvoie 503 si l'API Headscale n'est pas configurée.
+      x-alimentation:
+        source: Headscale API GET /api/v1/node (Bearer HEADSCALE_API_KEY).
+        mecanisme: "fetch HEADSCALE_API_URL/api/v1/node, mapping des champs noeud. [server.js:1309-1342]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Liste des noeuds ({nodes})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API (réponse non-OK).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée (URL/clé manquante).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/users:
+    get:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleUsers
+      summary: Lister les utilisateurs Headscale (admin)
+      description: >
+        [portal-api] Renvoie les utilisateurs du tailnet. Admin requis (helper
+        requireHeadscaleAdmin) ; 503 si l'API Headscale n'est pas configurée.
+      x-alimentation:
+        source: Headscale API GET /api/v1/user (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('GET','/api/v1/user'). [server.js:1383-1392]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Liste des utilisateurs ({users})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/routes:
+    get:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleRoutes
+      summary: Lister les routes Headscale (admin)
+      description: >
+        [portal-api] Renvoie les routes annoncées du tailnet. Admin requis ;
+        503 si l'API Headscale n'est pas configurée.
+      x-alimentation:
+        source: Headscale API GET /api/v1/routes (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('GET','/api/v1/routes'). [server.js:1395-1404]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '200': { description: "Liste des routes ({routes})." }
+        '403': { description: "Admin requis — groupe PORTAL_ADMIN_GROUP absent.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/routes/{id}/enable:
+    post:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleRouteEnable
+      summary: Activer une route Headscale (admin)
+      description: "[portal-api] Active la route identifiée. Admin requis ; 503 si l'API Headscale n'est pas configurée."
+      x-alimentation:
+        source: Headscale API POST /api/v1/routes/{id}/enable (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('POST', /api/v1/routes/{id}/enable). [server.js:1407-1416]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant de la route." }
+      responses:
+        '200': { description: "Route activée." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/routes/{id}/disable:
+    post:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleRouteDisable
+      summary: Désactiver une route Headscale (admin)
+      description: "[portal-api] Désactive la route identifiée. Admin requis ; 503 si l'API Headscale n'est pas configurée."
+      x-alimentation:
+        source: Headscale API POST /api/v1/routes/{id}/disable (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('POST', /api/v1/routes/{id}/disable). [server.js:1419-1428]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant de la route." }
+      responses:
+        '200': { description: "Route désactivée." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/routes/{id}:
+    delete:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleRouteDelete
+      summary: Supprimer une route Headscale (admin)
+      description: "[portal-api] Supprime la route identifiée. Admin requis ; 503 si l'API Headscale n'est pas configurée."
+      x-alimentation:
+        source: Headscale API DELETE /api/v1/routes/{id} (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('DELETE', /api/v1/routes/{id}). [server.js:1431-1440]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant de la route." }
+      responses:
+        '200': { description: "Route supprimée ({ok:true})." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/preauthkeys/{user}:
+    get:
+      tags: [portal-vpn]
+      operationId: portalHeadscalePreauthkeysList
+      summary: Lister les pre-auth keys d'un utilisateur (admin)
+      description: "[portal-api] Résout le nom d'utilisateur en ID Headscale puis liste ses pre-auth keys. Admin requis ; 503 si non configuré."
+      x-alimentation:
+        source: Headscale API GET /api/v1/user puis GET /api/v1/preauthkey?user={id} (Bearer).
+        mecanisme: "Résolution name->id, headscaleApi('GET', /api/v1/preauthkey?user={id}). [server.js:1443-1458]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: string }, description: "Nom de l'utilisateur Headscale." }
+      responses:
+        '200': { description: "Liste des pre-auth keys ({preAuthKeys})." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: "Utilisateur introuvable dans Headscale.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/preauthkeys:
+    post:
+      tags: [portal-vpn]
+      operationId: portalHeadscalePreauthkeyCreate
+      summary: Créer une pre-auth key (admin)
+      description: >
+        [portal-api] Crée une pre-auth key pour un utilisateur (résolu name->id).
+        Options : reusable, ephemeral, expiration (défaut +1h), aclTags. Admin requis ;
+        503 si l'API Headscale n'est pas configurée.
+      x-alimentation:
+        source: Headscale API GET /api/v1/user (résolution) puis POST /api/v1/preauthkey (Bearer).
+        mecanisme: "Résolution name->id, headscaleApi('POST','/api/v1/preauthkey', body). [server.js:1461-1489]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user: { type: string, description: "Nom de l'utilisateur Headscale." }
+                reusable: { type: boolean }
+                ephemeral: { type: boolean }
+                expiration: { type: string, format: date-time }
+                aclTags: { type: array, items: { type: string } }
+      responses:
+        '200': { description: "Clé créée ({preAuthKey})." }
+        '400': { description: "user requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: "Utilisateur introuvable dans Headscale.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/nodes/{id}/expire:
+    post:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleNodeExpire
+      summary: Expirer un noeud Headscale (admin)
+      description: "[portal-api] Force l'expiration (ré-auth requise) du noeud identifié. Admin requis ; 503 si non configuré."
+      x-alimentation:
+        source: Headscale API POST /api/v1/node/{id}/expire (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('POST', /api/v1/node/{id}/expire). [server.js:1492-1501]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant du noeud." }
+      responses:
+        '200': { description: "Noeud expiré." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/nodes/{id}:
+    delete:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleNodeDelete
+      summary: Supprimer un noeud Headscale (admin)
+      description: "[portal-api] Supprime le noeud identifié du tailnet. Admin requis ; 503 si non configuré."
+      x-alimentation:
+        source: Headscale API DELETE /api/v1/node/{id} (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('DELETE', /api/v1/node/{id}). [server.js:1503-1513]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant du noeud." }
+      responses:
+        '200': { description: "Noeud supprimé ({ok:true})." }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/headscale/nodes/{id}/rename:
+    post:
+      tags: [portal-vpn]
+      operationId: portalHeadscaleNodeRename
+      summary: Renommer un noeud Headscale (admin)
+      description: "[portal-api] Renomme le noeud identifié (given name). Admin requis ; 503 si non configuré."
+      x-alimentation:
+        source: Headscale API POST /api/v1/node/{id}/rename/{name} (Bearer HEADSCALE_API_KEY).
+        mecanisme: "headscaleApi('POST', /api/v1/node/{id}/rename/{name}). [server.js:1516-1527]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: "Identifiant du noeud." }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: "Nouveau nom du noeud." }
+      responses:
+        '200': { description: "Noeud renommé." }
+        '400': { description: "name requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Admin requis.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur Headscale API.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Headscale API non configurée.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/logout:
+    get:
+      tags: [portal-identity]
+      operationId: portalLogout
+      summary: Déconnexion SSO
+      description: >
+        [portal-api] Redirige vers le sign_out d'oauth2-proxy avec retour vers
+        la racine du portail (paramètre rd), pour invalider la session OIDC.
+      x-alimentation:
+        source: Header Host de la requête (URL de retour) + endpoint oauth2-proxy /oauth2/sign_out.
+        mecanisme: "res.redirect vers /oauth2/sign_out?rd=<portalUrl>. [server.js:1534-1537]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      responses:
+        '302': { description: "Redirection vers /oauth2/sign_out." }
+  /api/dns-check:
+    get:
+      tags: [portal-admin]
+      operationId: portalDnsCheck
+      summary: Vérifier l'exposition DNS d'un hostname
+      description: >
+        [portal-api] Résout un hostname auprès du DNS externe ET du DNS interne,
+        pour comparer l'exposition publique vs interne. Validation stricte du hostname.
+      x-alimentation:
+        source: Résolveurs DNS externe (DNS_EXTERNAL_NS) et interne (DNS_INTERNAL_NS ou système).
+        mecanisme: "dns.Resolver.resolve4 sur NS externe + résolveur interne. [server.js:1560-1605]"
+      security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: hostname, in: query, required: true, schema: { type: string, maxLength: 253 }, description: "Nom DNS à résoudre." }
+      responses:
+        '200': { description: "Résultats ({hostname,external_ip,external_error,external_ns,internal_ip,internal_error})." }
+        '400': { description: "hostname manquant ou invalide.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur de résolution DNS.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

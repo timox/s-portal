@@ -1,0 +1,59 @@
+services:
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:${OAUTH2_PROXY_VERSION:-v7.6.0}
+    container_name: oauth2-proxy
+    ports:
+      # nginx + autres containers access oauth2-proxy via pomeguac-net.
+      # Bind 0.0.0.0 pour intranet (docker network) uniquement, pas expose Internet.
+      # Mitigation GHSA-7x63-xv5r-3p2x : Docker firewall empêche accès hors-host.
+      - "0.0.0.0:4180:4180"
+      - "0.0.0.0:44180:44180"
+      # Metrics Prometheus — bind configurable via .env (default 127.0.0.1).
+      # Zabbix scrape via reverse proxy HAProxy ou depuis l'hote.
+      - "${OAUTH2_METRICS_BIND:-127.0.0.1}:9090:9090"
+    volumes:
+      - ./oauth2-proxy.cfg:/etc/oauth2-proxy.cfg:ro
+      - ./custom-templates:/custom-templates:ro
+      - /data/certs:/certs:ro
+    command:
+      - --config=/etc/oauth2-proxy.cfg
+    environment:
+      - OAUTH2_PROXY_CLIENT_SECRET=${OIDC_CLIENT_SECRET}
+      - OAUTH2_PROXY_COOKIE_SECRET=${COOKIE_SECRET}
+    depends_on:
+      - redis
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    healthcheck:
+      # Image distroless - pas de shell, KEMP monitore /ping externellement
+      disable: true
+    # Pas de bloc `logging:` — on herite du daemon.json de l'hote (log-driver
+    # syslog), comme tous les autres conteneurs. Epingler json-file ici sortait
+    # oauth2-proxy du store rsyslog central : ses refus d'authentification
+    # n'etaient visibles nulle part dans la vue Logs.
+
+  # Redis pour session storage (evite problemes de taille cookie >4KB)
+  redis:
+    image: redis:${REDIS_VERSION:-7.4-alpine}
+    container_name: oauth2-redis
+    volumes:
+      # Bind mount conforme convention pomeguac (cf feedback_volumes_nomenclature
+      # + plan ok-binary-mochi). AOF persistant dans /data/oauth2-proxy/redis/.
+      - /data/oauth2-proxy/redis:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  # Réseau externe géré par Ansible (pomeguac_common)
+  pomeguac-net:
+    external: true

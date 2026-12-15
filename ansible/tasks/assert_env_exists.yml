@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# tasks/assert_env_exists.yml
+# =============================================================================
+# Verifie qu'un .env a deja ete genere par deploy-core.yml avant de lancer
+# un playbook de service autonome (deploy-guacamole.yml, deploy-linshare.yml,
+# etc.). Sans .env les containers ne peuvent pas demarrer.
+#
+# Utilisation :
+#   pre_tasks:
+#     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+# =============================================================================
+
+- name: Check that environments/prod/.env exists
+  ansible.builtin.stat:
+    path: "{{ pomeguac_project_dir }}/environments/prod/.env"
+  register: _pomeguac_env_stat
+  tags: always
+
+- name: Fail if .env is missing
+  ansible.builtin.fail:
+    msg: |
+      Le fichier {{ pomeguac_project_dir }}/environments/prod/.env est absent.
+      Lance d'abord deploy-core.yml (ou site.yml) pour generer la configuration
+      avant de deployer un service autonome.
+  when: not _pomeguac_env_stat.stat.exists
+  tags: always

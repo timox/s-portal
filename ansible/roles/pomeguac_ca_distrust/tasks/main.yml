@@ -1,0 +1,30 @@
+---
+# Retrait de confiance par la méthode Debian : une ligne « !<certificat> » dans
+# /etc/ca-certificates.conf. Elle survit aux mises à jour du paquet
+# ca-certificates ; update-ca-certificates --fresh reconstruit /etc/ssl/certs
+# et, si ca-certificates-java est installé, le magasin Java qui en dérive.
+
+- name: "CA | Certificats à retirer présents dans le paquet ca-certificates"
+  ansible.builtin.stat:
+    path: "/usr/share/ca-certificates/{{ item }}"
+  loop: "{{ pomeguac_ca_distrust }}"
+  register: pomeguac_ca_distrust_files
+
+# Un nom inconnu du paquet est une faute de frappe dans l'inventaire, pas un
+# certificat déjà absent : le retrait ne serait alors jamais appliqué.
+- name: "CA | Échec si un nom ne correspond à aucun certificat du paquet"
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} absent de /usr/share/ca-certificates (nom à corriger dans pomeguac_ca_distrust)"
+    quiet: true
+  loop: "{{ pomeguac_ca_distrust_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: "CA | Retrait de confiance dans ca-certificates.conf"
+  ansible.builtin.lineinfile:
+    path: /etc/ca-certificates.conf
+    regexp: '^!?{{ item | regex_escape }}$'
+    line: "!{{ item }}"
+  loop: "{{ pomeguac_ca_distrust }}"
+  notify: Update CA certificates

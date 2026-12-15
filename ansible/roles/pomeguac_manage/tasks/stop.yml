@@ -1,0 +1,16 @@
+---
+# Arrête un service via docker_compose_v2
+# Exemple : ansible-playbook ansible/manage.yml --tags "stop,linshare"
+
+- name: Validate that a service tag is present for stop
+  ansible.builtin.fail:
+    msg: >
+      Aucun service spécifié. Usage : --tags "stop,<service>"
+  when: _manage_service | length == 0
+
+- name: "Stop service {{ _manage_service }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ _manage_compose.project_src }}"
+    project_name: "{{ _manage_compose.project_name }}"
+    state: stopped
+  become: true

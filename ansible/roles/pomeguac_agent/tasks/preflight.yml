@@ -1,0 +1,73 @@
+---
+# =============================================================================
+# Pre-vol : la VM est-elle PRETE a recevoir l'agent ?
+#
+# Sans ces controles, un prerequis manquant se manifeste par une erreur opaque de
+# docker_compose_v2 (« project_src is not a directory ») qui n'indique ni la cause
+# ni le remede. On verifie donc explicitement, et on echoue en disant quoi faire.
+# Le deploiement pose lui-meme la structure attendue (dossier + compose rendu).
+# Le pre-vol ne verifie donc QUE ce qu'il ne pose pas : le .env (pomeguac_config),
+# le daemon Docker (pomeguac_host) et le reseau pomeguac-net (pomeguac_common).
+# Il ne modifie rien, donc il vaut aussi en --check : « cette VM est-elle deployable ? »
+#
+# Fonctionne aussi en --check : ces taches ne modifient rien, et c'est precisement
+# la que le pre-vol a de la valeur — il repond « cette VM est-elle deployable ? »
+# sans rien deployer.
+# =============================================================================
+
+- name: agent | Preflight | .env rendered on target
+  ansible.builtin.stat:
+    path: "{{ pomeguac_agent_env_file }}"
+  register: _agent_pf_env
+  changed_when: false
+  check_mode: false
+
+# Un .env present ne suffit pas : il peut dater d'avant l'introduction de variables
+# indispensables. Sans POMEGUAC_IMAGE_TAG, `docker compose` resout l'image en
+# `ghcr.io/.../agent:` et echoue sur « invalid reference format » — message opaque.
+- name: agent | Preflight | .env carries POMEGUAC_IMAGE_TAG
+  ansible.builtin.command: "grep -q '^POMEGUAC_IMAGE_TAG=.' {{ pomeguac_agent_env_file }}"
+  register: _agent_pf_tag
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: _agent_pf_env.stat.exists | default(false)
+
+- name: agent | Preflight | Docker daemon answers
+  ansible.builtin.command: docker info --format '{% raw %}{{.ServerVersion}}{% endraw %}'
+  register: _agent_pf_docker
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: agent | Preflight | pomeguac-net network exists
+  ansible.builtin.command: docker network inspect pomeguac-net
+  register: _agent_pf_net
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: agent | Preflight | VM is ready to host the agent
+  ansible.builtin.assert:
+    that:
+      - _agent_pf_env.stat.exists | default(false)
+      - _agent_pf_tag.rc | default(1) == 0
+      - _agent_pf_docker.rc == 0
+      - _agent_pf_net.rc == 0
+    fail_msg: >-
+      VM non prete pour l'agent.
+      {% if not (_agent_pf_env.stat.exists | default(false)) %}
+      Le .env n'est pas rendu : {{ pomeguac_agent_env_file }} absent (role pomeguac_config).
+      {% endif %}
+      {% if (_agent_pf_env.stat.exists | default(false)) and (_agent_pf_tag.rc | default(1)) != 0 %}
+      Le .env de cette VM est PERIME : POMEGUAC_IMAGE_TAG absent. Ce playbook n'a pas
+      tourne depuis l'introduction de la variable. Le rendu du .env (pomeguac_config)
+      corrige au premier run REEL ; en --check il n'ecrit rien, d'ou cet echec.
+      {% endif %}
+      {% if _agent_pf_docker.rc != 0 %}
+      Docker ne repond pas sur cette VM (role pomeguac_host).
+      {% endif %}
+      {% if _agent_pf_net.rc != 0 %}
+      Le reseau pomeguac-net n'existe pas (role pomeguac_common).
+      {% endif %}
+    success_msg: "VM prete : compose rendu, .env present, Docker et pomeguac-net disponibles."

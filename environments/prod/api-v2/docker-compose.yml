@@ -1,0 +1,46 @@
+# api-v2 (AGENT-API-DESIGN D1) : agrégateur déclaré+observé, découverte entre
+# pairs, lecture des logs du cœur. DISTINCT des agents. Sert /api/agent/agents,
+# /api/agent/capabilities, /api/agent/logs/*. Build local (bascule test->prod).
+services:
+  api-v2:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/api-v2:${POMEGUAC_IMAGE_TAG}
+    container_name: api-v2
+    restart: unless-stopped
+    environment:
+      # Registre d'agents. À terme rendu depuis l'inventaire ; ici l'agent du cœur.
+      - AGENTS=${API_V2_AGENTS:-portail-ansible=http://agent:9099}
+      # IP hôte du cœur (l'endpoint de son agent est un nom Docker sans IP).
+      - CORE_IP=${CORE_IP:-}
+      - AGENT_EXPECTED_VERSION=1.0
+      - SYSLOG_DIR=/syslog-logs
+      - ALLOWLIST=
+      - PORTAL_ADMIN_GROUP=${PORTAL_ADMIN_GROUP:?PORTAL_ADMIN_GROUP absent du .env (rendu par pomeguac_config)}
+      # Roles de portail a perimetre : test de capacite (logs.read, fleet.view)
+      # depuis PORTAL_ROLES, aucun filtre par utilisateur.
+      - PORTAL_ROLES=${PORTAL_ROLES:?PORTAL_ROLES absent du .env (rendu par pomeguac_config)}
+      # Tag du lot attendu : api-v2 qualifie chaque conteneur observe
+      # (bundle / drift / external) sur GET /api/vms. Sans lui -> 'unknown'.
+      - POMEGUAC_IMAGE_TAG=${POMEGUAC_IMAGE_TAG}
+      - POMEGUAC_GITHUB_OWNER=${POMEGUAC_GITHUB_OWNER}
+      # OpenBao : source des creds admin d'app (secret/data/apps/<id>) pour le
+      # proxy générique /api/applications/<id>/api/* (X-API-Key injectée -> agent).
+      - OPENBAO_ADDR=${OPENBAO_ADDR:-}
+      - OPENBAO_ROLE_ID=${OPENBAO_ROLE_ID:-}
+      - OPENBAO_SECRET_ID=${OPENBAO_SECRET_ID:-}
+      - OPENBAO_MOUNT=${OPENBAO_MOUNT:-secret}
+      - OPENBAO_PREFIX=${OPENBAO_PREFIX:-apps/}
+    volumes:
+      # Logs agrégés du cœur (rsyslog) — lecture seule
+      # RW : api-v2 purge les .log orphelins (conteneurs disparus) via POST /api/logs/purge.
+      - ${SYSLOG_LOG_DIR:-/data/syslog/logs}:/syslog-logs:rw
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9100/api/vms/fleet/healthz').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

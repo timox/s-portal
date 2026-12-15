@@ -1,0 +1,22 @@
+{
+  "_comment": "Managed policies Chromium — format de reference (genere au runtime par entrypoint.sh depuis KIOSK_HOMEPAGE / KIOSK_ALLOWED_DOMAINS). Depose dans /etc/chromium/policies/managed/policies.json.",
+  "HomepageLocation": "http://intranet.example.lan/",
+  "HomepageIsNewTabPage": false,
+  "ShowHomeButton": true,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": ["http://intranet.example.lan/"],
+  "BookmarkBarEnabled": true,
+  "DownloadDirectory": "/home/kiosk/Drive",
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "IncognitoModeAvailability": 1,
+  "DeveloperToolsAvailability": 2,
+  "PasswordManagerEnabled": false,
+  "PromotionalTabsEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "ProxyMode": "direct",
+  "_filtre_optionnel": "Si KIOSK_ALLOWED_DOMAINS non vide : URLBlocklist + URLAllowlist (format Chromium = domaines nus, sous-domaines+chemins inclus).",
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["example.lan"]
+}

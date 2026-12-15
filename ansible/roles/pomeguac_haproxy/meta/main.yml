@@ -1,0 +1,23 @@
+---
+# =============================================================================
+# Métadonnées du rôle HAProxy
+# =============================================================================
+
+galaxy_info:
+  author: "Automation Engineer"
+  description: "HAProxy reverse proxy with Lua auth-request for OAuth2 integration"
+  company: "EXAMPLE"
+  license: "MIT"
+  min_ansible_version: "2.9"
+  platforms:
+    - name: "Linux"
+      versions:
+        - "all"
+  tags:
+    - haproxy
+    - reverse-proxy
+    - oauth2
+    - lua
+    - docker
+
+dependencies: []

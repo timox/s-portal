@@ -1,0 +1,7 @@
+# Dépendances Python de l'exécuteur Ansible (contrôleur / Semaphore EE / AWX).
+# Install : pip install -r ansible/requirements.txt
+#
+# hvac : client Vault/OpenBao requis par la collection community.hashi_vault
+# (lookup vault_kv2_get) — sans lui, le render de dot_env.j2 échoue au deploy
+# (lecture de GUAC_ADMIN_PASSWORD et, à terme, des autres secrets de config).
+hvac>=2.0.0

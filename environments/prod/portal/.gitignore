@@ -1,0 +1,14 @@
+# Environment files
+.env
+
+# Generated nginx config
+nginx/portal.conf
+
+# Logs
+logs/
+*.log
+
+# Docker volumes
+volumes/
+dist/
+node_modules/

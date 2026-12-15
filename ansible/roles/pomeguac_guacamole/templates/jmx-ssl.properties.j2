@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# TLS du JMX de guacamole-web (com.sun.management.jmxremote.ssl.config.file) :
+# keystore propre au JMX, sans toucher au TLS du reste de la JVM.
+javax.net.ssl.keyStore=/jmx/jmx.p12
+javax.net.ssl.keyStoreType=PKCS12
+javax.net.ssl.keyStorePassword={{ pomeguac_guacamole_jmx_keystore_password }}

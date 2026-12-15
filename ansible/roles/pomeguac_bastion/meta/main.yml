@@ -1,0 +1,6 @@
+---
+galaxy_info:
+  role_name: pomeguac_bastion
+  description: Deploy ephemeral bastion (xrdp kiosk containers + broker API)
+  min_ansible_version: "2.12"
+dependencies: []

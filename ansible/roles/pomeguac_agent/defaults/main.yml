@@ -1,0 +1,9 @@
+---
+# Déploiement sur le CŒUR de l'agent générique (capabilities host/haproxy/bastion)
+# + de l'agrégateur api-v2. Build local des images (bascule test->prod).
+pomeguac_deploy_agent: true
+# Dossier POSSEDE PAR LE ROLE : le compose y est rendu par Ansible. Ne depend
+# plus du rsync du projet (qui n'est qu'une amorce).
+pomeguac_agent_compose_dir: "/data/pomeguac-agent"
+pomeguac_apiv2_compose_dir: "{{ pomeguac_project_dir }}/environments/prod/api-v2"
+pomeguac_agent_env_file: "{{ pomeguac_project_dir }}/environments/prod/.env"

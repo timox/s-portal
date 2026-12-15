@@ -1,0 +1,14 @@
+---
+# Arret simple : conteneurs arretes, ni supprimes ni leurs volumes. Sans compose
+# sur la cible (VM jamais deployee), rien a arreter.
+- name: Check etherpad compose file
+  ansible.builtin.stat:
+    path: "{{ pomeguac_etherpad_data_dir }}/docker-compose.yml"
+  register: _etherpad_compose
+
+- name: Stop etherpad stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_etherpad_data_dir }}"
+    project_name: etherpad
+    state: stopped
+  when: _etherpad_compose.stat.exists

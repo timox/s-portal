@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: pomeguac_dns_record
+  author: pomeguac
+  description: >
+    Write records into the internal Active Directory DNS zones with nsupdate
+    signed in GSS-TSIG (Kerberos), with a keytab read from OpenBao at use time.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+dependencies: []

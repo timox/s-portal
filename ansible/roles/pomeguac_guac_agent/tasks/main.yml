@@ -1,0 +1,26 @@
+---
+# =============================================================================
+# pomeguac_guac_agent — task router
+#
+# Deployment gated by pomeguac_deploy_guac_agent feature flag.
+# When false, this role is a no-op (like other optional service roles).
+# =============================================================================
+
+- name: Skip guac-agent deployment (pomeguac_deploy_guac_agent is false)
+  ansible.builtin.debug:
+    msg: "Guac Agent deployment is disabled — set pomeguac_deploy_guac_agent: true to enable"
+  when: not pomeguac_deploy_guac_agent | bool
+  tags:
+    - guac-agent
+
+- name: Create guac-agent data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: pomeguac_deploy_guac_agent | bool
+  tags:
+    - guac-agent
+
+- name: Deploy guac-agent (API server)
+  ansible.builtin.include_tasks: deploy.yml
+  when: pomeguac_deploy_guac_agent | bool
+  tags:
+    - guac-agent

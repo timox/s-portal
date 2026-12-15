@@ -1,0 +1,34 @@
+{
+    "FILETRANSFER": {
+        "TITLE": "Secure File Transfer",
+
+        "UPLOAD_BUTTON": "Upload File",
+        "DROP_HINT": "or drag & drop here",
+        "REFRESH": "Refresh",
+        "LOADING": "Loading...",
+
+        "NO_FILES": "No files yet",
+
+        "STATUS_PENDING": "Scanning (antivirus)...",
+        "STATUS_CLEAN": "Clean — ready to download",
+        "STATUS_INFECTED": "Infected — quarantined",
+        "STATUS_GONE": "Unavailable",
+
+        "ACTION_DOWNLOAD": "Download",
+        "ACTION_DELETE": "Delete",
+
+        "UPLOAD_ERROR": "Error uploading file",
+
+        "DELETE_TITLE": "Confirm Deletion",
+        "DELETE_CONFIRM": "Are you sure you want to delete this file? This action cannot be undone.",
+        "DELETE_BUTTON": "Delete",
+        "DELETE_ERROR": "Error deleting file",
+
+        "CANCEL": "Cancel",
+
+        "QUARANTINE_WARNING_ONE": "A file you uploaded was detected as infected and quarantined: it is not available.",
+        "QUARANTINE_WARNING_MANY": "files you uploaded were detected as infected and quarantined: they are not available.",
+
+        "ERROR_LOAD": "Unable to load files"
+    }
+}

@@ -1,0 +1,47 @@
+---
+# =============================================================================
+# Keycloak - Creation / configuration du realm
+# Remplace : environments/prod/keycloak/scripts/setup-realm.sh
+# =============================================================================
+
+- name: "Keycloak realm | Creer ou mettre a jour le realm '{{ keycloak_realm_name }}'"
+  community.general.keycloak_realm:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    # NE PAS forcer l'id : laisser Keycloak generer un UUID. Forcer
+    # id == realm name casse la federation LDAP au sync (NamingError),
+    # car certains lookups internes attendent un UUID realm.
+    enabled: true
+    display_name: "{{ keycloak_realm_display_name }}"
+
+    # Securite
+    brute_force_protected: "{{ keycloak_realm_config.brute_force_protected }}"
+    failure_factor: "{{ keycloak_realm_config.failure_factor }}"
+    max_failure_wait_seconds: "{{ keycloak_realm_config.max_failure_wait_seconds }}"
+    wait_increment_seconds: "{{ keycloak_realm_config.wait_increment_seconds }}"
+    ssl_required: "{{ keycloak_realm_config.ssl_required }}"
+
+    # Tokens
+    access_token_lifespan: "{{ keycloak_realm_config.access_token_lifespan }}"
+    sso_session_idle_timeout: "{{ keycloak_realm_config.sso_session_idle_timeout }}"
+    sso_session_max_lifespan: "{{ keycloak_realm_config.sso_session_max_lifespan }}"
+
+    # Login
+    login_with_email_allowed: "{{ keycloak_realm_config.login_with_email_allowed }}"
+    registration_allowed: "{{ keycloak_realm_config.registration_allowed }}"
+    reset_password_allowed: "{{ keycloak_realm_config.reset_password_allowed }}"
+    edit_username_allowed: "{{ keycloak_realm_config.edit_username_allowed }}"
+
+    # i18n
+    internationalization_enabled: "{{ keycloak_realm_config.internationalization_enabled }}"
+    supported_locales: "{{ keycloak_realm_config.supported_locales }}"
+    default_locale: "{{ keycloak_realm_config.default_locale }}"
+
+    state: present
+  tags:
+    - keycloak-realm

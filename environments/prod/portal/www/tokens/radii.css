@@ -1,0 +1,9 @@
+/* ============================================================
+   CORNER RADII — 4 (small) / 8 (standard) / 12 (cards) / full
+   ============================================================ */
+:root {
+  --radius-sm:   4px;   /* badges, inputs, small buttons */
+  --radius-md:   8px;   /* buttons, panels, menus */
+  --radius-lg:   12px;  /* cards, modals */
+  --radius-full: 9999px;/* pills, status dots, avatars */
+}

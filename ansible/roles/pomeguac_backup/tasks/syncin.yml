@@ -1,0 +1,45 @@
+---
+# Backup Sync-in — execute LOCALEMENT sur la VM satellite syncin (non
+# deploye actuellement, cf pomeguac_deploy_syncin=false).
+
+- name: SYNCIN | Backup subdir
+  ansible.builtin.file:
+    path: "{{ pomeguac_backup_root_dir }}/syncin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: SYNCIN | Copy backup-syncin.sh
+  ansible.builtin.copy:
+    src: "{{ pomeguac_backup_scripts_src }}/backup-syncin.sh"
+    dest: "{{ pomeguac_backup_scripts_dest }}/backup-syncin.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: SYNCIN | Configure backup cron
+  ansible.builtin.cron:
+    name: pomeguac-backup-syncin
+    user: "{{ pomeguac_backup_cron_user }}"
+    job: >-
+      SYNCIN_BACKUP_DIR={{ pomeguac_backup_root_dir }}/syncin
+      SYNCIN_RETENTION_DAYS={{ pomeguac_backup_retention }}
+      {{ pomeguac_backup_scripts_dest }}/backup-syncin.sh
+      >> {{ pomeguac_backup_log_dir }}/syncin.log 2>&1
+    minute: "{{ pomeguac_backup_syncin_schedule.split(' ')[0] }}"
+    hour: "{{ pomeguac_backup_syncin_schedule.split(' ')[1] }}"
+    day: "{{ pomeguac_backup_syncin_schedule.split(' ')[2] }}"
+    month: "{{ pomeguac_backup_syncin_schedule.split(' ')[3] }}"
+    weekday: "{{ pomeguac_backup_syncin_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if pomeguac_backup_syncin_enabled | bool else 'absent' }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup

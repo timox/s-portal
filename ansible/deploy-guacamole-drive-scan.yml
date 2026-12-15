@@ -1,0 +1,54 @@
+---
+# =============================================================================
+# deploy-guacamole-drive-scan.yml — Sas antivirus du drive Guacamole (Phase 1)
+# =============================================================================
+#
+# Déploie sur la VM satellite Guacamole (10.0.1.86) :
+#   - guacamole-clamav        (démon clamd)
+#   - guacamole-drive-scanner (inotify temps réel : scan + move staging->drive,
+#                              quarantaine, audit)
+#
+# Phase 1 : protège déjà l'EGRESS (fichiers écrits par Windows dans le drive
+# sont scannés). L'INGRESS scanné (staging->drive) devient effectif avec
+# l'extension Guacamole "filetransfer" (Phase 2).
+#
+# Backend de scan : clamd (local). Bascule ICAP/ESET possible plus tard via
+# pomeguac_guacamole_scan_backend (sans réécrire le sas).
+#
+# Prérequis : deploy-core.yml exécuté (génère .env) ; drive Guacamole en place.
+#
+# Usage :
+#   ansible-playbook ansible/deploy-guacamole-drive-scan.yml
+# =============================================================================
+
+- name: Deploy Guacamole drive antivirus airlock
+  hosts: pomeguac_guacamole
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_guacamole_drive_scan: true
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (contrôleur = source de vérité) vers la cible : pousse
+    # le compose, le Dockerfile et le script du scanner sur la VM.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_guacamole_drive_scan
+      tags:
+        - drive-scan
+        - deploy

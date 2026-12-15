@@ -1,0 +1,79 @@
+# =============================================================================
+# fileshare — serveur Samba de SERVICE pour le drive utilisateur partagé.
+# =============================================================================
+# Le drive utilisateur (dossiers par login : jdupont/, pbernard/...) vit sur le
+# disque local du host qui porte Guacamole. rustguac tourne sur une AUTRE VM :
+# un bind-mount ne traverse pas la frontière machine. Ce conteneur expose donc le
+# drive en SMB pour que les autres VM (rustguac) le montent en CIFS.
+#
+# MODÈLE A (décidé 2026-07-10) : PAS d'authentification par utilisateur, PAS de
+# join AD. L'utilisateur est déjà identifié par Keycloak en amont ; rustguac, de
+# confiance, écrit dans le dossier <login>. Le partage utilise donc UN compte de
+# SERVICE (svcdrive), pas un compte par personne.
+#
+# COHÉRENCE DES uid : `force user` = le compte svcdrive, dont l'uid est
+# FILESHARE_UID = pomeguac_guacamole_uid (64200, cf. commit e18482f0). Ainsi tout
+# fichier écrit via SMB appartient au MÊME propriétaire que ceux de guacd et du
+# scanner antivirus. Le setgid 2770 déjà posé sur les dossiers du drive fait que
+# les fichiers déposés par rustguac héritent du groupe 64200 -> le sas ClamAV les
+# voit et les scanne, sans configuration supplémentaire.
+#
+# PAS de guest : `guest ok = no`, `map to guest = never`. Réseau interne sans
+# filtrage (même subnet), le compte de service borne malgré tout l'accès.
+
+services:
+  fileshare:
+    # Reference complete, epinglee par empreinte dans l'inventaire (defaults du
+    # role pomeguac_fileshare). Pas de :latest ici : la valeur de repli echouerait
+    # bruyamment plutot que de demarrer une image non identifiee.
+    image: ${FILESHARE_IMAGE:?FILESHARE_IMAGE must be set}
+    container_name: fileshare
+    restart: unless-stopped
+    ports:
+      - "445:445"
+    environment:
+      # Compte de SERVICE unique. Le nom est fixe (svcdrive) ; seul le mot de
+      # passe est secret (.env <- secrets.yml). L'uid du compte = celui de guacd.
+      TZ: "Europe/Paris"
+      ACCOUNT_svcdrive: "${FILESHARE_PASSWORD}"
+      UID_svcdrive: "${FILESHARE_UID:-64200}"
+      GROUPS: "svcdrive:${FILESHARE_UID:-64200}"
+      GROUP_MEMBERS_svcdrive: "svcdrive"
+      # Partage `drive` = le drive utilisateur. force user/group = svcdrive (uid
+      # 64200) -> fichiers cohérents avec guacd + scanner. create/dir mask alignés
+      # sur le setgid existant (fichiers 0660, dossiers 2770).
+      SAMBA_VOLUME_CONFIG_drive: >-
+        [drive]; path=/shares/drive; valid users = svcdrive; guest ok = no;
+        read only = no; browseable = yes; force user = svcdrive;
+        force group = svcdrive; create mask = 0660; directory mask = 2770;
+        veto files = /.DS_Store/; delete veto files = yes
+      # Partages du « Transfert sécurisé » pour les Guacamole DISTANTS (.90 et
+      # suivants) : leur extension filetransfer dépose dans `staging`, le scanner
+      # de CETTE VM livre dans `drive` ou isole dans `quarantine`. Même compte et
+      # mêmes masques que `drive`. `quarantine` en lecture seule : un client
+      # distant ne doit jamais en sortir un fichier infecté.
+      # Liste côté consommateurs : pomeguac_fileshare_shares (inventaire).
+      SAMBA_VOLUME_CONFIG_staging: >-
+        [staging]; path=/shares/staging; valid users = svcdrive; guest ok = no;
+        read only = no; browseable = yes; force user = svcdrive;
+        force group = svcdrive; create mask = 0660; directory mask = 2770;
+        veto files = /.DS_Store/; delete veto files = yes
+      SAMBA_VOLUME_CONFIG_quarantine: >-
+        [quarantine]; path=/shares/quarantine; valid users = svcdrive;
+        guest ok = no; read only = yes; browseable = yes; force user = svcdrive;
+        force group = svcdrive
+    volumes:
+      # L'image samba declare `VOLUME /shares`. Sans montage explicite, Docker cree
+      # un volume nommé ANONYME pour /shares (entorse a la convention /data). On le
+      # binde donc sur un dossier /data dedie (cree par pomeguac_fileshare) ; le
+      # drive reel est monte PAR-DESSUS en /shares/drive.
+      - /data/fileshare/shares:/shares:rw
+      # Le drive utilisateur, tel qu'écrit par guacd/scanner sur cette VM.
+      - /data/guacamole/drive:/shares/drive:rw
+      # Sas d'entrée et quarantaine du scanner antivirus (pomeguac_guacamole_drive_scan).
+      - /data/guacamole/staging:/shares/staging:rw
+      - /data/guacamole/quarantine:/shares/quarantine:ro
+    env_file:
+      # .env DÉDIÉ rendu par pomeguac_fileshare/server.yml (mot de passe du
+      # compte de service). Gitignore — jamais commité.
+      - .env

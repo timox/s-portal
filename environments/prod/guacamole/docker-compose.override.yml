@@ -1,0 +1,6 @@
+# Override pour VMs distantes : expose PostgreSQL pour credentials-api
+# Active uniquement si GUACAMOLE_DB_EXPOSE=true dans .env
+services:
+  guacamole-db:
+    ports:
+      - "${GUACAMOLE_DB_BIND:-127.0.0.1}:${GUACAMOLE_DB_EXPOSE_PORT:-5432}:5432"

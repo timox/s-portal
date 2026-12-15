@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# CREDENTIALS API - Orchestration principale
+# =============================================================================
+
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - credentials_api_state in ['present', 'absent']
+      - prod_dir is defined
+      - env_file is defined
+    fail_msg: |
+      Variables requises manquantes :
+      - credentials_api_state: {{ credentials_api_state | default('UNDEFINED') }}
+      - prod_dir: {{ prod_dir | default('UNDEFINED') }}
+      - env_file: {{ env_file | default('UNDEFINED') }}
+  tags:
+    - credentials-api
+
+- name: Deploy Credentials API
+  ansible.builtin.include_tasks: deploy.yml
+  when:
+    - credentials_api_state == 'present'
+    - deploy_credentials_api | default(false) | bool
+  tags:
+    - credentials-api
+    - credentials-api-deploy
+    # credentials-api-config : sans ce tag sur l'include, --tags credentials-api-config
+    # sautait tout deploy.yml (donc le rendu du policy-manifest taggé config dedans).
+    - credentials-api-config
+
+- name: Remove Credentials API
+  ansible.builtin.include_tasks: remove.yml
+  when:
+    - credentials_api_state == 'absent'
+  tags:
+    - credentials-api

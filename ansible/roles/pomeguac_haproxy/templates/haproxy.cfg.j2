@@ -1,0 +1,1051 @@
+# =============================================================================
+# HAProxy Configuration - Rôle Portail Sécurisé
+# =============================================================================
+# FICHIER GÉNÉRÉ — NE PAS ÉDITER SUR LA VM, toute modification est écrasée.
+# Source unique : ansible/roles/pomeguac_haproxy/templates/haproxy.cfg.j2
+# (un ancien haproxy.cfg.template envsubst a traîné quatre mois à côté de ce
+#  fichier après son retrait du dépôt — supprimé le 2026-08-02.)
+# =============================================================================
+# Reverse proxy principal : authentification OAuth2, routage hôte-based,
+# intégration Lua pour auth-request pattern.
+# Génération Ansible Jinja2 avec support services conditionnels.
+# =============================================================================
+
+{#
+  Un claim X-Auth-Request-Groups est une liste séparée par des virgules.
+  Une ACL par groupe, avec le même nom, forme un OU dans HAProxy. Les frontières
+  (^|,) et (,|$) interdisent qu'un groupe autorisé corresponde au préfixe ou au
+  suffixe d'un autre groupe. regex_escape neutralise les métacaractères qui
+  pourraient exister dans un nom de groupe issu de l'inventaire.
+#}
+{#
+  Une entree de haproxy_extra_backends peut porter `enabled` (le drapeau
+  pomeguac_deploy_<service> de son service) : a faux, ni ACL ni backend ne sont
+  rendus. Sans `enabled`, l'entree est toujours rendue. Filtre fait une fois ici,
+  pour toutes les boucles du gabarit.
+  Champs optionnels lus par le backend bk_<name> : `deny_paths` (prefixes de
+  chemin refuses en 403) et `frame_ancestors` (valeur de la directive CSP
+  frame-ancestors posee sur chaque reponse : qui peut afficher le service en iframe).
+#}
+{% set _eb = namespace(list=[]) %}
+{% for b in haproxy_extra_backends | default([]) if (b.enabled | default(true) | bool) %}{% set _eb.list = _eb.list + [b] %}{% endfor %}
+{% set haproxy_extra_backends = _eb.list %}
+{% macro exact_group_acls(acl_name, groups) %}
+{% for group in groups %}
+    acl {{ acl_name }} var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*{{ group | regex_escape }}[[:space:]]*(,|$)
+{% endfor %}
+{% endmacro %}
+
+global
+    log stdout format raw local0
+    log stdout format raw local1 notice
+{% if pomeguac_haproxy_remote_log_target | default('') | length > 0 %}
+    # Forward des logs vers receiver syslog distant (Loki/Alloy/Promtail)
+    log {{ pomeguac_haproxy_remote_log_target }} len 8192 format rfc5424 local0
+{% endif %}
+
+    # Lua auth-request (subrequest vers oauth2-proxy)
+    lua-prepend-path /etc/haproxy/lua/?.lua
+    lua-load /etc/haproxy/lua/auth-request.lua
+    lua-load /etc/haproxy/lua/csrf-cleanup.lua
+    # --- Runtime API (stats socket) ---
+    # Socket unix partage par volume (haproxy-run) avec l'AGENT du coeur, qui
+    # expose /api/agent/haproxy/* (capability runtime). level operator = lecture
+    # (show stat/info/servers state) + pilotage (enable/disable, set server state
+    # drain|maint, weight, clear table). Inconditionnel depuis la bascule prod.
+    stats socket /var/run/haproxy/admin.sock mode 660 level operator expose-fd listeners
+    stats timeout 2m
+{% if pomeguac_haproxy_dataplane_enabled | default(false) %}
+    # Socket DEDIE au Data Plane API (pilote 2026-08, evaluation cohabitation).
+    # SEPARE de celui ci-dessus (partage avec l'agent, level operator) : zero
+    # risque sur ce qui fonctionne deja. level admin = requis pour les
+    # écritures de config (l'agent, lui, n'a besoin que de operator).
+    stats socket /var/run/haproxy/dataplane-admin.sock mode 660 level admin expose-fd listeners
+{% endif %}
+
+    # TLS defaults
+    ssl-default-bind-ciphers {{ haproxy_ssl_ciphers }}
+    ssl-default-bind-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
+    ssl-default-bind-options ssl-min-ver {{ haproxy_ssl_min_version }} no-tls-tickets
+{% if pomeguac_haproxy_dataplane_enabled | default(false) %}
+
+# =============================================================================
+# USERLIST — Data Plane API (pilote 2026-08, evaluation cohabitation)
+# =============================================================================
+# insecure-password (clair) : acceptable ici UNIQUEMENT parce que le port
+# Data Plane API est expose en loopback seul (docker-compose.yml.j2) tant que
+# l'evaluation n'est pas concluante. A durcir (hash bcrypt) avant toute
+# exposition reseau, cf plan melodic-weaving-beaver.
+userlist dataplane_api_users
+    user {{ pomeguac_haproxy_dataplane_user | default('admin') }} insecure-password {{ pomeguac_haproxy_dataplane_password }}
+{% endif %}
+
+# =============================================================================
+# DEFAULTS
+# =============================================================================
+defaults
+    log global
+    mode http
+    option httplog
+    option dontlognull
+    option forwardfor
+    timeout connect {{ haproxy_timeout_connect }}
+    timeout client  {{ haproxy_timeout_client }}
+    timeout server  {{ haproxy_timeout_server }}
+    timeout tunnel  {{ haproxy_timeout_tunnel }}
+    timeout http-request {{ haproxy_timeout_http_request }}
+    timeout http-keep-alive {{ haproxy_timeout_http_keep_alive }}
+    # init-addr libc,none : resoudre au demarrage, et ne JAMAIS refuser de
+    # demarrer si un nom est absent (verifie : sans `none`, HAProxy sort en
+    # « Failed to initialize server(s) addr » et tout le proxy tombe pour un
+    # seul backend).
+    default-server init-addr libc,none
+
+# =============================================================================
+# RESOLVERS — re-resolution DNS continue (pas seulement au demarrage)
+# =============================================================================
+# CORRIGE le 23/09/2026 : le commentaire ci-dessus disait "resolvers n'apporte
+# rien", raisonnement faux -- incident constate en prod ce soir. Sans
+# `resolvers`, HAProxy resout un nom UNE SEULE FOIS (au demarrage, ou reporte
+# tel quel a travers un rechargement a chaud -sf qui transfere l'etat au lieu
+# de re-resoudre) et garde cette IP EN MEMOIRE POUR TOUJOURS, meme si le
+# conteneur redemarre et change d'adresse. oauth2-proxy a redemarre a
+# 22:41:23, HAProxy a continue a taper sur son ancienne IP pendant des heures
+# (25% d'echec de connexion mesure sur les stats du backend) jusqu'a un
+# redemarrage complet de HAProxy (pas un reload) qui a force une nouvelle
+# resolution. Cette section fait la meme chose en continu, tout seul.
+resolvers docker_dns
+    nameserver dns1 127.0.0.11:53
+    accepted_payload_size 8192
+
+# =============================================================================
+# RATE LIMITING
+# =============================================================================
+# Stick-table pour anti brute-force sur /oauth2/ ({{ haproxy_rate_limit_auth }} req/min par IP)
+backend st_rate_auth
+    stick-table type ip size 100k expire 1m store http_req_rate(1m)
+
+# Stick-table pour API endpoints ({{ haproxy_rate_limit_api }} req/min par IP)
+backend st_rate_api
+    stick-table type ip size 100k expire 1m store http_req_rate(1m)
+
+# =============================================================================
+# HTTP -> HTTPS REDIRECT (port {{ haproxy_http_port }})
+# =============================================================================
+frontend ft_http
+    bind *:{{ haproxy_http_port }}
+    http-request redirect scheme https code 301
+
+# =============================================================================
+# METRICS / STATS — Prometheus exporter + stats UI
+# =============================================================================
+# Expose :
+#   GET /metrics        -> format Prometheus (a scrapé par Zabbix HTTP agent
+#                          ou Prometheus direct)
+#   GET /stats          -> UI HTML stats HAProxy (auth basic)
+#   GET /stats;csv      -> stats en CSV
+#
+# Acces : bind sur {{ haproxy_stats_bind | default('127.0.0.1') }}:
+# {{ haproxy_stats_port | default(8404) }}. Par defaut 127.0.0.1 -> scrape
+# depuis l'hote uniquement (Zabbix agent local). Pour scrape distant :
+# passer pomeguac_haproxy_stats_bind=0.0.0.0 + firewall.
+# =============================================================================
+frontend ft_stats
+    bind {{ haproxy_stats_bind | default('0.0.0.0') }}:{{ haproxy_stats_port | default(8404) }}
+    mode http
+    no log
+    http-request use-service prometheus-exporter if { path /metrics }
+    stats enable
+    stats uri /stats
+    stats refresh 10s
+    stats admin if LOCALHOST
+    stats auth {{ haproxy_stats_user | default('admin') }}:{{ haproxy_stats_password | default('admin') }}
+
+# =============================================================================
+# HTTPS - POINT D'ENTREE PRINCIPAL (port {{ haproxy_https_port }})
+# =============================================================================
+frontend ft_https
+    bind *:{{ haproxy_https_port }} ssl crt /certs/haproxy.pem{% if haproxy_sni_certs %} crt /certs/{{ haproxy_sni_dir | basename }}/{% endif %}
+
+    # Capture headers pour les logs (vraie IP client via X-Forwarded-For de Kemp).
+    capture request header Host len 64
+    capture request header X-Forwarded-For len 32
+    # Log format custom : IP client (X-Forwarded-For Kemp), host, user, status, backend, groups.
+    log-format "%[capture.req.hdr(1),word(1,.)]/%ci [%t] %{+Q}[capture.req.hdr(0)] user=%[var(req.auth_response_header.x_auth_request_user)] %HM %HU %ST/%b groups=%[var(req.auth_response_header.x_auth_request_groups)]"
+
+    # Headers standard — préserver ceux de Kemp s'ils sont déjà présents.
+    # Kemp TLS-termine (L7) et renseigne X-Forwarded-Proto/Port ; ne les
+    # réécrire que si absent (cas accès direct HAProxy sans Kemp devant).
+    http-request set-header X-Forwarded-Proto https if !{ req.hdr(X-Forwarded-Proto) -m found }
+    http-request set-header X-Forwarded-Port {{ haproxy_https_port }} if !{ req.hdr(X-Forwarded-Port) -m found }
+
+    # Anti-spoof identite : purger les headers applicatifs avant TOUT traitement.
+    # X-Forwarded-User/Email/Groups/Preferred-Username sont des headers OAUTH2-PROXY
+    # (pas Kemp). Kemp ne les filtre pas en frontal — un attaquant peut envoyer
+    # `curl -H 'X-Forwarded-User: admin'` et le header passe a HAProxy.
+    # Ils ne doivent etre set QUE par HAProxy apres auth-request reussie
+    # (cf plus bas). Defense in depth : aucun backend pomeguac n'y fait
+    # confiance aujourd'hui, mais purge inconditionnelle = invariant respecte
+    # quel que soit le futur composant downstream.
+    http-request del-header X-Forwarded-User
+    http-request del-header X-Forwarded-Email
+    http-request del-header X-Forwarded-Groups
+    http-request del-header X-Forwarded-Preferred-Username
+    # Jeton Keycloak de l'utilisateur : même règle, jamais fourni par le client.
+    http-request del-header X-Forwarded-Access-Token
+
+    # Chemin d'origine pour reconstruire le rd post-login. %[path] est relatif :
+    # evite le rd absolu dedouble de %[url].
+    http-request set-var(txn.orig_uri) path
+
+    # =========================================================================
+    # HOST-BASED ACLs (génération dynamique)
+    # =========================================================================
+{% for r in pomeguac_haproxy_routes %}
+    acl host_{{ r.id }}     hdr(host) -i {{ r.match.host }}
+{% endfor %}
+{% if pomeguac_deploy_grafana | default(false) %}
+    acl host_grafana     hdr(host) -i {{ pomeguac_grafana_hostname | default('grafana.' + pomeguac_domain) }}
+{% endif %}
+{% if pomeguac_deploy_headscale | default(false) %}
+    acl host_headscale   hdr(host) -i {{ pomeguac_headscale_hostname | default('headscale.' + pomeguac_domain) }}
+{% endif %}
+{% if pomeguac_deploy_keycloak | default(false) %}
+    acl host_keycloak    hdr(host) -i {{ pomeguac_keycloak_hostname | default('keycloak.' + pomeguac_domain) }}
+{% endif %}
+{% if pomeguac_deploy_linshare | default(false) %}
+    acl host_linshare    hdr(host) -i {{ pomeguac_linshare_hostname | default('linshare.' + pomeguac_domain) }}
+    acl host_linshare_admin hdr(host) -i {{ pomeguac_linshare_admin_hostname | default('linshare-admin.' + pomeguac_domain) }}
+{% if pomeguac_linshare_share_hostname | default('') | length > 0 %}
+    # Hostname public dedie aux destinataires externes de partages (guests).
+    # Route vers le backend LinShare directement, paths /linshare/external/*
+    # uniquement, sans oauth2-proxy (les guests n'ont pas de session SSO).
+    acl host_share       hdr(host) -i {{ pomeguac_linshare_share_hostname }}
+{% endif %}
+{% endif %}
+{% if pomeguac_deploy_syncin | default(false) %}
+    acl host_syncin      hdr(host) -i {{ pomeguac_syncin_hostname | default('sync.' + pomeguac_domain) }}
+{% endif %}
+{% if pomeguac_deploy_intranet_proxy | default(false) %}
+    # intranet-proxy : plus de vhost dedie (bascule 2026-05-18). Accessible
+    # uniquement en sous-path du portail : portail.example.com/intranet/
+    # path_beg /intranet couvre AUSSI l'ancien /intranetproxy (alias, bookmarks).
+    acl is_intranetproxy_path path_beg /intranet
+{% endif %}
+{% if pomeguac_deploy_pharmsap | default(false) %}
+    # PharmSap : 2e proxy site expose au CHEMIN NATIF (portail.example.com/PharmSapWeb).
+    # L'appli ASP.NET a 2 prefixes absolus : /PharmSapWeb (pages) + /PHARMSAPWEB_WEB
+    # (assets css/js/img). On route les DEUX (path_beg sensible a la casse) vers le
+    # conteneur intranet-proxy port 81, SANS strip (public == backend path -> zero
+    # reecriture). Sous l'auth portail (host_portal -> auth-request oauth2-proxy).
+    acl is_pharmsap_path path_beg /PharmSapWeb /PHARMSAPWEB_WEB
+{% endif %}
+{% if pomeguac_deploy_crplus | default(false) and pomeguac_crplus_path_prefixes | default([]) | length > 0 %}
+# CRPlus : proxy site DEDIE (crplus-proxy), expose aux chemins natifs declares a
+# l'inventaire. Aucun prefixe declare = aucune route : un path_beg vide
+# capturerait tout le portail.
+acl is_crplus_path path_beg {{ pomeguac_crplus_path_prefixes | join(' ') }}
+{% endif %}
+    # Portail par défaut (hostname explicite, pas le domaine racine)
+    acl host_portal      hdr(host) -i {{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}
+{% for g in pomeguac_guacamole_extra_instances | default([]) %}
+    acl host_{{ g.name | replace('-', '_') }}  hdr(host) -i {{ g.hostname }}
+{% endfor %}
+{% for backend in haproxy_extra_backends %}
+    acl host_{{ backend.name | replace('-', '_') }}  hdr(host) -i {{ backend.hostname }}
+{% endfor %}
+
+    # =========================================================================
+    # PATH ACLs (portal)
+    # =========================================================================
+    acl is_oauth2          path_beg /oauth2/
+    acl is_logout          path     /logout
+    # NB: le routage API est desormais par object-URL (contrat openapi-global.yaml).
+    # Les ACLs correspondantes sont definies plus bas, juste avant les blocs
+    # ROUTING test/prod (section « API ROUTING — object-URL »). Plus de namespace
+    # /api/agent/* ni d'ACL is_api_* sur paths nus.
+    acl is_mss_api         path_beg /mss/api/
+    acl is_mss             path_beg /mss/
+
+    # =========================================================================
+    # AUTH-REQUEST LOGIC
+    # =========================================================================
+    # Hosts qui contournent l'auth-request oauth2-proxy : soit l'app gere son
+    # OIDC nativement (Guacamole, LinShare interne quand force_portal=false,
+    # Keycloak, etc.), soit l'acces est intrinsequement public (LinShare
+    # share_hostname pour les guests externes — auth par token dans l'URL).
+    # Quand pomeguac_haproxy_force_portal_<app>=true, l'app est retiree du
+    # bypass : passage par auth-request oauth2-proxy obligatoire AVANT
+    # la chaine OIDC native. Permet le default-deny par groupe et rend le
+    # passage par le portail obligatoire (cf docs/05-securite/PLAN-ZT.md).
+{% set oidc_hosts = [] %}
+{% for r in pomeguac_haproxy_routes if not (r.portal | default(true) | bool) %}{% set _ = oidc_hosts.append(r.match.host) %}{% endfor %}
+{% if pomeguac_deploy_grafana | default(false) %}{% set _ = oidc_hosts.append(pomeguac_grafana_hostname | default('grafana.' + pomeguac_domain)) %}{% endif %}
+{% if pomeguac_deploy_keycloak | default(false) %}{% set _ = oidc_hosts.append(pomeguac_keycloak_hostname | default('keycloak.' + pomeguac_domain)) %}{% endif %}
+{% if pomeguac_deploy_linshare | default(false) and not (pomeguac_haproxy_force_portal_linshare | default(true)) %}{% set _ = oidc_hosts.append(pomeguac_linshare_hostname | default('linshare.' + pomeguac_domain)) %}{% set _ = oidc_hosts.append(pomeguac_linshare_admin_hostname | default('linshare-admin.' + pomeguac_domain)) %}{% endif %}
+{# Share hostname (public guests) : toujours en bypass auth-request quand defini #}
+{% if pomeguac_deploy_linshare | default(false) and pomeguac_linshare_share_hostname | default('') | length > 0 %}{% set _ = oidc_hosts.append(pomeguac_linshare_share_hostname) %}{% endif %}
+{% if pomeguac_deploy_syncin | default(false) %}{% set _ = oidc_hosts.append(pomeguac_syncin_hostname | default('sync.' + pomeguac_domain)) %}{% endif %}
+{% for g in pomeguac_guacamole_extra_instances | default([]) %}{% set _ = oidc_hosts.append(g.hostname) %}{% endfor %}
+{% for backend in haproxy_extra_backends | default([]) | selectattr('oidc_native', 'defined') | selectattr('oidc_native', 'equalto', true) %}{% set _ = oidc_hosts.append(backend.hostname) %}{% endfor %}
+{% if oidc_hosts | length > 0 %}
+    acl is_oidc_native hdr(host) -i {{ oidc_hosts | join(' ') }}
+{% else %}
+    # Pas de host OIDC natif — ACL toujours fausse
+    acl is_oidc_native always_false
+{% endif %}
+
+{% if pomeguac_deploy_headscale | default(false) %}
+    # Headscale paths
+    acl path_admin     path_beg /admin
+    acl path_admin_cb  path_beg /admin/oidc/callback
+{% endif %}
+
+    # Health check pour Kemp LoadMaster (répond 200 sans auth)
+    acl is_healthcheck path /healthz /ping /health
+    http-request return status 200 content-type "text/plain" string "OK" if is_healthcheck
+
+    # (stub /api/keycloak/clients -> "[]" RETIRÉ 2026-06-17 : les apps du portail
+    # viennent désormais de Keycloak via credentials-api, routé par object-URL
+    # /api/applications/keycloak/clients -> credentials-api.)
+
+    # Chemins portail sans auth (multiples lignes = OR)
+    acl no_auth_path path_beg /oauth2/
+    acl no_auth_path path     /logout
+    # Favicon/robots : requetes que le navigateur emet SPONTANEMENT (page d'erreur
+    # incluse), independamment du document. Sans exemption, un favicon demande
+    # alors que la session oauth2 manque declenche un flux OIDC COMPLET a lui tout
+    # seul (redirect KC + cookie _oauth2_proxy_<nonce>_csrf). Plusieurs flux
+    # paralleles (page + favicon) => collisions de cookies CSRF => 403 au callback.
+    # Non sensible : on les sert sans auth (200 ou 404), pas de flux parasite.
+    acl no_auth_path path     /favicon.ico
+    acl no_auth_path path     /robots.txt
+    # (/api/user retire : endpoint supprime/deduplique -> /api/users/me servi par
+    #  credentials-api, qui EXIGE l'auth ; il ne doit donc PAS etre en bypass.)
+
+    # Extension Secure File Transfer (sas AV du drive) : lua.auth-request oblige
+    # HAProxy a bufferiser la requete entiere avant le Lua ; avec tune.bufsize=16K,
+    # tout POST de quelques Ko echoue en 500 silencieux (cause-racine de mai 2026).
+    # L'upload POST /guacamole/api/session/ext/filetransfer/upload porte un body
+    # binaire (plusieurs Mo) -> dès >~13 KiB, lua.auth-request + tune.bufsize=16K
+    # rejettent en 500/ft_https avant d'atteindre le backend (l'upload monte à
+    # ~10% puis avorte). Bypass sûr : les routes /api/session/ext/<id>/ exigent un
+    # token de session Guacamole VALIDE, validé par Guacamole lui-même (pas de
+    # session -> 401 par l'extension). L'auth oauth2-proxy en amont est donc
+    # redondante pour ce path. cf [[project-haproxy-bufsize-lua-upload-limit]].
+    acl no_auth_path path_beg /guacamole/api/session/ext/filetransfer/
+
+    # Upload drive utilisateur (portail « Mes fichiers ») : MÊME piège bufsize.
+    # Le body fichier (plusieurs Mo) ne peut pas passer par lua.auth-request.
+    # Bypass SÛR car ce path a sa PROPRE auth : un ticket HMAC signé court (TTL
+    # 120 s), lié à l'utilisateur, obtenu via POST
+    # /api/applications/guacamole-web/drives/upload-ticket (lui PASSE par
+    # l'auth-request oauth2). credentials-api refuse (401) sans ticket valide ;
+    # l'identité vient du ticket, pas des X-Forwarded-*.
+    # NB: match EXACT (path, pas path_beg) -> ne bypasse QUE l'upload, PAS
+    # /drives/upload-ticket qui doit rester authentifié. cf [[project-haproxy-bufsize-lua-upload-limit]].
+    acl no_auth_path path /api/applications/guacamole-web/drives/upload
+    # Envoi du wildcard (page admin Certificats) : MÊME piège et MÊME mécanisme.
+    # PEM + clé + intermédiaires dépassent ~13 Kio avec les en-têtes. Bypass SÛR :
+    # credentials-api exige un ticket HMAC (X-Upload-Ticket, 120 s, finalité
+    # « wildcard-upload », lié à l'admin) délivré par POST /api/certs/wildcard/upload-ticket,
+    # lui authentifié par l'auth-request. Match EXACT : le ticket reste authentifié.
+    acl no_auth_path path /api/certs/wildcard/upload
+    # /api/user = userinfo oauth2-proxy (sonde de session, self-auth par cookie) :
+    # exempte d'auth-request pour detecter la session sans redirect. Ce n'est PAS
+    # un objet du modele (distinct de /api/users/me servi par credentials-api).
+    acl no_auth_path path /api/user
+
+    # Bastion ephemere : servi en sous-path du portail (portail.example.com/ephnav/*)
+    # par le Guacamole dedie .90 (json-auth). Bypass de l'auth-request oauth2-proxy :
+    # le Guac bastion valide lui-meme le token JSON emis par credentials-api. Pas de
+    # strip de prefixe (le webapp Guac EST servi sous le contexte /ephnav).
+    acl is_ephnav          path_beg /ephnav
+    acl no_auth_path       path_beg /ephnav
+
+    # Champ optionnel `deny_paths` (prefixes complets, prefixe du sous-path compris) : refuses
+    # en 403 dans bk_<name>, comme pour haproxy_extra_backends.
+    # Apps ajoutees en SOUS-PATH du portail (portail.example.com/<path>/) SANS exposition
+    # directe (ni sous-domaine, ni entree Kemp) : HAProxy route le path vers un backend
+    # interne. Pilotees par l'inventaire (haproxy_path_backends). auth: 'portal'
+    # (auth-request oauth2-proxy -> X-Forwarded-*) ou 'bypass' (l'app fait sa propre
+    # auth OIDC/json -> no_auth_path). Voir /ephnav et /intranet codes en dur au-dessus.
+{% for pb in haproxy_path_backends | default([]) %}
+    acl is_{{ pb.name | replace('-', '_') }}_path path_beg {{ pb.path }}
+{% if (pb.auth | default('portal')) == 'bypass' %}
+    acl no_auth_path       path_beg {{ pb.path }}
+{% endif %}
+{% endfor %}
+{% for pb in haproxy_path_backends | default([]) | selectattr('name', 'equalto', 'filestash') %}
+
+    # Envoi de fichiers Filestash : MEME piege bufsize que Guacamole (corps de plusieurs Mo
+    # impossible a faire passer par lua.auth-request avec tune.bufsize=16K -> 500 silencieux).
+    # Principe : l'utilisateur est authentifie AVANT de pouvoir envoyer ; on ne refait pas la
+    # verification d'identite sur le corps. Bypass SUR car Filestash authentifie lui-meme la
+    # requete (cookie de session chiffre, verifie et borne par plg_security_sessionkill :
+    # 30 min d'inactivite, revocation a la deconnexion du portail). Exemption etroite : POST/PATCH
+    # sur {{ pb.path }}/api/files/cat et /save (upstream routes.go:70-71), cookie de session
+    # present. Le telechargement (GET .../cat) reste derriere l'auth-request. Variable de
+    # transaction : n'ouvre aucun autre chemin ni methode.
+    acl is_filestash_upload_path path {{ pb.path }}/api/files/cat {{ pb.path }}/api/files/save
+    acl is_filestash_write_method method POST PATCH
+    http-request set-var(txn.filestash_upload) bool(true) if host_portal is_filestash_upload_path is_filestash_write_method { req.cook(auth) -m found }
+    acl no_auth_path var(txn.filestash_upload) -m bool
+{% endfor %}
+{% for r in pomeguac_haproxy_routes if r.self_auth is defined %}
+
+    # {{ r.id }} : requêtes que l'application authentifie elle-même (route
+    # déclarée, attribut self_auth). Exemptées de lua.auth-request, qui met tout
+    # le corps en tampon (tune.bufsize) et rejette en 500 un envoi de fichier.
+    # Exemption étroite : ce nom d'hôte, ce chemin, ces méthodes.
+{% for e in r.self_auth %}
+    acl {{ r.id }}_self_auth_{{ loop.index }} path_reg {{ e.path_reg }}
+    http-request set-var(txn.{{ r.id }}_self_auth) bool(true) if host_{{ r.id }} {{ r.id }}_self_auth_{{ loop.index }} { method {{ e.methods | join(' ') }} }{% if e.cookie is defined %} { req.cook({{ e.cookie }}) -m found }{% endif %}
+
+{% endfor %}
+    acl no_auth_path var(txn.{{ r.id }}_self_auth) -m bool
+{% endfor %}
+
+    # Comptage de l'activite pour les apps servies en sous-chemin (activity_beacon).
+    #
+    # `IdleWarning` ne compte que trois choses : le DOM de l'onglet portail, les
+    # tunnels Guacamole actifs, et le cookie `pomeguac_activity` pose par
+    # activity-beacon.js. Une app servie en sous-chemin dont on ne possede pas le
+    # HTML n'alimente aucune des trois -> l'utilisateur travaille, l'onglet portail
+    # ne le voit pas, et deconnecte tout (kill SSO) au bout de 720 s.
+    #
+    # HAProxy est le seul composant qui voit ce trafic. Le cookie frais (< 30 s)
+    # rearme `lastActivity` cote client, exactement comme un tunnel Guacamole actif.
+    #
+    # Le chemin n'est PAS evaluable en phase de reponse — HAProxy le refuse : « acl
+    # will never match because it only involves keywords that are incompatible with
+    # frontend http-response header rule ». D'ou la variable de transaction.
+    #
+    # PORTEE : une requete vaut une action humaine tant que l'app ne sonde pas
+    # d'elle-meme. Verifie pour Akvorado le 11/08/2026 (0 requete en 90 s sans
+    # utilisateur). A revalider avant de poser ce drapeau ailleurs.
+    #
+    # add-header et non set-header : set-header supprime d'abord tous les
+    # Set-Cookie de la reponse, dont ceux de l'app (constate le 03/11/2026 : le
+    # cookie `admin` de Filestash disparaissait, toute l'admin repondait 403).
+{% for pb in haproxy_path_backends | default([]) | selectattr('activity_beacon', 'defined') | selectattr('activity_beacon') %}
+    http-request set-var(txn.activity_beacon) int(1) if is_{{ pb.name | replace('-', '_') }}_path
+{% endfor %}
+{% if haproxy_path_backends | default([]) | selectattr('activity_beacon', 'defined') | selectattr('activity_beacon') | list | length > 0 %}
+    http-response add-header Set-Cookie "pomeguac_activity=%[date(0,ms)]; Domain=.{{ pomeguac_domain }}; Path=/; Max-Age=120; SameSite=Lax; Secure" if { var(txn.activity_beacon) -m int 1 }
+{% endif %}
+
+{% if pomeguac_deploy_headscale | default(false) %}
+    # Chemins Headscale/Tailscale (protocole VPN, pas d'auth HTTP)
+    # Scopées à host_headscale pour ne pas bypasser l'auth sur d'autres vhosts
+    acl headscale_vpn_path path_beg /ts2021
+    acl headscale_vpn_path path_beg /machine
+    acl headscale_vpn_path path_beg /key
+    acl headscale_vpn_path path_beg /oidc
+{% endif %}
+
+    # Rate limiting /oauth2/sign_in uniquement ({{ haproxy_rate_limit_auth }} req/min, anti brute-force)
+    # Rate limit anti brute-force : seulement les POST (vraies tentatives
+    # de login). Les GET vers /oauth2/sign_in sont des redirections
+    # automatiques du navigateur (auth-request → redirect chain) et ne
+    # doivent pas etre comptees, sinon le rate limit triggere des 429
+    # legitimes en cascade des qu'un user navigue sans cookie.
+    acl is_oauth2_login path /oauth2/sign_in
+    acl is_post_login method POST
+    # On compte la VRAIE IP CLIENT, pas `src`. HAProxy est derriere le Kemp : `src`
+    # vaut donc TOUJOURS l'IP du Kemp, et tous les utilisateurs partagent un seul
+    # compteur — un seul suffisait a faire tomber les autres en 429. Verifie en
+    # production : `show table st_rate_api` ne contenait qu'une cle, 10.0.1.200.
+    #
+    # `-1` = DERNIER element de X-Forwarded-For. Le Kemp ajoute l'IP client a la
+    # fin de la chaine : meme si un client forge un XFF, la derniere valeur reste
+    # celle que le Kemp a observee. Repli sur `src` si l'en-tete est absent
+    # (acces direct depuis le LAN, hors Kemp).
+    http-request set-var(txn.client_ip) req.hdr_ip(X-Forwarded-For,-1)
+    http-request set-var(txn.client_ip) src if !{ req.hdr(X-Forwarded-For) -m found }
+
+    http-request track-sc0 var(txn.client_ip) table st_rate_auth if is_oauth2_login is_post_login
+    http-request deny deny_status 429 if is_oauth2_login is_post_login { sc_http_req_rate(0) gt {{ haproxy_rate_limit_auth }} }
+
+    # Rate limiting API credentials/connections ({{ haproxy_rate_limit_api }} req/min)
+    # Object-URL (cut) : mêmes endpoints que l'ancien schéma, renommés.
+    acl is_rate_api path_beg /api/users/me/credentials
+    acl is_rate_api path_beg /api/applications/guacamole-web/connections
+    # /connections/clone est deja couvert (path_beg).
+    # launch (generation de tokens) = /api/sessions ; rdweb (logins AD) = remoteapps.
+    acl is_rate_api path_beg /api/sessions
+    acl is_rate_api path_beg /api/applications/guacamole-web/remoteapps
+    http-request track-sc1 var(txn.client_ip) table st_rate_api if is_rate_api
+    http-request deny deny_status 429 if is_rate_api { sc_http_req_rate(1) gt {{ haproxy_rate_limit_api }} }
+
+    # Distingue les XHR API (qui attendent du JSON) du trafic browser HTML.
+    # Declaree ici (avant le controle antibot) car reutilisee par les deux
+    # controles (antibot puis oauth2) ; un 302 vers une page HTML a une XHR
+    # fait planter le client JS (cf incident Guacamole 2026-05-14,
+    # project_guacamole_localstorage_crash).
+    acl is_xhr_path path_beg /guacamole/api/ /api/
+
+{% if pomeguac_deploy_antibot | default(false) | bool %}
+    # --- Lua antibot-check, AVANT l'auth-request oauth2 ---
+    # Tests psychotechniques (captcha/puzzle/quiz) imposes aux acces externes
+    # non exemptes. Le maitre reel est config.enabled du service antibot
+    # (Administration > Anti-bot, bouton "Activer/Desactiver les tests") :
+    # si desactive, /api/verify repond toujours 204 et ce bloc est un no-op.
+    # IP internes exemptees (meme liste que ANTIBOT_INTERNAL_VLAN_CIDR cote
+    # service, source unique : pomeguac_antibot_internal_cidr).
+    acl is_antibot_internal var(txn.client_ip) -m ip {{ pomeguac_antibot_internal_cidr.split(',') | join(' ') }}
+    http-request lua.antibot-request bk_antibot /api/verify if !is_oidc_native !no_auth_path !is_antibot_internal
+    http-request return status 401 content-type "application/json" string "{\"error\":\"antibot-required\",\"redirect\":\"/_antibot/\"}\n" if is_xhr_path !is_oidc_native !no_auth_path !is_antibot_internal !{ var(txn.antibot_response_successful) -m bool }
+    http-request redirect location /_antibot/?rd=https://%[req.hdr(host)]%[var(txn.orig_uri)] if !is_oidc_native !no_auth_path !is_antibot_internal !{ var(txn.antibot_response_successful) -m bool }
+{% endif %}
+
+    # --- Lua auth-request vers oauth2-proxy ---
+{% if pomeguac_deploy_headscale | default(false) %}
+    # Portail + services (avec exclusion headscale)
+    http-request lua.auth-request bk_oauth2_auth /oauth2/auth if !is_oidc_native !host_headscale !no_auth_path !headscale_vpn_path
+    # Headscale /admin (sauf callback OIDC)
+    http-request lua.auth-request bk_oauth2_auth /oauth2/auth if host_headscale path_admin !path_admin_cb
+{% else %}
+    # Portail + services (sans headscale)
+    http-request lua.auth-request bk_oauth2_auth /oauth2/auth if !is_oidc_native !no_auth_path
+{% endif %}
+
+    # --- Auth echec : 401 JSON pour les XHR, 302 redirect pour les browsers ---
+    # is_xhr_path est declaree plus haut (reutilisee par le controle antibot).
+{% if pomeguac_deploy_headscale | default(false) %}
+    http-request return status 401 content-type "application/json" string "{\"error\":\"unauthorized\",\"reauth\":\"/oauth2/sign_in\"}\n" hdr "WWW-Authenticate" "Bearer realm=\"pomeguac\"" if is_xhr_path !is_oidc_native !host_headscale !no_auth_path !headscale_vpn_path !{ var(txn.auth_response_successful) -m bool }
+    http-request return status 401 content-type "application/json" string "{\"error\":\"unauthorized\",\"reauth\":\"/oauth2/sign_in\"}\n" hdr "WWW-Authenticate" "Bearer realm=\"pomeguac\"" if is_xhr_path host_headscale path_admin !path_admin_cb !{ var(txn.auth_response_successful) -m bool }
+    # Redirect vers login si auth echouee (browser HTML)
+    http-request redirect location /oauth2/sign_in?rd=https://%[req.hdr(host)]%[var(txn.orig_uri)] if !is_oidc_native !host_headscale !no_auth_path !headscale_vpn_path !{ var(txn.auth_response_successful) -m bool }
+    http-request redirect location /oauth2/sign_in?rd=https://%[req.hdr(host)]%[var(txn.orig_uri)] if host_headscale path_admin !path_admin_cb !{ var(txn.auth_response_successful) -m bool }
+{% else %}
+    http-request return status 401 content-type "application/json" string "{\"error\":\"unauthorized\",\"reauth\":\"/oauth2/sign_in\"}\n" hdr "WWW-Authenticate" "Bearer realm=\"pomeguac\"" if is_xhr_path !is_oidc_native !no_auth_path !{ var(txn.auth_response_successful) -m bool }
+    # Redirect vers login si auth echouee (browser HTML)
+    http-request redirect location /oauth2/sign_in?rd=https://%[req.hdr(host)]%[var(txn.orig_uri)] if !is_oidc_native !no_auth_path !{ var(txn.auth_response_successful) -m bool }
+{% endif %}
+
+    # -------------------------------------------------------------------------
+    # Rattrapage du cookie CSRF expiré sur le retour OAuth
+    # -------------------------------------------------------------------------
+    # oauth2-proxy pose un cookie CSRF par flux, valable `cookie_csrf_expire`
+    # (15 min). Si l'usager met plus longtemps à s'authentifier chez Keycloak —
+    # onglet laissé ouvert, poste verrouillé, retour plus tard — le cookie a
+    # disparu quand le callback revient, et oauth2-proxy répond 403 :
+    #
+    #   AuthFailure  No cookies were found in OAuth callback.
+    #   AuthFailure  Cookies were found in OAuth callback, but none was a CSRF cookie.
+    #   AuthFailure  CSRF cookie _oauth2_proxy_X_csrf … but it is not the expected one (_Y_).
+    #
+    # Mesuré le 2026-08-02 : les trois échecs de la journée avaient un écart
+    # sign_in -> callback de 15 min 23 s, 21 min 49 s et 6 h 35 — le premier
+    # dépasse le seuil de 23 secondes. Un cookie périmé n'est pas une attaque,
+    # c'est quelqu'un qui a mis du temps à taper son mot de passe.
+    #
+    # Le contrôle CSRF reste en place — il lie le code d'autorisation au
+    # navigateur qui a lancé le flux, et rien d'autre dans la chaîne ne le fait.
+    # Seule l'IMPASSE disparaît : au lieu d'une page 403 sans issue, on relance
+    # un flux propre. Keycloak ayant déjà la session, le retour est immédiat.
+    # C'est très exactement ce que l'usager obtenait en cliquant « login ».
+    #
+    # Limite assumée : si le navigateur ne peut RIEN stocker (cookies bloqués),
+    # sign_in et callback se renvoient la balle jusqu'à ce que le navigateur
+    # coupe. Ce cas était déjà un échec total auparavant, en 403 sec.
+    # L'hôte est capturé pendant la REQUÊTE : en phase réponse, req.hdr() n'est
+    # plus disponible (« sample fetch may not be reliably used here »).
+    acl is_oauth_callback  path /oauth2/callback
+    http-request set-var(txn.oauth_cb) int(1) if is_oauth_callback
+    http-request set-var(txn.oauth_cb_host) req.hdr(host) if is_oauth_callback
+    http-response redirect location https://%[var(txn.oauth_cb_host)]/oauth2/sign_in?rd=/ code 302 if { status eq 403 } { var(txn.oauth_cb) -m int eq 1 }
+
+    # Connexion établie (302 qui pose le cookie de session) et déconnexion
+    # (/oauth2/sign_out) : effacement de tous les cookies CSRF envoyés par le
+    # navigateur. oauth2-proxy ne retire que celui du flux qui aboutit ; les
+    # autres (flux parallèles) restaient 15 min et partaient avec chaque requête
+    # vers *.{{ pomeguac_domain }} (csrf-cleanup.lua).
+    acl is_oauth_sign_out  path /oauth2/sign_out
+    http-request set-var(txn.oauth_so) int(1) if is_oauth_sign_out
+    http-request lua.capture-cookies if is_oauth_callback || is_oauth_sign_out
+    http-response lua.clear-csrf-cookies {{ pomeguac_domain }} if { status eq 302 } { var(txn.oauth_cb) -m int eq 1 } { res.hdr(set-cookie) -m beg _oauth2_proxy= }
+    http-response lua.clear-csrf-cookies {{ pomeguac_domain }} if { var(txn.oauth_so) -m int eq 1 }
+
+    # Forward headers utilisateur (uniquement si auth réussie)
+    http-request set-header X-Forwarded-User %[var(req.auth_response_header.x_auth_request_user)] if { var(txn.auth_response_successful) -m bool }
+    http-request set-header X-Forwarded-Email %[var(req.auth_response_header.x_auth_request_email)] if { var(txn.auth_response_successful) -m bool }
+    http-request set-header X-Forwarded-Groups %[var(req.auth_response_header.x_auth_request_groups)] if { var(txn.auth_response_successful) -m bool }
+    http-request set-header X-Forwarded-Preferred-Username %[var(req.auth_response_header.x_auth_request_preferred_username)] if { var(txn.auth_response_successful) -m bool }
+    # Jeton Keycloak de la session (oauth2-proxy, pass_access_token) : transmis à
+    # la SEULE route qui en a besoin, « Transférer vers Fichiers » (credentials-api
+    # dépose dans Fichiers au nom de l'utilisateur). Aucun autre backend ne le reçoit.
+    acl is_drive_transfer path /api/applications/guacamole-web/drives/file/transfer
+    http-request set-header X-Forwarded-Access-Token %[var(req.auth_response_header.x_auth_request_access_token)] if is_drive_transfer { var(txn.auth_response_successful) -m bool }
+
+{% for backend in haproxy_extra_backends | selectattr('groups_authorized', 'defined') %}
+    # --- {{ backend.name }} group check (après auth-request) ---
+{{ exact_group_acls(backend.name ~ '_authorized', backend.groups_authorized) }}
+    http-request deny deny_status 403 if host_{{ backend.name | replace('-', '_') }} { var(txn.auth_response_successful) -m bool } !{{ backend.name }}_authorized
+{% endfor %}
+{% for g in pomeguac_guacamole_extra_instances | default([]) | selectattr('allowed_groups', 'defined') %}
+{% if g.allowed_groups | length > 0 %}
+    # --- {{ g.name }} group check (Guacamole additionnel) ---
+{{ exact_group_acls(g.name ~ '_authorized', g.allowed_groups) }}
+    http-request deny deny_status 403 if host_{{ g.name | replace('-', '_') }} { var(txn.auth_response_successful) -m bool } !{{ g.name }}_authorized
+{% endif %}
+{% endfor %}
+
+    # =========================================================================
+    # Default-deny par groupe (Guacamole/LinShare/Vault forces via portail)
+    # =========================================================================
+    # Quand pomeguac_haproxy_force_portal_<app>=true (defaut), l'app est
+    # retiree de is_oidc_native -> auth-request fait -> on peut verifier
+    # les groupes via x_auth_request_groups.
+{% for r in pomeguac_haproxy_routes if r.access.enforced and (r.portal | default(true) | bool) %}
+    # --- {{ r.id }} : refus hors groupes (route déclarée) ---
+{{ exact_group_acls(r.id ~ '_authorized', r.access.user_groups + r.access.admin_groups) }}
+    http-request deny deny_status 403 if host_{{ r.id }} { var(txn.auth_response_successful) -m bool } !{{ r.id }}_authorized !no_auth_path
+{% if r.admin_paths is defined %}
+    # {{ r.id }} : console d'administration réservée aux admin_groups
+{% for p in r.admin_paths %}
+    acl {{ r.id }}_admin_path path {{ p }}
+    acl {{ r.id }}_admin_path path_beg {{ p }}/
+{% endfor %}
+{{ exact_group_acls(r.id ~ '_admin', r.access.admin_groups) }}
+    http-request deny deny_status 403 if host_{{ r.id }} {{ r.id }}_admin_path !{{ r.id }}_admin
+{% endif %}
+{% endfor %}
+{% if pomeguac_deploy_linshare | default(false) and pomeguac_haproxy_force_portal_linshare | default(true) %}
+{{ exact_group_acls('linshare_authorized', pomeguac_access_matrix.linshare.user_groups + pomeguac_access_matrix.linshare.admin_groups) }}
+    http-request deny deny_status 403 if host_linshare { var(txn.auth_response_successful) -m bool } !linshare_authorized !no_auth_path
+    http-request deny deny_status 403 if host_linshare_admin { var(txn.auth_response_successful) -m bool } !linshare_authorized !no_auth_path
+{% endif %}
+{% if pomeguac_deploy_intranet_proxy | default(false) and pomeguac_intranet_access_groups | default([]) | length > 0 %}
+    # Intranet (sous-path portail /intranet) : authentifie + membre d'un groupe autorise.
+{{ exact_group_acls('intranet_authorized', pomeguac_intranet_access_groups) }}
+    http-request deny deny_status 403 if host_portal is_intranetproxy_path { var(txn.auth_response_successful) -m bool } !intranet_authorized !no_auth_path
+{% endif %}
+{% if pomeguac_deploy_pharmsap | default(false) and pomeguac_pharmsap_access_groups | default([]) | length > 0 %}
+    # PharmSap (sous-path portail /PharmSapWeb + /PHARMSAPWEB_WEB) : idem, groupe dedie.
+{{ exact_group_acls('pharmsap_authorized', pomeguac_pharmsap_access_groups) }}
+    # Refus rendu en page lisible plutot qu'en 403 brut : un utilisateur sans le
+    # groupe prenait la page d'erreur par defaut pour une panne. Meme condition,
+    # meme position que l'ancien `deny` — seul le corps de la reponse change.
+    # Texte volontairement reduit a « Accès non autorisé ».
+    http-request return status 403 content-type "text/html; charset=utf-8" string "<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Acc&egrave;s non autoris&eacute;</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fa;color:#1b2733;font:16px/1.5 system-ui,sans-serif}h1{font-size:1.5rem;font-weight:600}</style></head><body><h1>Acc&egrave;s non autoris&eacute;</h1></body></html>" if host_portal is_pharmsap_path { var(txn.auth_response_successful) -m bool } !pharmsap_authorized !no_auth_path
+{% endif %}
+    # Sous-path portail pilotes par l'inventaire (haproxy_path_backends) avec un
+    # champ `groups` : default-deny par groupe (au-dela de l'authentification).
+    # Sans `groups`, un path-backend reste accessible a tout utilisateur authentifie.
+{% for pb in haproxy_path_backends | default([]) | selectattr('groups', 'defined') %}
+{% if pb.groups | length > 0 %}
+{{ exact_group_acls((pb.name | replace('-', '_')) ~ '_authorized', pb.groups) }}
+    http-request deny deny_status 403 if host_portal is_{{ pb.name | replace('-', '_') }}_path { var(txn.auth_response_successful) -m bool } !{{ pb.name | replace('-', '_') }}_authorized !no_auth_path
+{% endif %}
+{% endfor %}
+    # Console d'administration d'un path-backend (champ `admin_groups`, sous {{ '<path>' }}/admin) : reservee a ces
+    # groupes, en plus du default-deny ci-dessus. Sans cela, tout utilisateur du portail atteint la
+    # page de connexion de l'administration et seul un mot de passe la protege.
+{% for pb in haproxy_path_backends | default([]) | selectattr('admin_groups', 'defined') %}
+{% if pb.admin_groups | length > 0 %}
+    acl is_{{ pb.name | replace('-', '_') }}_admin path_beg {{ pb.path }}/admin
+{{ exact_group_acls((pb.name | replace('-', '_')) ~ '_admin_authorized', pb.admin_groups) }}
+    http-request deny deny_status 403 if host_portal is_{{ pb.name | replace('-', '_') }}_admin { var(txn.auth_response_successful) -m bool } !{{ pb.name | replace('-', '_') }}_admin_authorized
+{% endif %}
+{% endfor %}
+
+{% if deploy_headscale | default(false) %}
+    # Headscale racine -> redirect vers Headplane UI
+    # (placé avant use_backend pour éviter le warning HAProxy)
+    http-request redirect location /admin/ code 302 if host_headscale { path / }
+{% endif %}
+
+    # =========================================================================
+    # /oauth2/* sur les hosts force-portal -> bk_oauth2_proxy
+    # (necessaire pour que /oauth2/sign_in et /oauth2/callback fonctionnent
+    # quand l'app est passee en mode auth-request gate)
+    # =========================================================================
+{% for r in pomeguac_haproxy_routes if r.portal | default(true) | bool %}
+    use_backend bk_oauth2_proxy      if host_{{ r.id }} is_oauth2
+{% endfor %}
+{% if pomeguac_deploy_linshare | default(false) and pomeguac_haproxy_force_portal_linshare | default(true) %}
+    use_backend bk_oauth2_proxy      if host_linshare is_oauth2
+    use_backend bk_oauth2_proxy      if host_linshare_admin is_oauth2
+{% endif %}
+{% for backend in haproxy_extra_backends | default([]) | rejectattr('oidc_native', 'defined') %}
+    # {{ backend.name }} : app hostname gatée oauth2-proxy (pas oidc_native) -> les
+    # endpoints /oauth2/* (sign_in, callback) DOIVENT aller à oauth2-proxy, sinon le
+    # sign_in tombe sur bk_{{ backend.name }} -> 404 -> auth impossible (user=-).
+    use_backend bk_oauth2_proxy      if host_{{ backend.name | replace('-', '_') }} is_oauth2
+{% endfor %}
+
+    # =========================================================================
+    # ROUTING — OIDC NATIVE APPS (pas d'auth HAProxy)
+    # =========================================================================
+{% for r in pomeguac_haproxy_routes %}
+    # {{ r.id }} : route déclarée, APRÈS le refus par groupe ci-dessus.
+{% for p in r.paths | default([]) %}
+    use_backend bk_{{ r.id }}_{{ p.id }}    if host_{{ r.id }} { path_beg {{ p.path_beg }} }
+{% endfor %}
+    use_backend bk_{{ r.id }}           if host_{{ r.id }}
+{% endfor %}
+{% if pomeguac_deploy_grafana | default(false) %}
+    use_backend bk_grafana           if host_grafana
+{% endif %}
+{% if pomeguac_deploy_keycloak | default(false) %}
+    use_backend bk_keycloak          if host_keycloak
+{% endif %}
+{% if pomeguac_deploy_linshare | default(false) %}
+{% if pomeguac_linshare_share_hostname | default('') | length > 0 %}
+    # -------------------------------------------------------------------------
+    # PUBLIC SHARE — LinShare external paths only
+    # -------------------------------------------------------------------------
+    # Le hostname public ne sert QUE les endpoints anonymes du backend Java :
+    #   /linshare/external/*                       -> pages HTML guests
+    #   /linshare/webservice/rest/external/*       -> API publique
+    #   /linshare/template/*                       -> CSS/JS de la page anonyme
+    # Tout le reste (UI user, UI admin, API admin v5, paths /404'ed) est
+    # deny 404 -> minimise la surface exposee aux scanners + cohere avec
+    # la separation d'audience (interne vs externe).
+    acl is_linshare_external path_beg /linshare/external/
+    acl is_linshare_external path_beg /linshare/webservice/rest/external/
+    acl is_linshare_external path_beg /linshare/template/
+    http-request deny deny_status 404 if host_share !is_linshare_external
+    use_backend bk_linshare_api      if host_share
+{% endif %}
+    use_backend bk_linshare_api      if host_linshare { path_beg /linshare/ }
+    use_backend bk_linshare          if host_linshare
+    use_backend bk_linshare_admin_api if host_linshare_admin { path_beg /linshare/ }
+    use_backend bk_linshare_admin    if host_linshare_admin
+{% endif %}
+{% if pomeguac_deploy_syncin | default(false) %}
+    use_backend bk_syncin            if host_syncin
+{% endif %}
+{% for g in pomeguac_guacamole_extra_instances | default([]) %}
+    use_backend bk_{{ g.name }}      if host_{{ g.name | replace('-', '_') }}
+{% endfor %}
+
+{% for backend in haproxy_extra_backends | selectattr('oidc_native', 'defined') | selectattr('oidc_native', 'equalto', true) %}
+    use_backend bk_{{ backend.name }}  if host_{{ backend.name | replace('-', '_') }}
+{% endfor %}
+
+{% if pomeguac_deploy_headscale | default(false) %}
+    # =========================================================================
+    # ROUTING — HEADSCALE (split routing)
+    # =========================================================================
+    # Callback OIDC Headplane - exempt d'auth
+    use_backend bk_headplane         if host_headscale { path_beg /admin/oidc/callback }
+    # Admin UI - auth oauth2-proxy (déjà fait ci-dessus)
+    use_backend bk_headplane         if host_headscale { path_beg /admin }
+    # Noise protocol (Tailscale v2+) - WebSocket
+    # Sans condition host: tailscale local peut envoyer l'IP au lieu du hostname
+    use_backend bk_headscale_ws      if { path_beg /ts2021 }
+    # API + protocole VPN (pas d'auth, accessible sans host_headscale)
+    use_backend bk_headscale         if { path_beg /machine }
+    use_backend bk_headscale         if { path_beg /key }
+    use_backend bk_headscale         if host_headscale { path_beg /oidc }
+    use_backend bk_headscale         if host_headscale { path_beg /api/ }
+    use_backend bk_headscale         if host_headscale { path_beg /health }
+    # oauth2 endpoints pour {{ pomeguac_headscale_hostname | default('headscale.' + pomeguac_domain) }} (login/callback pour /admin)
+    use_backend bk_oauth2_proxy      if host_headscale is_oauth2
+    # Fallback -> headscale API
+    use_backend bk_headscale         if host_headscale
+{% endif %}
+
+{% for backend in haproxy_extra_backends | rejectattr('oidc_native', 'defined') %}
+    use_backend bk_{{ backend.name }}  if host_{{ backend.name | replace('-', '_') }}
+{% endfor %}
+
+    # =========================================================================
+    # ROUTING — PORTAIL (default, auth oauth2-proxy)
+    # =========================================================================
+    # oauth2 endpoints (login flow, callback)
+    use_backend bk_oauth2_proxy      if is_oauth2
+{% if pomeguac_deploy_intranet_proxy | default(false) %}
+    # Intranet-proxy en sous-path du portail : portail.example.com/intranetproxy/
+    # Plus de vhost dedie intranet-proxy.example.com (bascule 2026-05-18, un
+    # hostname public de moins a proteger cote Kemp). L'auth est celle du
+    # vhost portail (Lua auth-request oauth2-proxy, deja appliquee plus haut).
+    # Strip du prefixe /intranetproxy : l'upstream nginx ecoute sur "/".
+    # On memorise la decision de routage AVANT le set-path (sinon l'ACL
+    # is_intranetproxy_path ne matche plus apres reecriture du path et la
+    # requete tomberait sur le default_backend portail).
+    # NB: si l'appli intranet renvoie des URLs absolues, ajuster le sub_filter
+    # du role pomeguac_intranet_proxy (public_hostname -> portail/intranetproxy).
+    http-request set-var(txn.to_intranet) bool(true) if host_portal is_intranetproxy_path
+    # Strip du prefixe public /intranet -> / (regsub sans parentheses).
+    http-request set-path %[path,regsub(^/intranet/?,/)] if { var(txn.to_intranet) -m bool }
+    use_backend bk_intranet          if { var(txn.to_intranet) -m bool }
+{% endif %}
+{% if pomeguac_deploy_pharmsap | default(false) %}
+    # PharmSap (2e proxy site) : route les 2 prefixes natifs SANS strip (le path
+    # arrive intact au backend). Auth portail + gate groupe (deny 403) deja
+    # appliques en amont (cf section group-authorization plus haut).
+    use_backend bk_pharmsap          if host_portal is_pharmsap_path
+{% endif %}
+{% if pomeguac_deploy_crplus | default(false) and pomeguac_crplus_path_prefixes | default([]) | length > 0 %}
+    use_backend bk_crplus            if host_portal is_crplus_path
+{% endif %}
+    # =========================================================================
+    # API ROUTING — object-URL (ACLs partagées prod + test)
+    # =========================================================================
+    # Le routage API se fait par object-URL (contrat openapi-global.yaml), plus
+    # par namespace /api/agent/* ni par ACL sur paths nus. ACLs définies UNE fois
+    # ici (avant les blocs test/prod), réutilisées par les deux.
+    # Ordre d'évaluation (= ordre des use_backend) : du plus spécifique au
+    # générique — l'agent HAProxy natif (haproxy/api/) AVANT le point de contrôle
+    # générique {id}/api, sinon un préfixe d'app capturerait un suffixe générique.
+    #
+{% import '_api_routes.j2' as api_routes %}
+    # === API-ROUTES:ACL:BEGIN ===
+{{ api_routes.acls(pomeguac_api_routes) }}
+    # === API-ROUTES:ACL:END ===
+    # Logout (static page)
+    use_backend bk_portal_web        if is_logout
+
+    # Bastion ephemere : /ephnav/* sur le host portail -> Guac dedie .90 (json-auth).
+    use_backend bk_bastion_guac      if host_portal is_ephnav
+
+    # Apps sous-path pilotees par l'inventaire (haproxy_path_backends). strip: true ->
+    # retire le prefixe (app servie a la racine) via un var capture AVANT le strip (les
+    # http-request s'evaluent avant use_backend). strip: false -> pas de strip (app
+    # servie sous /<path>, contexte/base-path configure cote app, comme /ephnav).
+{% for pb in haproxy_path_backends | default([]) %}
+{% if pb.strip | default(false) %}
+    http-request set-var(txn.pb_{{ pb.name | replace('-', '_') }}) bool(true) if host_portal is_{{ pb.name | replace('-', '_') }}_path
+    http-request set-path %[path,regsub(^{{ pb.path }}/?,/)] if { var(txn.pb_{{ pb.name | replace('-', '_') }}) -m bool }
+    use_backend bk_{{ pb.name | replace('-', '_') }}     if { var(txn.pb_{{ pb.name | replace('-', '_') }}) -m bool }
+{% else %}
+    use_backend bk_{{ pb.name | replace('-', '_') }}     if host_portal is_{{ pb.name | replace('-', '_') }}_path
+{% endif %}
+{% endfor %}
+
+    # =========================================================================
+    # ROUTING — API object-URL (prod). ACLs définies plus haut (section
+    # « API ROUTING — object-URL »). Ordre = du plus spécifique au générique.
+    # =========================================================================
+    # === API-ROUTES:USE_BACKEND_PROD:BEGIN ===
+{{ api_routes.use_backend_prod(pomeguac_api_routes) }}
+    # === API-ROUTES:USE_BACKEND_PROD:END ===
+{% if pomeguac_deploy_mss | default(false) %}
+    # MSS/ANSSI
+    use_backend bk_anssi_api         if is_mss_api
+    use_backend bk_anssi_frontend    if is_mss
+{% endif %}
+
+    # Default: portal static files
+    default_backend bk_portal_web
+
+# =============================================================================
+# BACKENDS — oauth2-proxy
+# =============================================================================
+backend bk_oauth2_auth
+    server oauth2-proxy oauth2-proxy:4180 check resolvers docker_dns
+
+backend bk_oauth2_proxy
+    server oauth2-proxy oauth2-proxy:4180 check resolvers docker_dns
+
+backend bk_oauth2_userinfo
+    http-request set-path /oauth2/userinfo
+    server oauth2-proxy oauth2-proxy:4180 check resolvers docker_dns
+
+# =============================================================================
+# BACKENDS — Portal
+# =============================================================================
+backend bk_portal_web
+    server portal-web portal-web:80 check resolvers docker_dns
+
+backend bk_credentials_api
+    server credentials-api credentials-api:5000 check resolvers docker_dns
+
+# Agent générique du coeur (capabilities host/haproxy) + agrégateur api-v2.
+# : HAProxy démarre même si le conteneur est momentanément
+# absent (résolution DNS Docker au reload).
+backend bk_agent
+    server agent agent:9099 check resolvers docker_dns
+backend bk_api_v2
+    server api-v2 api-v2:9100 check resolvers docker_dns
+
+{% if pomeguac_deploy_mss | default(false) %}
+# =============================================================================
+# BACKENDS — ANSSI/MSS
+# =============================================================================
+backend bk_anssi_api
+    # Rewrite /mss/api/xxx -> /api/xxx
+    http-request replace-path /mss/api/(.*) /api/\1
+    server anssi-api {{ pomeguac_mss_api_host | default('anssi-api') }}:{{ pomeguac_mss_api_port | default(4000) }}
+
+backend bk_anssi_frontend
+    # L'image frontend sert les assets Vite a la racine (/assets/...) mais
+    # l'index.html genere reference /mss/assets/...  -> strip /mss avant forward.
+    # Index : / (l'index.html revient intact, le navigateur charge ensuite
+    # les assets via /mss/assets/ qui sont eux aussi strippes -> /assets/).
+    http-request replace-path /mss/(.*) /\1
+    http-request replace-path /mss$ /
+    server anssi-frontend {{ pomeguac_mss_backend_host | default('anssi-frontend') }}:{{ pomeguac_mss_backend_port | default(80) }}
+{% endif %}
+
+{% if pomeguac_deploy_intranet_proxy | default(false) %}
+# =============================================================================
+# BACKENDS — Intranet (via intranet-proxy nginx : cache + URL rewriting)
+# =============================================================================
+backend bk_intranet
+    server intranet-proxy intranet-proxy:80 check resolvers docker_dns
+{% endif %}
+{% if pomeguac_deploy_pharmsap | default(false) %}
+# PharmSap : conteneur dedie pharmsap-proxy (separe d'intranet-proxy 2026-08-01).
+backend bk_pharmsap
+    server pharmsap pharmsap-proxy:80 check resolvers docker_dns
+{% endif %}
+{% if pomeguac_deploy_crplus | default(false) and pomeguac_crplus_path_prefixes | default([]) | length > 0 %}
+
+# CRPlus : conteneur dedie crplus-proxy. Un site = un proxy, on ne mutualise pas.
+backend bk_crplus
+    server crplus crplus-proxy:80 check resolvers docker_dns
+{% endif %}
+
+{# Cible = nom de conteneur (pas une IP) : resolution DNS Docker a l'execution.
+   Sans `resolvers`, HAProxy resout le nom une seule fois au demarrage ; un
+   conteneur cree apres reste en 503 jusqu'au prochain redemarrage. #}
+{% macro docker_dns(host) %}{% if host | string is not match('^[0-9.]+$') %} check resolvers docker_dns{% endif %}{% endmacro %}
+{% macro route_server(r) %}
+    server {{ r.id }} {{ r.backend.host }}:{{ r.backend.port }}{% if r.backend.tls.enabled | default(false) %} ssl verify {{ 'required ca-file /certs/ca-bundle.crt' if r.backend.tls.verify | default(true) else 'none' }}{% endif %}{{ docker_dns(r.backend.host) }}
+{%- endmacro %}
+{% for r in pomeguac_haproxy_routes %}
+# =============================================================================
+# BACKEND — {{ r.id }} (route déclarée, pomeguac_haproxy_routes)
+# =============================================================================
+backend bk_{{ r.id }}
+{% if r.backend.timeout_server is defined %}
+    timeout server {{ r.backend.timeout_server }}
+{% endif %}
+{{ route_server(r) }}
+{% for p in r.paths | default([]) %}
+
+backend bk_{{ r.id }}_{{ p.id }}
+{% if p.timeout_server is defined %}
+    timeout server {{ p.timeout_server }}
+{% endif %}
+{{ route_server(r) }}
+{% endfor %}
+
+{% endfor %}
+
+# =============================================================================
+# BACKEND — Bastion ephemere (Guacamole dedie .90, json-auth, contexte /ephnav)
+# WebSocket (tunnel guac) -> timeout long. HTTP simple (pas de TLS interne).
+# =============================================================================
+backend bk_bastion_guac
+    timeout server 86400s
+    server bastion_guac {{ pomeguac_bastion_guac_backend_host | default('10.0.1.90') }}:{{ pomeguac_bastion_guac_backend_port | default(8080) }}
+
+# =============================================================================
+# BACKENDS — Apps en SOUS-PATH du portail (haproxy_path_backends, inventaire)
+# =============================================================================
+{% for pb in haproxy_path_backends | default([]) %}
+backend bk_{{ pb.name | replace('-', '_') }}
+{% if pb.websocket | default(false) %}
+    timeout server 86400s
+{% endif %}
+{% for dp in pb.deny_paths | default([]) %}
+    http-request deny deny_status 403 if { path_beg {{ dp }} }
+{% endfor %}
+    server {{ pb.name | replace('-', '_') }} {{ pb.backend_host }}:{{ pb.backend_port }}{% if pb.ssl | default(false) %} ssl verify none{% endif %}
+
+{% endfor %}
+
+{% for g in pomeguac_guacamole_extra_instances | default([]) %}
+# =============================================================================
+# BACKENDS — Guacamole additionnel : {{ g.name }}
+# =============================================================================
+backend bk_{{ g.name }}
+    timeout server 86400s
+{% if g.ssl | default(false) %}
+    server {{ g.name }} {{ g.backend_host }}:{{ g.backend_port | default(8443) }} ssl verify none sni req.hdr(host)
+{% else %}
+    server {{ g.name }} {{ g.backend_host }}:{{ g.backend_port | default(8080) }}
+{% endif %}
+{% endfor %}
+
+{% if pomeguac_deploy_grafana | default(false) %}
+# =============================================================================
+# BACKENDS — Grafana
+# =============================================================================
+backend bk_grafana
+    timeout server 86400s
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    server grafana {{ pomeguac_grafana_backend_host | default('grafana') }}:{{ pomeguac_grafana_backend_port | default(3000) }}
+{% endif %}
+
+{% if pomeguac_deploy_headscale | default(false) %}
+# =============================================================================
+# BACKENDS — Headscale + Headplane
+# =============================================================================
+backend bk_headscale
+    server headscale {{ pomeguac_headscale_backend_host | default('headscale') }}:{{ pomeguac_headscale_backend_port | default(8080) }}
+
+backend bk_headscale_ws
+    timeout server 86400s
+    server headscale {{ pomeguac_headscale_backend_host | default('headscale') }}:{{ pomeguac_headscale_backend_port | default(8080) }}
+
+backend bk_headplane
+    server headplane {{ pomeguac_headplane_backend_host | default('headplane') }}:{{ pomeguac_headplane_backend_port | default(3000) }}
+{% endif %}
+
+
+{% if pomeguac_deploy_keycloak | default(false) %}
+# =============================================================================
+# BACKENDS — Keycloak proxy (remote)
+# =============================================================================
+backend bk_keycloak
+    # Large buffers pour tokens OIDC
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    server keycloak {{ pomeguac_keycloak_backend_host | default('keycloak') }}:{{ pomeguac_keycloak_backend_port | default(8080) }}
+{% endif %}
+
+{% if pomeguac_deploy_linshare | default(false) %}
+# =============================================================================
+# BACKENDS — LinShare (OIDC natif, conditionnel)
+# =============================================================================
+backend bk_linshare
+    timeout server 300s
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    server linshare-ui {{ pomeguac_linshare_ui_host | default('linshare-ui-user') }}:{{ pomeguac_linshare_ui_port | default(80) }}
+
+backend bk_linshare_api
+    timeout server 300s
+    server linshare-backend {{ pomeguac_linshare_backend_host | default('linshare-backend') }}:{{ pomeguac_linshare_backend_port | default(8080) }}
+
+backend bk_linshare_admin
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    server linshare-admin {{ pomeguac_linshare_admin_ui_host | default('linshare-ui-admin') }}:{{ pomeguac_linshare_admin_ui_port | default(80) }}
+
+backend bk_linshare_admin_api
+    timeout server 300s
+    server linshare-backend {{ pomeguac_linshare_backend_host | default('linshare-backend') }}:{{ pomeguac_linshare_backend_port | default(8080) }}
+{% endif %}
+
+{% if pomeguac_deploy_syncin | default(false) %}
+# =============================================================================
+# BACKENDS — Sync-In (OIDC natif, conditionnel)
+# =============================================================================
+backend bk_syncin
+    timeout server 600s
+    server sync-in sync-in:8080 check resolvers docker_dns
+{% endif %}
+
+{% for backend in haproxy_extra_backends %}
+# =============================================================================
+# BACKENDS — {{ backend.name | upper }}
+# =============================================================================
+backend bk_{{ backend.name }}
+    timeout server 86400s
+{% for dp in backend.deny_paths | default([]) %}
+    http-request deny deny_status 403 if { path_beg {{ dp }} }
+{% endfor %}
+{% if backend.frame_ancestors is defined %}
+    http-response set-header Content-Security-Policy "frame-ancestors {{ backend.frame_ancestors }}"
+{% endif %}
+{% if backend.ssl | default(false) %}
+    server {{ backend.name }} {{ backend.backend_host }}:{{ backend.backend_port }} ssl{% if backend.ssl_verify | default(false) %} verify required ca-file /certs/ca-bundle.crt{% endif %}{% if backend.ssl_sni | default(false) %} sni req.hdr(host){% endif %}{{ docker_dns(backend.backend_host) }}
+{% else %}
+    server {{ backend.name }} {{ backend.backend_host }}:{{ backend.backend_port }}{{ docker_dns(backend.backend_host) }}
+{% endif %}
+{% endfor %}

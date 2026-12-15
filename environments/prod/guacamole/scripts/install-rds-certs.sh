@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/install-rds-certs.sh

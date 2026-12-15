@@ -1,0 +1,18 @@
+---
+# =============================================================================
+# pomeguac_eurooffice role defaults
+# =============================================================================
+# Euro-Office Document Server (fork europeen d'ONLYOFFICE Docs) : editeur bureautique en ligne,
+# ouvert par Filestash en WOPI (plugin plg_editor_wopi). Image amont ghcr.io/euro-office/documentserver,
+# version epinglee dans l'inventaire.
+#
+# Les VALEURS (image, nom public, port, dossier, secret JWT lu dans OpenBao) sont dans l'INVENTAIRE :
+# group_vars/all/main.yml. Ici : seulement le technique.
+# =============================================================================
+
+# Recreation forcee si le compose a change ; sinon comportement par defaut de compose.
+pomeguac_eurooffice_recreate: "auto"
+
+# Premier demarrage lent (base interne, polices) : attente du point de sante.
+pomeguac_eurooffice_health_retries: 36
+pomeguac_eurooffice_health_delay: 10

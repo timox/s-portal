@@ -1,0 +1,55 @@
+---
+# pomeguac_backup — dispatch par scope.
+#
+# Le scope est passe par le playbook backup.yml et determine quels
+# scripts/crons sont deposes sur la VM cible. Chaque VM heberge UN scope
+# (1 service = 1 VM, sauf le core qui regroupe configs/keycloak/mss) :
+#
+#   pomeguac_backup_scope = core       → 1.85 (configs, keycloak, mss/anssi)
+#   pomeguac_backup_scope = guacamole  → 1.86 (guacamole-postgres)
+#   pomeguac_backup_scope = pingvin    → 1.87 (Pingvin, Etherpad)
+#   pomeguac_backup_scope = oidcwarden → 1.88 (sqlite vaultwarden)
+#   pomeguac_backup_scope = headscale  → 1.89 (sqlite headscale)
+#   pomeguac_backup_scope = syncin     → satellite syncin (non deploye)
+#
+# Pre-requis :
+#   - /save est monte (sinon tout est skip avec un warn — cf common.yml)
+#   - pomeguac_config a rsync les scripts (environments/prod/scripts/ et
+#     environments/prod/linshare/backup-linshare.sh)
+
+- ansible.builtin.include_tasks: common.yml
+  tags: always
+
+- ansible.builtin.include_tasks: "{{ pomeguac_backup_scope }}.yml"
+  when: pomeguac_backup_scope is defined
+  tags: always
+
+# Akvorado n'a pas de scope a lui : il est co-localise avec Headscale sur 1.89.
+# On l'ajoute donc au scope headscale plutot que d'inventer un scope par
+# application, ce qui casserait la regle "1 VM = 1 scope" enoncee ci-dessus.
+- ansible.builtin.include_tasks: akvorado.yml
+  when:
+    - pomeguac_backup_scope | default('') == 'headscale'
+    - pomeguac_deploy_akvorado | default(false) | bool
+  tags: always
+
+# Pingvin porte le scope de la VM 1.87 (inclus ci-dessus par son nom). Etherpad
+# partage cette VM : meme motif qu'Akvorado, pas de scope propre.
+- ansible.builtin.include_tasks: etherpad.yml
+  when:
+    - pomeguac_backup_scope | default('') == 'pingvin'
+    - pomeguac_deploy_etherpad | default(false) | bool
+  tags: always
+
+
+- ansible.builtin.include_tasks: arbtvlan.yml
+  when:
+    - pomeguac_backup_scope | default('') == 'core'
+    - pomeguac_deploy_arbtvlan | default(false) | bool
+  tags: always
+
+# La base du portail vit sur le coeur et n'est pas optionnelle : pas de drapeau
+# de deploiement a interroger, seulement le drapeau de sauvegarde.
+- ansible.builtin.include_tasks: portal_db.yml
+  when: pomeguac_backup_scope | default('') == 'core'
+  tags: always

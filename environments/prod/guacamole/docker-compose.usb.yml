@@ -1,0 +1,28 @@
+# Docker Compose override - Guacamole Daemon avec support USB (GUACAMOLE-522)
+#
+# IMPORTANT: Ceci est un fichier override. NE JAMAIS l'utiliser seul.
+# Toujours combiner avec le compose principal :
+#   docker compose -f docker-compose.yml -f docker-compose.usb.yml ...
+#
+# Usage (build USB à côté du stable, sans le remplacer) :
+#
+#   # Builder l'image USB
+#   docker compose -f guacamole/docker-compose.yml -f guacamole/docker-compose.usb.yml \
+#     build guacamole-daemon
+#
+#   # Démarrer avec le daemon USB
+#   docker compose -f guacamole/docker-compose.yml -f guacamole/docker-compose.usb.yml \
+#     up -d guacamole-daemon
+#
+#   # Revenir au stable : redémarrer sans l'override
+#   docker compose -f guacamole/docker-compose.yml up -d guacamole-daemon
+#
+# Note : Le build depuis les sources Git est plus long (~10-15 min) car il
+# nécessite autoreconf + compilation complète du commit.
+
+services:
+  guacamole-daemon:
+    build:
+      context: .
+      dockerfile: Dockerfile.guacd-usb
+    image: guacamole-daemon-usb:dev

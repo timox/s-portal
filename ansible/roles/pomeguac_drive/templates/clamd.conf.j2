@@ -1,0 +1,16 @@
+# Rendu par Ansible (rôle pomeguac_drive) — clamd de Fichiers.
+# Reprend la configuration de l'image clamav/clamav, plus les limites de
+# taille : un fichier de Fichiers peut atteindre pomeguac_drive_max_upload_size
+# (les valeurs par défaut de clamd s'arrêtent à 100 Mo, sans alerte).
+LogFile /var/log/clamav/clamd.log
+LogTime yes
+# Socket partagé avec drive-icap (même uid:gid 100:101 des deux côtés).
+LocalSocket /run/clamav/clamd.sock
+LocalSocketMode 660
+TCPSocket 3310
+User clamav
+MaxFileSize {{ _drive_scan_max_bytes }}
+StreamMaxLength {{ _drive_scan_max_bytes }}
+MaxScanSize {{ (_drive_scan_max_bytes | int) * 2 }}
+# Un fichier qui dépasse une limite est signalé, pas déclaré sain.
+AlertExceedsMax yes

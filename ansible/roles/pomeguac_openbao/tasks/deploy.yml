@@ -1,0 +1,108 @@
+---
+# =============================================================================
+# Deploy openbao via docker compose v2.
+#
+# The compose file lives at:
+#   {{ pomeguac_openbao_project_dir }}/environments/prod/openbao/docker-compose.yml
+#
+# Runtime variables (OPENBAO_VERSION, OPENBAO_PORT, OPENBAO_UNSEAL_KEY,
+# TLS_CERT_FILE, TLS_KEY_FILE, etc.) are supplied by the .env file generated
+# by the pomeguac_config role. The static unseal key (OPENBAO_UNSEAL_KEY) is
+# injected into .env from secrets.yml (pomeguac_openbao_unseal_key) and is
+# never echoed here.
+#
+# NOTE (bootstrap): on the very first run OpenBao comes up UNSEALED (static
+# auto-unseal) but NOT initialised. The container running != usable vault.
+# Run `bao operator init` once, out-of-band (SSH), then enable secret engines
+# and auth methods. See OPENBAO-SECRETS-VAULT.md §9. The Running assert below
+# only validates that the container process is alive, not that the vault is
+# initialised.
+# =============================================================================
+
+# Copie de la cle wildcard pour l'uid du serveur (cf directories.yml). Rejouee a
+# chaque deploiement : apres un renouvellement du certificat (pomeguac_certs), un
+# nouveau deploiement du role est necessaire pour rafraichir cette copie.
+- name: Install the TLS private key readable by the openbao uid
+  ansible.builtin.copy:
+    src: "{{ pomeguac_openbao_tls_key_file }}"
+    dest: "{{ pomeguac_openbao_data_dir }}/tls/cert.key"
+    remote_src: true
+    owner: "{{ pomeguac_openbao_uid }}"
+    group: "{{ pomeguac_openbao_uid }}"
+    mode: "0400"
+  become: true
+  tags:
+    - openbao
+    - deploy
+
+- name: Validate openbao compose file is present
+  ansible.builtin.stat:
+    path: >-
+      {{ pomeguac_openbao_project_dir }}/environments/prod/openbao/docker-compose.yml
+  register: _openbao_compose_stat
+  tags:
+    - openbao
+
+- name: Fail when openbao compose file is missing
+  ansible.builtin.fail:
+    msg: >-
+      openbao docker-compose.yml not found at
+      {{ pomeguac_openbao_project_dir }}/environments/prod/openbao/docker-compose.yml.
+      Ensure pomeguac_config has run and the project is checked out correctly.
+  when: not _openbao_compose_stat.stat.exists
+  tags:
+    - openbao
+
+- name: Validate .env file is present
+  ansible.builtin.stat:
+    path: "{{ pomeguac_openbao_project_dir }}/environments/prod/.env"
+  register: _openbao_env_stat
+  tags:
+    - openbao
+
+- name: Fail when .env file is missing
+  ansible.builtin.fail:
+    msg: >-
+      .env file not found at
+      {{ pomeguac_openbao_project_dir }}/environments/prod/.env.
+      Ensure pomeguac_config has run before this role.
+  when: not _openbao_env_stat.stat.exists
+  tags:
+    - openbao
+
+- name: Deploy openbao via docker compose
+  community.docker.docker_compose_v2:
+    project_src: >-
+      {{ pomeguac_openbao_project_dir }}/environments/prod/openbao
+    project_name: openbao
+    env_files:
+      - "{{ pomeguac_openbao_project_dir }}/environments/prod/.env"
+    state: present
+    pull: missing
+    recreate: "{{ pomeguac_openbao_recreate | default('auto') }}"
+  become: true
+  tags:
+    - openbao
+    - deploy
+
+- name: Verify openbao container is running
+  community.docker.docker_container_info:
+    name: openbao
+  register: _openbao_container_info
+  become: true
+  tags:
+    - openbao
+    - deploy
+
+- name: Assert openbao container is running
+  ansible.builtin.assert:
+    that:
+      - _openbao_container_info.exists
+      - _openbao_container_info.container.State.Running
+    fail_msg: >-
+      openbao container is not running after deployment.
+      Check docker logs openbao for details.
+    success_msg: "openbao container is running"
+  tags:
+    - openbao
+    - deploy

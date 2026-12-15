@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/setup-rdp-gateway-cert.sh

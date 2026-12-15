@@ -1,0 +1,40 @@
+---
+# =============================================================================
+# pomeguac_guacamole — purge des enregistrements de session par age
+#
+# Le script vit dans le projet rsync'd sur l'hote (pomeguac_config). On y pose
+# juste un cron quotidien. Purge par mtime > retention_days (pas un wipe).
+# =============================================================================
+
+- name: Ensure recording purge log file exists
+  ansible.builtin.file:
+    path: /var/log/guacamole-purge-recordings.log
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  when: pomeguac_guacamole_recording_purge_enabled | bool
+  tags:
+    - guacamole
+    - recording_purge
+
+- name: Configure recording purge cron
+  ansible.builtin.cron:
+    name: pomeguac-guacamole-purge-recordings
+    user: root
+    job: >-
+      RECORD_PATH={{ pomeguac_guacamole_recording_host_path }}
+      RETENTION_DAYS={{ pomeguac_guacamole_recording_retention_days }}
+      {{ pomeguac_guacamole_project_dir }}/environments/prod/guacamole/scripts/purge-recordings.sh --yes
+      >> /var/log/guacamole-purge-recordings.log 2>&1
+    minute: "{{ pomeguac_guacamole_recording_purge_schedule.split(' ')[0] }}"
+    hour: "{{ pomeguac_guacamole_recording_purge_schedule.split(' ')[1] }}"
+    day: "{{ pomeguac_guacamole_recording_purge_schedule.split(' ')[2] }}"
+    month: "{{ pomeguac_guacamole_recording_purge_schedule.split(' ')[3] }}"
+    weekday: "{{ pomeguac_guacamole_recording_purge_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if pomeguac_guacamole_recording_purge_enabled | bool else 'absent' }}"
+  tags:
+    - guacamole
+    - recording_purge

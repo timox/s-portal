@@ -1,0 +1,77 @@
+# =============================================================================
+# Sas antivirus du drive Guacamole (Phase 1)
+# =============================================================================
+# Objectif : tout fichier transitant par le drive Guacamole est scanné ClamAV.
+#   - INGRESS (PC -> session) : l'extension "filetransfer" (Phase 2) dépose dans
+#     /data/guacamole/staging/<user>/. Le scanner scanne, et SEULEMENT si propre
+#     déplace vers /data/guacamole/drive/<user>/ (= visible dans Windows via SMB).
+#   - EGRESS (session -> PC) : les fichiers écrits par Windows dans le drive sont
+#     scannés ; un fichier infecté est mis en quarantaine.
+#   - Infecté -> /data/guacamole/quarantine/<user>/, audit émis sur stdout
+#     (remonté au rsyslog central via le log-driver Docker du satellite).
+#
+# Deux services :
+#   guacamole-clamav         : démon clamd (signatures persistées)
+#   guacamole-drive-scanner  : balayage périodique (~10s) + clamdscan + move
+#
+# Déployé par le rôle pomeguac_guacamole_drive_scan sur la VM Guacamole (1.86).
+# =============================================================================
+
+services:
+  guacamole-clamav:
+    image: clamav/clamav:${GUACAMOLE_CLAMAV_VERSION:-1.4}
+    container_name: guacamole-clamav
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    volumes:
+      # Base de signatures persistée (évite un freshclam complet à chaque deploy)
+      - /data/guacamole/clamav:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  guacamole-drive-scanner:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-drive-scanner:${POMEGUAC_IMAGE_TAG}
+    container_name: guacamole-drive-scanner
+    restart: unless-stopped
+    depends_on:
+      guacamole-clamav:
+        condition: service_healthy
+    networks:
+      - pomeguac-net
+    environment:
+      CLAMAV_HOST: "guacamole-clamav"
+      CLAMAV_PORT: "3310"
+      # UID/GID dedie de guacd : les fichiers livres dans /drive sont chownes ainsi
+      # pour etre lisibles par guacd (lecteur du drive RDP). Defaut 64200.
+      DRIVE_UID: "${GUACAMOLE_DRIVE_UID:-64200}"
+      DRIVE_GID: "${GUACAMOLE_DRIVE_GID:-64200}"
+      # Journal de scan en DB (table filetransfer_scan_log -> rapport admin
+      # portail). guacamole-db est joignable via pomeguac-net (meme reseau,
+      # aucun reseau ajoute). Meme mot de passe que la stack Guacamole.
+      SCAN_DB_LOG_ENABLED: "true"
+      GUACAMOLE_DB_HOST: "guacamole-db"
+      GUACAMOLE_DB_PORT: "5432"
+      GUACAMOLE_DB_NAME: "guacamole_db"
+      GUACAMOLE_DB_USER: "guacamole_user"
+      GUACAMOLE_DB_PASSWORD: "${GUACAMOLE_DB_PASSWORD}"
+    volumes:
+      # staging : déposé par l'extension (rw, le scanner y lit + déplace)
+      - /data/guacamole/staging:/staging:rw
+      # drive : destination des fichiers propres (= dir SMB monté par guacd)
+      - /data/guacamole/drive:/drive:rw
+      # quarantaine : fichiers infectés
+      - /data/guacamole/quarantine:/quarantine:rw
+    # L'image de base clamav/clamav embarque un healthcheck (clamdcheck.sh) qui
+    # teste un clamd LOCAL — absent ici (ce conteneur ne fait que client clamdscan).
+    # On le désactive : la vivacité est assurée par restart + l'audit des logs.
+    healthcheck:
+      disable: true
+
+networks:
+  pomeguac-net:
+    external: true

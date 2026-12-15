@@ -1,0 +1,18 @@
+# RENDU PAR ANSIBLE. Ne pas editer sur la cible : le prochain deploiement
+# ecrase. Source : roles/pomeguac_freeradius/templates/clients.conf.j2
+#
+# Remplace en entier le clients.conf par defaut de l'image (pas d'ajout) :
+# seuls les clients de pomeguac_freeradius_clients sont autorises a parler a
+# ce FreeRADIUS.
+{% for client in pomeguac_freeradius_clients %}
+client {{ client.name }} {
+    ipaddr = {{ client.ipaddr }}
+    secret = {{ _fr_secrets_lus[client.secret_var] }}
+{% if client.shortname is defined %}
+    shortname = {{ client.shortname }}
+{% endif %}
+{% if client.require_message_authenticator is defined %}
+    require_message_authenticator = {{ client.require_message_authenticator }}
+{% endif %}
+}
+{% endfor %}

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>6.0</version>
+    <date>2025-11-21T10:00:00Z</date>
+    <groups>
+        <group>
+            <name>Templates/Network</name>
+        </group>
+    </groups>
+    <templates>
+        <template>
+            <template>Template Internet Connectivity</template>
+            <name>Template Internet Connectivity</name>
+            <description>Template pour vérifier la connectivité Internet sans ICMP/ping.&#13;
+Utilise des requêtes HTTP/HTTPS vers des endpoints publics fiables.&#13;
+&#13;
+Endpoints testés:&#13;
+- Cloudflare CDN&#13;
+- Google DNS API&#13;
+- Cloudflare DNS (1.1.1.1)&#13;
+- Firefox Captive Portal Detection&#13;
+&#13;
+Version: 1.0&#13;
+Auteur: Pomeguac Project</description>
+            <groups>
+                <group>
+                    <name>Templates/Network</name>
+                </group>
+            </groups>
+            <items>
+                <item>
+                    <name>Internet Connectivity Status</name>
+                    <type>EXTERNAL</type>
+                    <key>internet.connectivity.check</key>
+                    <delay>60s</delay>
+                    <history>7d</history>
+                    <trends>90d</trends>
+                    <value_type>FLOAT</value_type>
+                    <description>Vérifie la connectivité Internet via HTTP/HTTPS.&#13;
+&#13;
+Valeurs possibles:&#13;
+- 1.0 = Connectivité OK (au moins 2 endpoints accessibles)&#13;
+- 0.5 = Connectivité partielle (DNS OK mais pas HTTP)&#13;
+- 0.0 = Pas de connectivité Internet&#13;
+&#13;
+Le script teste plusieurs endpoints publics fiables et requiert au moins 2 succès pour considérer la connectivité comme OK.</description>
+                    <applications>
+                        <application>
+                            <name>Internet</name>
+                        </application>
+                    </applications>
+                    <preprocessing>
+                        <step>
+                            <type>TRIM</type>
+                            <parameters>
+                                <parameter/>
+                            </parameters>
+                        </step>
+                    </preprocessing>
+                </item>
+                <item>
+                    <name>Internet Connectivity Response Time</name>
+                    <type>SIMPLE</type>
+                    <key>net.tcp.service.perf[http,www.cloudflare.com,80]</key>
+                    <delay>60s</delay>
+                    <history>7d</history>
+                    <trends>90d</trends>
+                    <value_type>FLOAT</value_type>
+                    <units>s</units>
+                    <description>Temps de réponse de la connexion HTTP vers Cloudflare.&#13;
+Permet de détecter les dégradations de performance même si la connectivité est OK.</description>
+                    <applications>
+                        <application>
+                            <name>Internet</name>
+                        </application>
+                    </applications>
+                </item>
+                <item>
+                    <name>DNS Resolution Test (Google)</name>
+                    <type>SIMPLE</type>
+                    <key>net.dns.record[8.8.8.8,google.com,A,2,5]</key>
+                    <delay>120s</delay>
+                    <history>7d</history>
+                    <trends>90d</trends>
+                    <value_type>CHAR</value_type>
+                    <description>Teste la résolution DNS via Google DNS (8.8.8.8).&#13;
+Permet de vérifier que les requêtes DNS fonctionnent même si HTTP échoue.</description>
+                    <applications>
+                        <application>
+                            <name>Internet</name>
+                        </application>
+                    </applications>
+                </item>
+            </items>
+            <applications>
+                <application>
+                    <name>Internet</name>
+                </application>
+            </applications>
+            <triggers>
+                <trigger>
+                    <expression>{Template Internet Connectivity:internet.connectivity.check.last()}=0</expression>
+                    <name>Internet Connectivity LOST</name>
+                    <priority>HIGH</priority>
+                    <description>La connectivité Internet est totalement perdue.&#13;
+&#13;
+Aucun endpoint HTTP/HTTPS n'est accessible et le DNS ne répond pas.&#13;
+&#13;
+Actions à vérifier:&#13;
+1. Vérifier le lien WAN/Internet&#13;
+2. Vérifier la configuration réseau du serveur&#13;
+3. Vérifier les règles firewall sortantes&#13;
+4. Vérifier la passerelle par défaut</description>
+                    <manual_close>YES</manual_close>
+                    <dependencies>
+                        <dependency>
+                            <name>Internet Connectivity DEGRADED</name>
+                            <expression>{Template Internet Connectivity:internet.connectivity.check.last()}&lt;1</expression>
+                        </dependency>
+                    </dependencies>
+                </trigger>
+                <trigger>
+                    <expression>{Template Internet Connectivity:internet.connectivity.check.last()}&lt;1 and {Template Internet Connectivity:internet.connectivity.check.last()}&gt;0</expression>
+                    <name>Internet Connectivity DEGRADED</name>
+                    <priority>WARNING</priority>
+                    <description>La connectivité Internet est dégradée.&#13;
+&#13;
+Seul le DNS fonctionne ou moins de 2 endpoints HTTP sont accessibles.&#13;
+&#13;
+Causes possibles:&#13;
+1. Filtrage HTTP/HTTPS sortant&#13;
+2. Problème proxy si configuré&#13;
+3. Dégradation de la bande passante&#13;
+4. Problèmes intermittents du lien WAN</description>
+                    <manual_close>YES</manual_close>
+                </trigger>
+                <trigger>
+                    <expression>{Template Internet Connectivity:internet.connectivity.check.nodata(5m)}=1</expression>
+                    <name>Internet Connectivity Check - No Data</name>
+                    <priority>WARNING</priority>
+                    <description>Aucune donnée reçue depuis 5 minutes pour la vérification de connectivité Internet.&#13;
+&#13;
+Causes possibles:&#13;
+1. Zabbix agent arrêté ou dysfonctionnel&#13;
+2. Script de vérification manquant ou non exécutable&#13;
+3. Permissions insuffisantes&#13;
+4. Serveur hors ligne</description>
+                    <manual_close>YES</manual_close>
+                </trigger>
+                <trigger>
+                    <expression>{Template Internet Connectivity:net.tcp.service.perf[http,www.cloudflare.com,80].avg(5m)}&gt;2</expression>
+                    <name>Internet Response Time High</name>
+                    <priority>WARNING</priority>
+                    <description>Le temps de réponse Internet est élevé (moyenne &gt; 2s sur 5 minutes).&#13;
+&#13;
+Causes possibles:&#13;
+1. Congestion du lien Internet&#13;
+2. Latence élevée du provider&#13;
+3. Problème de routage&#13;
+4. Saturation de la bande passante</description>
+                    <manual_close>YES</manual_close>
+                </trigger>
+                <trigger>
+                    <expression>{Template Internet Connectivity:internet.connectivity.check.change()}&lt;0</expression>
+                    <name>Internet Connectivity Status Changed to Worse</name>
+                    <priority>INFO</priority>
+                    <description>L'état de la connectivité Internet s'est dégradé.&#13;
+&#13;
+Transition détectée vers un état moins bon (ex: OK → DEGRADED ou DEGRADED → LOST).</description>
+                    <manual_close>YES</manual_close>
+                </trigger>
+            </triggers>
+        </template>
+    </templates>
+</zabbix_export>

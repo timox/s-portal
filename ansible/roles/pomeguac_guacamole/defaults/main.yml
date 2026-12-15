@@ -1,0 +1,97 @@
+---
+# =============================================================================
+# pomeguac_guacamole role defaults
+# =============================================================================
+# Deploys the Guacamole bastion (RDP/SSH/VNC) with native OIDC authentication
+# via Keycloak. The role creates required data directories, renders
+# guacamole.properties from a Jinja2 template, and starts the service via
+# docker compose v2.
+#
+# Activate deployment by setting pomeguac_deploy_guacamole: true
+# (defined in group_vars/all/main.yml).
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project base directory
+# Defaults to the global pomeguac_project_dir (set in group_vars/all/main.yml).
+# -----------------------------------------------------------------------------
+pomeguac_guacamole_project_dir: "{{ pomeguac_project_dir }}"
+
+# -----------------------------------------------------------------------------
+# Service versions
+# -----------------------------------------------------------------------------
+pomeguac_guacamole_version: "1.6.0"
+pomeguac_postgres_version: "15.10-alpine"
+
+# -----------------------------------------------------------------------------
+# OIDC settings
+# -----------------------------------------------------------------------------
+# Client ID registered in Keycloak for Guacamole (public client, no secret).
+pomeguac_guacamole_oidc_client_id: guacamole
+
+# Optional Keycloak group required to access Guacamole (empty = no restriction).
+pomeguac_guacamole_allowed_group: ""
+
+# Hostname for OIDC redirect URI — must be defined in group_vars/host_vars
+# (not computed from pomeguac_domain to ensure explicit configuration)
+pomeguac_guacamole_hostname: ""
+
+# JSON secret key shared between credentials-api and Guacamole for token auth.
+# Par defaut utilise pomeguac_json_secret_key (generé par pomeguac_config et
+# stocké dans .generated_secrets). Les deux roles partagent la meme cle —
+# credentials-api signe un token JSON, Guacamole le valide avec la meme cle.
+pomeguac_guacamole_json_secret_key: "{{ pomeguac_json_secret_key | default('') }}"
+
+# -----------------------------------------------------------------------------
+# PostgreSQL ownership
+# UID/GID expected by the postgres:alpine image for /var/lib/postgresql/data.
+# -----------------------------------------------------------------------------
+pomeguac_postgres_data_uid: 70
+pomeguac_postgres_data_gid: 70
+
+# -----------------------------------------------------------------------------
+# Data directories created on the host
+# -----------------------------------------------------------------------------
+# pomeguac_guacamole_data_base : dans l'inventaire (group_vars/all/main.yml).
+
+# Enregistrements de sessions (lus par history-recording-storage).
+# _host_path  : chemin sur l'hote (cree par directories.yml, bind mount)
+# _container_path : chemin dans le container (utilise par guacamole.properties
+#                   comme recording-search-path + par guacd pour ecrire les
+#                   fichiers .guac via le parametre RDP recording-path des
+#                   connexions). Defaut /record reste fonctionnel car
+#                   identique a l'ancien hardcode.
+# pomeguac_guacamole_recording_host_path : dans l'inventaire (group_vars/all/main.yml).
+# pomeguac_guacamole_recording_container_path : dans l'inventaire (group_vars/all/main.yml).
+
+# Purge des enregistrements par AGE (cron sur l'hote guacamole).
+# Les enregistrements restent consultables _retention_days jours puis sont
+# supprimes (purge-recordings.sh). Mettre _purge_enabled a false pour desactiver.
+pomeguac_guacamole_recording_purge_enabled: true
+pomeguac_guacamole_recording_retention_days: 10
+# Cron "minute hour day month weekday" (defaut: 04h15 tous les jours)
+pomeguac_guacamole_recording_purge_schedule: "15 4 * * *"
+
+# -----------------------------------------------------------------------------
+# Reset / wipe options (usage: redeploiement avec nouveaux secrets/mdp)
+# -----------------------------------------------------------------------------
+# A n'activer QUE ponctuellement via extra vars :
+#   -e pomeguac_guacamole_wipe_data=true
+#
+# pomeguac_guacamole_wipe_data : si true -> down + suppression de la DB
+#   postgres avant redeploiement. DESTRUCTIF : perd connexions RDP/SSH,
+#   users guacamole, historique.
+# pomeguac_guacamole_backup_before_wipe : si true (defaut), pg_dumpall est
+#   execute avant le wipe vers pomeguac_guacamole_backup_dir.
+pomeguac_guacamole_wipe_data: false
+pomeguac_guacamole_backup_before_wipe: true
+pomeguac_guacamole_backup_dir: /data/backups
+
+
+# -----------------------------------------------------------------------------
+# JMX de guacamole-web (tasks/jmx.yml) : TLS + mot de passe, lecture seule
+# -----------------------------------------------------------------------------
+# Répertoire (pomeguac_guacamole_jmx_dir), nom et mot de passe du keystore : inventaire,
+# partagés avec pomeguac_acme_client qui pose le certificat et construit jmx.p12.
+# Compte JMX unique, en lecture seule : OpenBao, clés `user` et `password`.
+pomeguac_guacamole_jmx_openbao_app: apps/guacamole-jmx

@@ -1,0 +1,42 @@
+---
+# =============================================================================
+# Variables pour le groupe pomeguac_etherpad (VM satellite Etherpad)
+# Ces variables surchargent group_vars/all/main.yml pour les hôtes de ce groupe.
+# =============================================================================
+# Colocalisé sur la VM satellite .87 avec Pingvin (hosts.yml) — même
+# mécanique que pingvin : même IP, groupe pomeguac_etherpad distinct.
+
+# HAProxy sur le cœur pointe vers 10.0.1.87 (default de
+# pomeguac_etherpad_backend_host dans haproxy_extra_backends,
+# group_vars/all/main.yml).
+
+# L'agent relaie l'API d'Etherpad — même mécanique que privacyIDEA
+# (group_vars/pomeguac_privacyidea.yml) : rend
+# /api/applications/etherpad/api/1/<methode> joignable depuis le cœur, À
+# TRAVERS L'AGENT — jamais en direct. Sans cette déclaration, Etherpad serait
+# un ANGLE MORT au sens du modèle d'objets : ni observable, ni pilotable.
+#
+# L'agent tourne en `network_mode: host` sur un satellite, donc 127.0.0.1
+# désigne bien la boucle de l'HÔTE, où Etherpad publie son port (compose du
+# rôle : `{{ pomeguac_etherpad_port }}:9001`).
+#
+# PARTICULARITÉ ETHERPAD (à savoir avant de câbler un appelant) : contrairement
+# aux autres app-proxies, l'authentification de l'API Etherpad (`/api/1/...`)
+# se fait par un paramètre de requête `apikey=`, PAS par un en-tête — l'agent
+# transmet la query string telle quelle, donc ça transite sans traduction,
+# mais l'appelant (portail/credentials-api) doit connaître la clé API
+# Etherpad et la poser lui-même dans l'URL qu'il appelle.
+#
+# Reste à faire une fois la VM provisionnée : ajouter cette même VM à
+# pomeguac_api_v2_agents (group_vars/all/main.yml) sous la clé "etherpad" —
+# c'est PAR CET ID, pas par un nom de VM, qu'api_v2.py résout l'agent
+# (REGISTRY.get(app_id) dans environments/prod/api-v2/api_v2.py).
+#
+# Suffixe /api OBLIGATOIRE ici (corrigé 19/09/2026, trouvé en vérifiant
+# privacyIDEA bout en bout) : l'agent ne rajoute plus de préfixe lui-même,
+# chaque app déclare le sien. L'API d'Etherpad vit sous /api/1/... ; celle de
+# privacyIDEA n'a AUCUN préfixe (/system/..., /auth) — d'où la différence
+# avec group_vars/pomeguac_privacyidea.yml qui n'a pas ce suffixe.
+pomeguac_host_agent_app_proxy: "etherpad=http://127.0.0.1:{{ pomeguac_etherpad_port | default(9001) }}/api"
+
+# Les autres variables sont héritées de group_vars/all/main.yml.

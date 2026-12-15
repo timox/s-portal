@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# deploy-freeradius.yml — Deploiement autonome de FreeRADIUS
+# =============================================================================
+#
+# Playbook AUTONOME : deploie FreeRADIUS + plugin privacyidea_radius (point
+# RADIUS pour NPS/Kemp ESP) sur la VM satellite privacyIDEA (10.0.1.84),
+# sans toucher au core. Colocalise avec privacyIDEA : reutilise son groupe
+# d'inventaire (pomeguac_privacyidea), meme pattern que
+# deploy-pingvin.yml/pomeguac_pingvin et deploy-akvorado.yml/pomeguac_headscale
+# — un service colocalise n'a pas de groupe dedie.
+#
+# PREREQUIS :
+#   - deploy-core.yml a ete execute au moins une fois (.env present)
+#   - deploy-privacyidea.yml deploye et sain (FreeRADIUS lui parle en
+#     interne sur pomeguac-net, cf. pomeguac_freeradius_privacyidea_url)
+#   - image freeradius-privacyidea publiee sous pomeguac_release_version
+#     (construite par release.yml, cf. environments/prod/freeradius/Dockerfile)
+#
+# Variables heritees (roles/pomeguac_freeradius/defaults/main.yml) :
+#   pomeguac_freeradius_clients   liste {name, ipaddr, secret_var} des clients
+#                                 RADIUS autorises — un seul par defaut (le
+#                                 controleur, PoC), NPS/Kemp s'ajoutent ici
+#
+# Usage :
+#   ansible-playbook ansible/deploy-freeradius.yml
+# =============================================================================
+
+- name: Deploy FreeRADIUS (privacyIDEA RADIUS gateway)
+  hosts: pomeguac_privacyidea
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_freeradius: true
+    # Defense en profondeur : ce playbook cible un satellite. On pose le flag
+    # ici pour que pomeguac_config ne deploie JAMAIS credentials-api sur cet
+    # hote (meme logique que deploy-privacyidea.yml).
+    pomeguac_config_satellite_mode: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source de verite) vers la cible satellite.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_freeradius
+      tags:
+        - freeradius
+        - deploy

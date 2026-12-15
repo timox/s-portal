@@ -1,0 +1,26 @@
+---
+# =============================================================================
+# provision.yml — OS provisioning only (packages, Docker, sysctl, directories)
+#
+# Usage:
+#   ansible-playbook ansible/provision.yml -i ansible/inventory/hosts.yml
+#
+# Tags:
+#   --tags packages     Install apt packages + file descriptor limits
+#   --tags sysctl       Apply kernel tuning parameters
+#   --tags directories  Create /data directory structure
+# =============================================================================
+
+- name: Provision host OS for pomeguac
+  # Meta-groupe : toute VM ajoutee a un groupe pomeguac_<service> est provisionnee
+  # sans qu on ait a la nommer ici (une liste nominative laissait des VM sans
+  # arborescence /data quand on oubliait de les y ajouter).
+  hosts: "pomeguac:pomeguac_satellites"
+  become: true
+  gather_facts: true
+
+  tags:
+    - provision
+
+  roles:
+    - role: pomeguac_host

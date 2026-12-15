@@ -1,0 +1,48 @@
+# =============================================================================
+# Fragment OpenAPI — Proxy générique de l'API d'une Application
+# Sert le modèle : "l'API unifiée doit rendre joignable l'api de chaque
+# Application gérée, sinon angle mort" (MODELE-OBJETS.md).
+# Servi par api-v2 (cœur). Cred admin = OpenBao. Gate = GG-ADMIN-PORTAIL.
+# À fusionner dans openapi-global.yaml sous /api/agent/applications/...
+# =============================================================================
+paths:
+  /api/agent/applications/{id}/api/{path}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: >-
+          Identifiant d'Application (clé inventaire, ex. linshare, oidcwarden,
+          pingvin, mss). Résolu vers son backend via APP_BACKENDS (dérivé de
+          pomeguac_<app>_backend_host/port).
+        schema: { type: string, pattern: '^[A-Za-z0-9_.-]+$' }
+      - name: path
+        in: path
+        required: true
+        description: Sous-chemin transmis tel quel à l'API interne de l'app.
+        schema: { type: string }
+    x-alimentation: >-
+      api-v2 (cœur) proxifie l'API interne de l'app. Résout le backend
+      (inventaire), récupère le cred admin dans OpenBao (KV v2 apps/data/{id}),
+      injecte Authorization (basic|bearer), forwarde, passthrough du statut/corps.
+      Cred jamais stocké. Zéro fallback : erreurs explicites.
+    get:    { $ref: '#/components/x-proxyOp' }
+    post:   { $ref: '#/components/x-proxyOp' }
+    put:    { $ref: '#/components/x-proxyOp' }
+    delete: { $ref: '#/components/x-proxyOp' }
+
+components:
+  x-proxyOp:
+    summary: Proxy vers l'API interne de l'Application {id}
+    description: >-
+      Gate : allowlist IP (agent = de facto admin) + groupe GG-ADMIN-PORTAIL
+      pour l'humain (via HAProxy). Pas de groupe dédié.
+    security:
+      - portalAdmin: []
+    responses:
+      '200': { description: Réponse passthrough de l'API de l'app }
+      '400': { description: 'app id invalide (bad_request)' }
+      '403': { description: 'gate : allowlist IP ou GG-ADMIN-PORTAIL requis (forbidden)' }
+      '404': { description: 'app inconnue (hors APP_BACKENDS) ou route proxy invalide (not_implemented)' }
+      '502': { description: 'backend de l''app injoignable (upstream_unreachable)' }
+      '503': { description: 'secret indisponible — OpenBao absent/non amorcé (secret_unavailable)' }

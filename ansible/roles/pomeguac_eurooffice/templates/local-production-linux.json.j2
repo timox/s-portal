@@ -1,0 +1,19 @@
+{#
+  Surcharge de configuration d'Euro-Office, lue par node-config apres local.json
+  (NODE_ENV=production-linux, supervisor ds-docservice.conf). local.json est reecrit par
+  l'entrypoint de l'image a chaque demarrage : une surcharge qui doit tenir vit ici.
+
+  ipfilter.rules : liste blanche des hotes WOPI que l'editeur a le droit de joindre.
+  POST /hosting/wopi/<type>/<mode> prend wopisrc dans la requete du navigateur, sans JWT
+  (server.js:323), et checkFileInfo (wopiClient.js:1020) ne la filtre que par ces regles :
+  par defaut « * » autorise, et la requete part en direct, hors request-filtering-agent
+  (utils.js:258, isInJwtToken=true). Sans liste blanche, tout utilisateur de eof.<domaine>
+  fait emettre par .91 un GET vers n'importe quelle adresse interne. useforrequest reste
+  false : les regles ne filtrent que ces appels sortants, pas les clients de l'editeur.
+#}
+{%- set _rules = [] -%}
+{%- for _host in pomeguac_eurooffice_wopi_hosts -%}
+{%-   set _ = _rules.append({"address": _host, "allowed": true}) -%}
+{%- endfor -%}
+{%- set _ = _rules.append({"address": "*", "allowed": false}) -%}
+{{ {"services": {"CoAuthoring": {"ipfilter": {"rules": _rules, "useforrequest": false}}}} | to_nice_json(indent=2) }}

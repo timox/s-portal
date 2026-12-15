@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/purge-drive.sh

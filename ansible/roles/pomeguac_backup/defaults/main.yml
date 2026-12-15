@@ -1,0 +1,86 @@
+---
+# pomeguac_backup role defaults
+
+# Scope par defaut (override par chaque play dans backup.yml).
+# core | guacamole | pingvin | oidcwarden | headscale | syncin
+pomeguac_backup_scope: core
+
+# Root backup directory on host
+pomeguac_backup_root_dir: "{{ pomeguac_backup_dir }}"
+
+# Retention period in days
+pomeguac_backup_retention: "{{ pomeguac_backup_retention_days }}"
+
+# Path to the project scripts directory (source of backup scripts).
+# Sync sur la VM cible via pomeguac_config (rsync).
+pomeguac_backup_scripts_src: "{{ pomeguac_project_dir }}/environments/prod/scripts"
+
+# Destination directory for backup scripts on host
+pomeguac_backup_scripts_dest: /usr/local/bin
+
+# Cron job schedules (depuis group_vars/all/main.yml)
+pomeguac_backup_guacamole_schedule: "{{ pomeguac_backup_guacamole_cron }}"
+pomeguac_backup_oidcwarden_schedule: "{{ pomeguac_backup_oidcwarden_cron }}"
+pomeguac_backup_headscale_schedule: "{{ pomeguac_backup_headscale_cron }}"
+pomeguac_backup_keycloak_schedule: "{{ pomeguac_backup_keycloak_cron }}"
+pomeguac_backup_linshare_schedule: "{{ pomeguac_backup_linshare_cron }}"
+pomeguac_backup_akvorado_schedule: "{{ pomeguac_backup_akvorado_cron }}"
+pomeguac_backup_pingvin_schedule: "{{ pomeguac_backup_pingvin_cron }}"
+pomeguac_backup_etherpad_schedule: "{{ pomeguac_backup_etherpad_cron }}"
+pomeguac_backup_arbtvlan_schedule: "{{ pomeguac_backup_arbtvlan_cron }}"
+pomeguac_backup_portal_db_schedule: "{{ pomeguac_backup_portal_db_cron }}"
+
+# Cron job user
+pomeguac_backup_cron_user: root
+
+# Log file for cron output
+pomeguac_backup_log_dir: /var/log/pomeguac-backups
+
+# Enable each backup cron job independently. Le rôle ne pose le cron
+# qu'a partir du moment ou pomeguac_backup_scope correspond ET que le
+# flag <service>_enabled est vrai. Tous actifs par défaut : si le scope
+# est present sur la VM, c'est qu'il faut backup.
+pomeguac_backup_guacamole_enabled: true
+pomeguac_backup_oidcwarden_enabled: true
+pomeguac_backup_headscale_enabled: "{{ pomeguac_deploy_headscale | bool }}"
+# Keycloak est EXTERNE : pomeguac ne gere ni l'IdP ni sa DB. Le cron de
+# backup-keycloak.sh tentait de dump une DB Postgres distante via creds
+# locaux et echouait toujours (config absente). Disable par defaut.
+pomeguac_backup_keycloak_enabled: false
+# Suit le drapeau de deploiement, comme headscale. Cable en dur a `true`, ce cron
+# a continue de s'executer apres la desactivation de LinShare (19/08/2026) : il
+# echouait chaque nuit sur « linshare-postgres n'est pas en cours d'execution »,
+# et surtout son echec interrompait la suite du scope — donc la sauvegarde de
+# Pingvin, le service reellement en usage sur cette VM, n'etait jamais atteinte.
+# Une sauvegarde qui echoue est un probleme ; une sauvegarde qui en empeche une
+# autre en est un plus grave.
+pomeguac_backup_linshare_enabled: "{{ pomeguac_deploy_linshare | default(false) | bool }}"
+# Akvorado partage la VM 1.89 avec Headscale : le scope y est "headscale",
+# donc ce cron est pose par tasks/headscale.yml via un include.
+pomeguac_backup_akvorado_enabled: "{{ pomeguac_deploy_akvorado | default(false) | bool }}"
+# Pingvin : scope "pingvin" de la VM 1.87. Arbitrage VLAN tourne sur le coeur.
+pomeguac_backup_pingvin_enabled: "{{ pomeguac_deploy_pingvin | default(false) | bool }}"
+# Etherpad partage la VM 1.87 avec Pingvin : meme scope "pingvin".
+pomeguac_backup_etherpad_enabled: "{{ pomeguac_deploy_etherpad | default(false) | bool }}"
+pomeguac_backup_arbtvlan_enabled: "{{ pomeguac_deploy_arbtvlan | default(false) | bool }}"
+# La base du portail : toujours active sur le coeur, elle n'est pas optionnelle.
+pomeguac_backup_portal_db_enabled: true
+
+# Path to linshare backup script (lives in linshare/ subdir, not scripts/)
+pomeguac_backup_linshare_script_src: "{{ pomeguac_project_dir }}/environments/prod/linshare/backup-linshare.sh"
+
+# Configs backup (toujours actif sur core)
+pomeguac_backup_configs_enabled: true
+pomeguac_backup_configs_schedule: "0 2 * * *"
+
+# MSS backup (sur core, si pomeguac_deploy_mss)
+pomeguac_backup_mss_enabled: "{{ pomeguac_deploy_mss | bool }}"
+pomeguac_backup_mss_schedule: "30 2 * * *"
+
+# Sync-in backup (satellite, si pomeguac_deploy_syncin)
+pomeguac_backup_syncin_enabled: "{{ pomeguac_deploy_syncin | bool }}"
+pomeguac_backup_syncin_schedule: "45 2 * * *"
+
+# OpenBao backup (satellite .84, snapshot raft) — actif si OpenBao déployé.
+pomeguac_backup_openbao_enabled: "{{ pomeguac_deploy_openbao | default(false) | bool }}"
+pomeguac_backup_openbao_schedule: "{{ pomeguac_backup_openbao_cron | default('15 3 * * *') }}"

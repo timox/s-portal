@@ -1,0 +1,151 @@
+---
+# =============================================================================
+# TEST - Configuration Keycloak (realm + client guacamole)
+# =============================================================================
+# Playbook de test pour valider les modules community.general.keycloak_*
+# Cree un realm "test-ansible" et un client guacamole de test.
+#
+# Usage:
+#   ansible-playbook ansible/test-keycloak-configure.yml \
+#     -e keycloak_auth_url=http://localhost:8080 \
+#     -e keycloak_admin_password=MonPassword
+#
+#   Pour nettoyer apres le test :
+#   ansible-playbook ansible/test-keycloak-configure.yml \
+#     -e keycloak_auth_url=http://localhost:8080 \
+#     -e keycloak_admin_password=MonPassword \
+#     -e test_cleanup=true
+# =============================================================================
+
+- name: Test configuration Keycloak via modules Ansible
+  hosts: localhost
+  gather_facts: false
+  connection: local
+
+  vars:
+    # Connexion Keycloak
+    keycloak_auth_url: "http://localhost:8080"
+    keycloak_admin_user: admin
+    keycloak_admin_password: "{{ vault_keycloak_admin_password | default('admin') }}"
+
+    # Realm de test
+    keycloak_realm_name: test-ansible
+    keycloak_realm_display_name: "Test Ansible Keycloak"
+    keycloak_domain: test.local
+
+    keycloak_realm_config:
+      brute_force_protected: true
+      failure_factor: 5
+      max_failure_wait_seconds: 900
+      wait_increment_seconds: 60
+      ssl_required: none
+      access_token_lifespan: 300
+      sso_session_idle_timeout: 1800
+      sso_session_max_lifespan: 14400
+      internationalization_enabled: true
+      supported_locales: ["fr", "en"]
+      default_locale: fr
+      login_with_email_allowed: true
+      registration_allowed: false
+      reset_password_allowed: true
+      edit_username_allowed: false
+
+    # Client de test
+    keycloak_clients:
+      - client_id: guacamole-test
+        name: "Guacamole Test"
+        description: "Client OIDC de test pour validation Ansible"
+        public_client: true
+        standard_flow_enabled: true
+        implicit_flow_enabled: true
+        direct_access_grants_enabled: false
+        redirect_uris:
+          - "https://guacamole.{{ keycloak_domain }}/*"
+        web_origins:
+          - "https://guacamole.{{ keycloak_domain }}"
+        default_client_scopes:
+          - web-origins
+          - acr
+          - profile
+          - roles
+          - email
+        protocol_mappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+
+    test_cleanup: false
+
+  tasks:
+    # --- Nettoyage (si test_cleanup=true) ---
+    - name: "CLEANUP | Supprimer le realm de test"
+      community.general.keycloak_realm:
+        auth_keycloak_url: "{{ keycloak_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ keycloak_admin_user }}"
+        auth_password: "{{ keycloak_admin_password }}"
+        validate_certs: false
+        realm: "{{ keycloak_realm_name }}"
+        state: absent
+      when: test_cleanup | bool
+      register: cleanup_result
+
+    - name: "CLEANUP | Resultat"
+      ansible.builtin.debug:
+        msg: "Realm '{{ keycloak_realm_name }}' supprime"
+      when: test_cleanup | bool
+
+    - name: "CLEANUP | Fin"
+      ansible.builtin.meta: end_play
+      when: test_cleanup | bool
+
+    # --- Creation (include_tasks directement pour eviter les dependances meta) ---
+    - name: "TEST | Charger les defaults du role"
+      ansible.builtin.include_vars:
+        file: roles/pomeguac_keycloak/defaults/configure.yml
+
+    - name: "TEST | Creer le realm"
+      ansible.builtin.include_tasks:
+        file: roles/pomeguac_keycloak/tasks/realm.yml
+
+    - name: "TEST | Creer les clients"
+      ansible.builtin.include_tasks:
+        file: roles/pomeguac_keycloak/tasks/clients.yml
+
+    - name: "TEST | Obtenir token admin pour verification"
+      ansible.builtin.uri:
+        url: "{{ keycloak_auth_url }}/realms/master/protocol/openid-connect/token"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          grant_type: password
+          client_id: admin-cli
+          username: "{{ keycloak_admin_user }}"
+          password: "{{ keycloak_admin_password }}"
+        validate_certs: false
+      register: _kc_auth
+
+    - name: "TEST | Verification — lire le realm via API"
+      ansible.builtin.uri:
+        url: "{{ keycloak_auth_url }}/admin/realms/{{ keycloak_realm_name }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ _kc_auth.json.access_token }}"
+        validate_certs: false
+      register: realm_info
+
+    - name: "TEST | Resultat"
+      ansible.builtin.debug:
+        msg:
+          - "Realm '{{ keycloak_realm_name }}' cree avec succes"
+          - "Display name : {{ realm_info.json.displayName }}"
+          - "Brute force : {{ realm_info.json.bruteForceProtected }}"
+          - "Locale : {{ realm_info.json.defaultLocale | default('N/A') }}"
+          - ""
+          - "Pour nettoyer : relancer avec -e test_cleanup=true"

@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "context7@claude-plugins-official": false,
+    "gitlab@claude-plugins-official": true
+  }
+}

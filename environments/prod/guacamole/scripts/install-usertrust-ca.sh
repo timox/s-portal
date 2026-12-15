@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/install-usertrust-ca.sh

@@ -1,0 +1,57 @@
+---
+# =============================================================================
+# JMX de guacamole-web : TLS (registre et connexion) + mot de passe, lecture seule.
+#
+# Keystore : /data/guacamole/jmx/jmx.p12, construit par la commande `reload` du
+# certificat ACME (pomeguac_acme_client, group_vars/pomeguac_guacamole.yml). Absent
+# = échec ici, avant que la JVM refuse de démarrer : lancer deploy-acme-client.yml
+# d'abord. Compte : OpenBao (pomeguac_guacamole_jmx_openbao_app, clés user et password),
+# lu à l'usage.
+# Le JVM exige des fichiers de mots de passe lisibles par leur seul propriétaire
+# (root, comme le processus Tomcat de l'image) : mode 0600.
+# =============================================================================
+
+- name: Look for the JMX keystore
+  ansible.builtin.stat:
+    path: "{{ pomeguac_guacamole_jmx_dir }}/jmx.p12"
+  register: _guacamole_jmx_p12
+
+- name: Require the JMX keystore (issued by deploy-acme-client.yml)
+  ansible.builtin.assert:
+    that: _guacamole_jmx_p12.stat.exists
+    fail_msg: >-
+      {{ pomeguac_guacamole_jmx_dir }}/jmx.p12 absent : lancer d'abord
+      deploy-acme-client.yml --limit {{ inventory_hostname }} (certificat
+      {{ pomeguac_guacamole_jmx_hostname }}). Sans keystore, guacamole-web ne démarre pas.
+
+- name: Read the JMX account from OpenBao
+  ansible.builtin.set_fact:
+    _guacamole_jmx: "{{ lookup('community.hashi_vault.vault_kv2_get',
+        pomeguac_guacamole_jmx_openbao_app,
+        url=pomeguac_openbao_api_addr,
+        auth_method='approle',
+        role_id=pomeguac_openbao_approle_role_id,
+        secret_id=pomeguac_openbao_approle_secret_id,
+        engine_mount_point='secret',
+        validate_certs=false).secret }}"
+  no_log: true
+
+- name: Render the JMX files
+  ansible.builtin.copy:
+    dest: "{{ pomeguac_guacamole_jmx_dir }}/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - name: ssl.properties
+      content: "{{ lookup('template', 'jmx-ssl.properties.j2') }}"
+    - name: jmxremote.password
+      content: "{{ _guacamole_jmx.user }} {{ _guacamole_jmx.password }}\n"
+    - name: jmxremote.access
+      content: "{{ _guacamole_jmx.user }} readonly\n"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _guacamole_jmx_files
+  no_log: true
+  become: true

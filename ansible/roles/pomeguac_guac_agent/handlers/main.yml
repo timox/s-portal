@@ -1,0 +1,8 @@
+---
+- name: restart guac-agent
+  ansible.builtin.systemd:
+    name: guac-agent
+    state: restarted
+  become: true
+  tags:
+    - guac-agent

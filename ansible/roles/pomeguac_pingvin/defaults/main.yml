@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# pomeguac_pingvin role defaults
+# =============================================================================
+# pingvin-share-x est un service de partage de fichiers (fork actif de
+# stonith404/pingvin-share). Deploye sur la VM satellite LinShare (1.87) pour
+# evaluation / comparaison avec LinShare.
+#
+# Mono-app + SQLite embarquee + ClamAV dedie. Aucun secret a propager depuis le
+# core : l'OIDC est configure via l'UI admin de pingvin (/admin/config).
+#
+# Activer le deploiement : pomeguac_deploy_pingvin: true
+# (defini dans group_vars/pomeguac_linshare.yml pour la VM satellite).
+# =============================================================================
+
+# Repertoire projet (defaut = pomeguac_project_dir global, /data/pomeguac).
+pomeguac_pingvin_project_dir: "{{ pomeguac_project_dir }}"
+
+# Versions des images (epinglees — cf feedback_image_version_alignment).
+pomeguac_pingvin_version: "v1.19.1"
+pomeguac_pingvin_clamav_version: "1.4"
+
+# Reseau : port interne 3000. Bind 0.0.0.0 pour exposer a HAProxy (core 1.85).
+pomeguac_pingvin_bind: "0.0.0.0"
+pomeguac_pingvin_port: 3000
+
+# Hostname public (route HAProxy). Defini dans group_vars/all/main.yml.
+pomeguac_pingvin_hostname: ""
+
+# Client OIDC Keycloak. Cree par configure-keycloak.yml (role pomeguac_keycloak,
+# liste keycloak_clients). Le secret genere est persiste dans secrets.yml sous
+# pomeguac_pingvin_oidc_client_secret, puis saisi MANUELLEMENT dans l'UI admin
+# pingvin (/admin/config) — pingvin ne lit pas son OIDC depuis le .env.
+pomeguac_pingvin_oidc_client_id: "pingvin-share"
+
+# Repertoires de donnees sur l'hote (montes dans les containers).
+pomeguac_pingvin_data_dir: /data/pingvin-share

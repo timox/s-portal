@@ -1,0 +1,40 @@
+---
+# =============================================================================
+# Repertoires de donnees pingvin-share sur l'hote satellite.
+# =============================================================================
+# - data/  : base SQLite + fichiers uploades (container tourne en PUID/PGID 1000)
+# - images/: logos/branding servis par le frontend (uid 1000)
+# - clamav/: base de signatures ClamAV (l'image clamav/clamav gere ses perms
+#            via son entrypoint, on cree juste le repertoire)
+# =============================================================================
+
+- name: Create pingvin data directory (SQLite + uploads)
+  ansible.builtin.file:
+    path: "{{ pomeguac_pingvin_data_dir }}/data"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+  become: true
+  tags:
+    - pingvin
+
+- name: Create pingvin images directory (branding frontend)
+  ansible.builtin.file:
+    path: "{{ pomeguac_pingvin_data_dir }}/images"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+  become: true
+  tags:
+    - pingvin
+
+- name: Create pingvin ClamAV signature directory
+  ansible.builtin.file:
+    path: "{{ pomeguac_pingvin_data_dir }}/clamav"
+    state: directory
+    mode: "0755"
+  become: true
+  tags:
+    - pingvin

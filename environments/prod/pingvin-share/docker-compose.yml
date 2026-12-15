@@ -1,0 +1,75 @@
+# =============================================================================
+# pingvin-share-x — partage de fichiers (fork actif de stonith404/pingvin-share)
+# =============================================================================
+# Deploye sur la VM satellite LinShare (10.0.1.87) pour evaluation /
+# comparaison fonctionnelle avec LinShare.
+#
+# - Mono-app, base SQLite embarquee (pas de DB externe).
+# - Antivirus ClamAV DEDIE (service pingvin-clamav) : autonomie totale vis-a-vis
+#   du ClamAV de LinShare (comparaison equitable, pingvin reste fonctionnel si
+#   LinShare est arrete). Scan asynchrone post-upload : un share contenant un
+#   fichier infecte est supprime apres coup (pas de rejet synchrone).
+# - Auth OIDC native Keycloak : configuree via l'UI admin (/admin/config),
+#   PAS via ce compose ni le .env (OIDC-via-YAML capricieux en amont ; l'UI est
+#   plus fiable). HAProxy bypass l'auth-request pour ce hostname
+#   (oidc_native: true dans haproxy_extra_backends, host_vars/portal-core.example.lan.yml).
+# - Variables (PINGVIN_*) rendues dans environments/prod/.env par pomeguac_config.
+#
+# Image : ghcr.io/smp46/pingvin-share-x
+# Doc   : https://stonith404.github.io/pingvin-share/  (config heritee par le fork)
+#         https://stonith404.github.io/pingvin-share/setup/integrations/#clamav
+# =============================================================================
+
+services:
+  pingvin-share-x:
+    image: ghcr.io/smp46/pingvin-share-x:${PINGVIN_VERSION:-v1.19.1}
+    container_name: pingvin-share-x
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    ports:
+      # Expose a HAProxy (sur le core 1.85) via l'IP de la VM satellite.
+      # Bind 0.0.0.0 en cross-VM (cf PINGVIN_BIND dans .env).
+      - "${PINGVIN_BIND:-0.0.0.0}:${PINGVIN_PORT:-3000}:3000"
+    environment:
+      # Derriere HAProxy/Kemp : faire confiance aux X-Forwarded-*.
+      TRUST_PROXY: "true"
+      PUID: "1000"
+      PGID: "1000"
+      # ClamAV dedie (clamd TCP). Le defaut "clamav" sous Docker ne correspond
+      # pas a notre nom de service -> on le fixe explicitement.
+      CLAMAV_HOST: "pingvin-clamav"
+      CLAMAV_PORT: "3310"
+    volumes:
+      - /data/pingvin-share/data:/opt/app/backend/data:rw
+      - /data/pingvin-share/images:/opt/app/frontend/public/img:rw
+    depends_on:
+      pingvin-clamav:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  pingvin-clamav:
+    image: clamav/clamav:${PINGVIN_CLAMAV_VERSION:-1.4}
+    container_name: pingvin-clamav
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    volumes:
+      # Persiste la base de signatures (~250 Mo) entre recreations -> evite un
+      # re-telechargement freshclam complet a chaque deploy.
+      - /data/pingvin-share/clamav:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+networks:
+  pomeguac-net:
+    external: true

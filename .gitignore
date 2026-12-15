@@ -1,0 +1,98 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Artifacts de merge git
+*_BACKUP_*.sh
+*_BASE_*.sh
+*_LOCAL_*.sh
+*_REMOTE_*.sh
+
+# Memory files
+memoire*.txt
+
+# SSL Certificates (for security)
+certs/
+*.crt
+*.key
+*.pem
+
+# Docker volumes
+docker-data/
+
+# Fichiers générés par l'environnement de test
+environments/test/runtime/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Generated documentation outputs
+pdf-output/
+
+# Backup files from scripts
+*.backup-*
+environments/prod/oauth2-proxy/oauth2-proxy.cfg
+environments/prod/oauth2-proxy/nginx/conf.d/
+environments/prod/portal/www/config.json
+
+# Headscale generated configs (from *.template)
+environments/prod/headscale/config.yaml
+environments/prod/headscale/acls.yaml
+environments/prod/headscale/headplane.yaml
+environments/prod/headscale/Caddyfile
+.claude/settings.local.json
+environments/prod/.claude/settings.local.json
+
+# Ansible vault password
+environments/prod/ansible/.vault-password
+
+# Ansible venv
+environments/prod/ansible/.venv/
+
+# Secrets : jamais versionnés dans ce dépôt public. Partir de
+# ansible/inventory/secrets.yml.example ; dans un fork privé, retirer ces lignes
+# est un choix à assumer (ou chiffrer avec ansible-vault).
+ansible/inventory/group_vars/secrets.yml
+ansible/inventory/group_vars/all/secrets.yml
+.generated_secrets
+environments/prod/haproxy/haproxy.cfg
+environments/prod/intranet-proxy/nginx.conf
+
+# Python bytecode (credentials-api / agent) — jamais commité ni dans le contexte de build
+__pycache__/
+*.pyc
+
+# .env dedie du partage Samba (mot de passe compte service)
+environments/prod/fileshare/.env
+
+# Nommage des reseaux genere sur la cible depuis phpIPAM (cf. pomeguac_akvorado)
+environments/prod/akvorado/config/networks.yaml
+
+# Rendu par pomeguac_haproxy SUR LA CIBLE, au meme titre que haproxy.cfg.
+# Il a ete versionne par erreur jusqu'au 24/08/2026 : le rsync de
+# pomeguac_config poussait alors la copie du depot par-dessus le rendu, le
+# gabarit le re-rendait dans la foulee, la tache se declarait « modifiee » et
+# HAProxy etait RECREE — ce qui tue tous les tunnels Guacamole en cours.
+environments/prod/haproxy/docker-compose.yml
+
+# Meme motif que le compose HAProxy ci-dessus : rendus sur la cible par
+# pomeguac_oxidized. Versionne par erreur jusqu'au
+# 24/08/2026, il etait pousse par le rsync par-dessus le rendu — d'ou un
+# conteneur recree a chaque deploiement.
+environments/prod/arbtvlan/docker-compose.yml
+environments/prod/oxidized/docker-compose.yml
+# Rendu par pomeguac_antibot depuis l'inventaire (secrets inclus) : jamais versionne.
+environments/prod/anti-bot/docker-compose.yml

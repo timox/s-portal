@@ -1,0 +1,40 @@
+/* ============================================================
+   TYPOGRAPHY
+   Scale: 12 / 13 / 14 / 16 / 18 / 20 / 24.  Body = 14px.
+   Weights: 500 (medium) / 600 (semibold) / 700 (bold).
+   ============================================================ */
+:root {
+  /* Font size scale */
+  --text-xs:   12px;  /* meta, captions, table micro-labels */
+  --text-sm:   13px;  /* dense table cells, secondary */
+  --text-base: 14px;  /* BODY default */
+  --text-md:   16px;  /* emphasized body, card titles */
+  --text-lg:   18px;  /* sub-section heads */
+  --text-xl:   20px;  /* section heads */
+  --text-2xl:  24px;  /* page titles */
+
+  /* Weights */
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  /* Line heights */
+  --leading-tight:  1.2;
+  --leading-snug:   1.35;
+  --leading-normal: 1.5;
+
+  /* Letter spacing */
+  --tracking-label: 0.04em;  /* uppercase section labels */
+  --tracking-tight: -0.01em; /* large headings */
+}
+
+/* Base document defaults */
+:root {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}

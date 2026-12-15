@@ -1,0 +1,24 @@
+{
+  "policies": {
+    "Homepage": {
+      "URL": "http://intranet.example.lan/",
+      "Locked": true,
+      "StartPage": "homepage"
+    },
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "DontCheckDefaultBrowser": true,
+    "DisableFirefoxAccounts": true,
+    "DisableTelemetry": true,
+    "DisablePocket": true,
+    "DisablePrivateBrowsing": true,
+    "DisableProfileImport": true,
+    "NoDefaultBookmarks": true,
+    "BlockAboutConfig": true,
+    "BlockAboutProfiles": true,
+    "WebsiteFilter": {
+      "Block": ["<all_urls>"],
+      "Exceptions": ["*://*.example.lan/*"]
+    }
+  }
+}

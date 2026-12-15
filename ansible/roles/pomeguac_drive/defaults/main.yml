@@ -1,0 +1,55 @@
+---
+# =============================================================================
+# Fichiers (Drive, La Suite numérique) — déploiement Compose réduit
+# =============================================================================
+# Amont : https://github.com/suitenumerique/drive (l'amont ne documente que
+# Kubernetes ; ce rôle reconstitue la configuration de production à partir de
+# docs/examples/helm/drive.values.yaml et du code). Choix :
+#   - pile autonome (base, Valkey, S3 propres), comme Docs : chaque application
+#     se met à jour sans toucher l'autre ; le surcoût mesuré est d'environ 120 Mo ;
+#   - S3 interne, mais le navigateur y DÉPOSE les fichiers directement (URL
+#     signée) : les URL sont signées pour le nom public, et le frontal ne relaie
+#     vers le S3 que le chemin du bucket, en PUT seulement. Les lectures passent
+#     par /media/, autorisées par le backend ;
+#   - édition en ligne par Collabora (WOPI), servie sous le même nom public
+#     (/browser, /cool) : aucun nom de plus à déclarer côté Kemp ;
+#   - pas de recherche indexée (service Find) ;
+#   - versions épinglées.
+# =============================================================================
+
+pomeguac_drive_postgres_image: "postgres:16"
+pomeguac_drive_valkey_image: "valkey/valkey:8-alpine"
+pomeguac_drive_s3_image: "rustfs/rustfs:1.0.0"
+pomeguac_drive_s3_client_image: "amazon/aws-cli:2.27.50"
+
+# Version, port, taille de dépôt, antivirus, Collabora, API externe,
+# connexion silencieuse, claims OIDC, gaufre, recherche : dans l'inventaire
+# (group_vars/all/main.yml), pas ici.
+pomeguac_drive_data_dir: /data/drive
+pomeguac_drive_bind: "0.0.0.0"
+pomeguac_drive_uid: 1000
+
+# Antivirus (pomeguac_drive_antivirus_enabled, dans l'inventaire) : chaque
+# fichier déposé est analysé après coup (ICAP, service avscan) par c-icap et le
+# clamd de l'image officielle ; un fichier infecté est marqué et son
+# téléchargement refusé. L'image drive-icap est construite par la CI
+# (environments/prod/drive-icap).
+pomeguac_drive_icap_image: "ghcr.io/{{ pomeguac_github_owner }}/pomeguac/drive-icap:{{ pomeguac_release_version }}"
+pomeguac_drive_clamav_image: "clamav/clamav:1.4"
+# Journal des verdicts : table filetransfer_scan_log de la base Guacamole, la
+# même que les autres scanners (vue « Transfert sécurisé » du portail).
+pomeguac_drive_scan_log_db_host: "{{ pomeguac_guacamole_backend_host }}"
+pomeguac_drive_scan_log_db_port: 5432
+pomeguac_drive_scan_log_db_name: guacamole_db
+pomeguac_drive_scan_log_db_user: guacamole_user
+# Taille analysée : celle des dépôts (une seule valeur, en octets).
+_drive_scan_max_bytes: "{{ pomeguac_drive_max_upload_size | upper | human_to_bytes }}"
+
+pomeguac_drive_oidc_client_id: drive
+
+pomeguac_drive_bucket: drive-media-storage
+pomeguac_drive_s3_access_key: drive
+pomeguac_drive_db_user: drive
+pomeguac_drive_db_name: drive
+
+pomeguac_drive_recreate: auto

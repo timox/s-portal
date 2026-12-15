@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 230" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arrowG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+
+  <rect x="30" y="55" width="160" height="65" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="110" y="93" text-anchor="middle" font-size="14" fill="#14532d">Votre poste</text>
+
+  <line x1="190" y1="88" x2="285" y2="88" stroke="#16a34a" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <text x="237" y="75" text-anchor="middle" font-size="11.5" fill="#166534">image + clavier/souris</text>
+
+  <rect x="290" y="35" width="240" height="105" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="410" y="70" text-anchor="middle" font-size="20">🔒</text>
+  <text x="410" y="95" text-anchor="middle" font-size="14" font-weight="700" fill="#312e81">Le sas du portail</text>
+  <text x="410" y="113" text-anchor="middle" font-size="11.5" fill="#4338ca">ne laisse passer que l'écran</text>
+  <text x="410" y="128" text-anchor="middle" font-size="11.5" fill="#4338ca">et vos commandes</text>
+
+  <line x1="530" y1="88" x2="625" y2="88" stroke="#16a34a" stroke-width="2.5" marker-end="url(#arrowG)"/>
+  <text x="577" y="75" text-anchor="middle" font-size="11.5" fill="#166534">commandes</text>
+
+  <rect x="630" y="55" width="160" height="65" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="710" y="93" text-anchor="middle" font-size="14" fill="#14532d">Serveur interne</text>
+
+  <rect x="230" y="170" width="360" height="36" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="1.2"/>
+  <text x="410" y="193" text-anchor="middle" font-size="12.5" fill="#9a3412">🚫 jamais de copier-coller ni de fichier direct</text>
+</svg>

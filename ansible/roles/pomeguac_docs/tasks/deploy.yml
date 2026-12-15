@@ -1,0 +1,170 @@
+---
+# =============================================================================
+# Docs — déploiement
+# =============================================================================
+# Ordre : secrets présents → dossiers et clés → rendus → stockages démarrés →
+# initialisations (bucket, schéma du serveur de collaboration, migrations
+# Django), toutes idempotentes → reste de la pile.
+# =============================================================================
+
+- name: docs | Échec explicite si une valeur requise manque
+  ansible.builtin.assert:
+    that:
+      - pomeguac_docs_hostname | default('') | length > 0
+      - pomeguac_docs_oidc_client_secret | default('') | length > 0
+      - pomeguac_docs_django_secret_key | default('') | length > 0
+      - pomeguac_docs_db_password | default('') | length > 0
+      - pomeguac_docs_y_provider_api_key | default('') | length > 0
+      - pomeguac_docs_s3_secret_key | default('') | length > 0
+    fail_msg: >-
+      Valeur manquante pour Docs. pomeguac_docs_hostname vient de
+      group_vars/all/main.yml ; pomeguac_docs_oidc_client_secret est écrit dans
+      secrets.yml par configure-keycloak.yml (client "docs") ; les quatre autres
+      se génèrent une fois sur le contrôleur et se reportent dans secrets.yml :
+      pomeguac_docs_django_secret_key, pomeguac_docs_db_password,
+      pomeguac_docs_y_provider_api_key, pomeguac_docs_s3_secret_key
+      (chacun : openssl rand -hex 32).
+    quiet: true
+  tags: [docs]
+
+- name: docs | Dossiers
+  ansible.builtin.file:
+    path: "{{ pomeguac_docs_data_dir }}/{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default(item.owner | default('root')) }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "", mode: "0755" }
+    - { path: env, mode: "0700" }
+    - { path: nginx, mode: "0755" }
+    - { path: lasuite, mode: "0755" }
+    # 999 : utilisateur postgres de l'image officielle (Debian).
+    - { path: postgres, mode: "0700", owner: "999" }
+    # 999:1000 : utilisateur valkey de l'image, qui reprend ce dossier au démarrage.
+    - { path: valkey, mode: "0700", owner: "999", group: "1000" }
+    - { path: keys, mode: "0700", owner: "{{ pomeguac_docs_uid }}" }
+    - { path: s3, mode: "0700", owner: "{{ pomeguac_docs_uid }}" }
+  loop_control:
+    label: "{{ pomeguac_docs_data_dir }}/{{ item.path }}"
+  tags: [docs]
+
+# Deux paires de clés : le backend et le serveur de collaboration s'appellent
+# dans les deux sens et signent chacun leurs appels ; l'autre vérifie avec la
+# moitié publique (JWKS). Générées une fois sur la VM, jamais remplacées.
+- name: docs | Clés de signature (création si absentes)
+  ansible.builtin.command:
+    cmd: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out {{ pomeguac_docs_data_dir }}/keys/{{ item }}.pem
+    creates: "{{ pomeguac_docs_data_dir }}/keys/{{ item }}.pem"
+  loop: [backend, yhub]
+  tags: [docs]
+
+- name: docs | Droits des clés
+  ansible.builtin.file:
+    path: "{{ pomeguac_docs_data_dir }}/keys/{{ item }}.pem"
+    owner: "{{ pomeguac_docs_uid }}"
+    group: "{{ pomeguac_docs_uid }}"
+    mode: "0400"
+  loop: [backend, yhub]
+  tags: [docs]
+
+- name: docs | Réglages et backend OIDC du portail (droits d'administration par groupe)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../environments/prod/lasuite/{{ item }}"
+    dest: "{{ pomeguac_docs_data_dir }}/lasuite/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [pomeguac_lasuite_settings.py, pomeguac_lasuite_auth.py]
+  register: _docs_lasuite
+  tags: [docs]
+
+- name: docs | Fichiers d'environnement
+  ansible.builtin.template:
+    src: "{{ item }}.env.j2"
+    dest: "{{ pomeguac_docs_data_dir }}/env/{{ item }}.env"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [backend, yhub, convert, db, s3, s3-client]
+  register: _docs_env
+  no_log: true
+  tags: [docs]
+
+- name: docs | Configuration nginx du frontal
+  ansible.builtin.template:
+    src: nginx-docs.conf.j2
+    dest: "{{ pomeguac_docs_data_dir }}/nginx/docs.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _docs_nginx
+  tags: [docs]
+
+- name: docs | docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ pomeguac_docs_data_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _docs_compose
+  tags: [docs]
+
+- name: docs | Démarrage des stockages
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_docs_data_dir }}"
+    project_name: docs
+    services: [docs-db, docs-redis, docs-s3]
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 300
+  tags: [docs]
+
+- name: docs | Bucket S3 et versionnement
+  ansible.builtin.command:
+    cmd: docker compose -p docs run --rm docs-s3-init
+    chdir: "{{ pomeguac_docs_data_dir }}"
+  changed_when: false
+  tags: [docs]
+
+# À refaire après chaque montée de version : idempotent.
+- name: docs | Schéma du serveur de collaboration
+  ansible.builtin.command:
+    cmd: docker compose -p docs run --rm --no-deps docs-yhub yarn init-db
+    chdir: "{{ pomeguac_docs_data_dir }}"
+  changed_when: false
+  tags: [docs]
+
+- name: docs | Migrations Django
+  ansible.builtin.command:
+    cmd: docker compose -p docs run --rm --no-deps docs-backend python manage.py migrate --noinput
+    chdir: "{{ pomeguac_docs_data_dir }}"
+  register: _docs_migrate
+  changed_when: "'No migrations to apply' not in _docs_migrate.stdout"
+  tags: [docs]
+
+- name: docs | Démarrage de la pile
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_docs_data_dir }}"
+    project_name: docs
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 600
+    recreate: >-
+      {{ 'always'
+         if (_docs_compose is changed or _docs_env is changed or _docs_nginx is changed
+             or _docs_lasuite is changed)
+         else pomeguac_docs_recreate }}
+  tags: [docs]
+
+- name: docs | État
+  ansible.builtin.debug:
+    msg: >-
+      Docs {{ pomeguac_docs_version }} en service sur
+      {{ inventory_hostname }}:{{ pomeguac_docs_port }}, publié en
+      https://{{ pomeguac_docs_hostname }} (client OIDC
+      "{{ pomeguac_docs_oidc_client_id }}").
+  tags: [docs]

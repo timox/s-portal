@@ -1,0 +1,36 @@
+---
+# =============================================================================
+# Schéma du catalogue pomeguac_api_routes (pilote 2026-08, audit Codex PR #536,
+# cf. group_vars/all/main.yml).
+# =============================================================================
+# Fichier SÉPARÉ de deploy.yml et inclus par son PROPRE include_tasks (tag
+# haproxy-catalog-check UNIQUEMENT, PAS haproxy) : les tags d'un include_tasks
+# dynamique se propagent (union) à TOUTES ses tâches filles. Les mettre dans
+# deploy.yml sous le même include que le déploiement réel aurait déclenché ces
+# assertions à chaque `--tags haproxy` normal (inoffensif mais hors plan), et
+# pire, aurait fait de `--tags haproxy-catalog-check` un déclencheur de
+# déploiement complet (dangereux). Isolé ici, ce tag ne fait STRICTEMENT que
+# ces deux vérifications, en lecture seule, jamais un déploiement.
+# =============================================================================
+
+- name: "HAProxy | Catalogue API routes : schéma"
+  ansible.builtin.assert:
+    that:
+      - item.id is defined and item.id | length > 0
+      - item.match is defined
+      - item.match.type in ['path_beg', 'path', 'path_reg']
+      - item.match.value is defined and item.match.value | length > 0
+      - item.backend is defined and item.backend | length > 0
+    fail_msg: "pomeguac_api_routes : entrée invalide -> {{ item }}"
+    quiet: true
+  loop: "{{ pomeguac_api_routes | default([]) }}"
+  loop_control:
+    label: "{{ item.id | default('?') }}"
+
+- name: "HAProxy | Catalogue API routes : ids uniques"
+  ansible.builtin.assert:
+    that:
+      - (pomeguac_api_routes | default([]) | map(attribute='id') | list | unique | length)
+        == (pomeguac_api_routes | default([]) | length)
+    fail_msg: "pomeguac_api_routes : au moins un id dupliqué"
+    quiet: true

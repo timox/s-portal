@@ -1,0 +1,91 @@
+{
+  "domain": "{{ pomeguac_domain }}",
+  "version": "{{ pomeguac_version | default('3.0') }}",
+  "lastUpdate": "{{ build_date }}",
+  "portalUrl": "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}",
+  "portal": {
+    "adminGroup": "{{ pomeguac_portal_admin_group }}",
+    "userGroup": "{{ pomeguac_portal_user_group }}",
+    "serverIp": "{{ ansible_default_ipv4.address | default('') }}",
+    "dataDir": "{{ pomeguac_data_dir | default('/data') }}",
+    "projectDir": "{{ pomeguac_project_dir | default('/data/pomeguac') }}"
+  },
+  "keycloak": {
+    "issuer": "{{ pomeguac_keycloak_issuer }}",
+    "realm": "{{ pomeguac_keycloak_realm }}",
+    "url": "https://{{ pomeguac_keycloak_hostname | default('keycloak.' + pomeguac_domain) }}",
+    "adminUrl": "https://{{ pomeguac_keycloak_hostname | default('keycloak.' + pomeguac_domain) }}/admin/{{ pomeguac_keycloak_realm }}/console/",
+    "accountUrl": "{{ pomeguac_keycloak_issuer }}/account",
+    "adminUser": "{{ pomeguac_keycloak_admin | default('admin') }}",
+    "clientId": "{{ pomeguac_oauth2_proxy_client_id | default('oauth2-proxy') }}",
+    "clients": [
+      {"id": "{{ pomeguac_oauth2_proxy_client_id | default('oauth2-proxy') }}", "type": "confidential", "purpose": "Portail SSO (auth-request)"}
+{% if pomeguac_deploy_guacamole | default(false) %},
+      {"id": "{{ pomeguac_guacamole_oidc_client_id | default('guacamole') }}", "type": "public", "purpose": "Guacamole (implicit flow + PKCE)"}
+{% endif %}
+{% if pomeguac_deploy_linshare | default(false) %},
+      {"id": "{{ pomeguac_linshare_oidc_client_id | default('linshare') }}", "type": "confidential", "purpose": "LinShare (PKCE S256)"}
+{% endif %}
+{% if pomeguac_deploy_pingvin | default(false) %},
+      {"id": "{{ pomeguac_pingvin_oidc_client_id | default('pingvin-share') }}", "type": "confidential", "purpose": "Pingvin Share (eval/comparaison LinShare)"}
+{% endif %}
+{% if pomeguac_deploy_oidcwarden | default(false) %},
+      {"id": "{{ pomeguac_oidcwarden_client_id | default('vaultwarden') }}", "type": "confidential", "purpose": "Vaultwarden"}
+{% endif %}
+{% if pomeguac_deploy_headscale | default(false) %},
+      {"id": "{{ pomeguac_headscale_oidc_client_id | default('headscale') }}", "type": "confidential", "purpose": "Headscale VPN (PKCE S256)"}
+{% endif %}
+{% if pomeguac_deploy_syncin | default(false) %},
+      {"id": "{{ pomeguac_syncin_oidc_client_id | default('sync-in') }}", "type": "confidential", "purpose": "Sync-in"}
+{% endif %}
+    ]
+  },
+  "oauth2proxy": {
+    "cookieDomain": ".{{ pomeguac_domain }}",
+    "cookieName": "{{ oauth2_proxy_cookie_name | default('_oauth2_proxy') }}",
+    "cookieExpire": "{{ oauth2_proxy_cookie_expire | default('4h') }}",
+    "cookieRefresh": "{{ oauth2_proxy_cookie_refresh | default('4m') }}",
+    "sessionStore": "{{ oauth2_proxy_session_store_type | default('redis') }}",
+    "scopes": "openid email profile groups"
+  },
+  "satellites": [
+{% set satellite_groups = ['pomeguac_guacamole', 'pomeguac_pingvin', 'pomeguac_oidcwarden', 'pomeguac_headscale', 'pomeguac_syncin'] %}
+{% set sat_entries = [] %}
+{% for grp in satellite_groups %}
+{% if groups[grp] is defined %}
+{% for h in groups[grp] %}
+{% set _ = sat_entries.append({'group': grp | replace('pomeguac_', ''), 'host': h, 'ip': hostvars[h]['ansible_host'] | default('')}) %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for s in sat_entries %}
+    {"role": "{{ s.group }}", "host": "{{ s.host }}", "ip": "{{ s.ip }}"}{% if not loop.last %},{% endif %}
+
+{% endfor %}
+  ],
+  "dockerNetworks": {{ pomeguac_docker_networks | default(['pomeguac-net']) | to_json }},
+  "infrastructure": {
+    "services": {
+{% set services = [] %}
+{% set _ = services.append({'key':'portal','url':'https://' + (pomeguac_portal_hostname | default('portail.' + pomeguac_domain)) + '/'}) %}
+{% if pomeguac_deploy_guacamole | default(false) %}{% set _ = services.append({'key':'guacamole','url':'https://' + (pomeguac_guacamole_hostname | default('guacamole.' + pomeguac_domain)) + '/guacamole/'}) %}{% endif %}
+{% if pomeguac_deploy_linshare | default(false) %}{% set _ = services.append({'key':'linshare','url':'https://' + (pomeguac_linshare_hostname | default('linshare.' + pomeguac_domain))}) %}{% set _ = services.append({'key':'linshareAdmin','url':'https://' + (pomeguac_linshare_admin_hostname | default('linshare-admin.' + pomeguac_domain))}) %}{% endif %}
+{% if pomeguac_deploy_pingvin | default(false) %}{% set _ = services.append({'key':'pingvin','url':'https://' + (pomeguac_pingvin_hostname | default('pingvin.' + pomeguac_domain))}) %}{% endif %}
+{% if pomeguac_deploy_oidcwarden | default(false) %}{% set _ = services.append({'key':'vaultwarden','url':'https://' + (pomeguac_oidcwarden_hostname | default('vault.' + pomeguac_domain))}) %}{% endif %}
+{% if pomeguac_deploy_openbao | default(false) %}{% set _ = services.append({'key':'openbao','url':'https://' + (pomeguac_openbao_hostname | default('openbao.' + pomeguac_domain)) + '/'}) %}{% endif %}
+{% if pomeguac_deploy_headscale | default(false) %}{% set _ = services.append({'key':'headscale','url':'https://' + (pomeguac_headscale_hostname | default('tailnet.' + pomeguac_domain)) + '/'}) %}{% endif %}
+{% if pomeguac_deploy_syncin | default(false) %}{% set _ = services.append({'key':'syncin','url':'https://' + (pomeguac_syncin_hostname | default('sync.' + pomeguac_domain))}) %}{% endif %}
+{% if pomeguac_deploy_intranet_proxy | default(false) %}{% set _ = services.append({'key':'intranet','url':'https://' + (pomeguac_intranet_hostname | default('intranet.' + pomeguac_domain))}) %}{% endif %}
+{% if pomeguac_deploy_mss | default(false) %}{% set _ = services.append({'key':'mss','url':'https://' + (pomeguac_portal_hostname | default('portail.' + pomeguac_domain)) + '/mss/'}) %}{% endif %}
+{% for s in services %}
+      "{{ s.key }}": { "url": "{{ s.url }}", "enabled": "true" }{% if not loop.last %},{% endif %}
+
+{% endfor %}
+    },
+    "dns": {
+      "external": []
+    },
+    "accessMatrix": {{ pomeguac_access_matrix | default({}) | to_json }}
+  },
+  "vaultwardenEnabled": {{ pomeguac_deploy_oidcwarden | default(false) | lower }}
+}

@@ -1,0 +1,208 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: a487f08129c44bbd9f326383049a2acd
+      name: 'Templates/Applications'
+  templates:
+    - uuid: 96c9ebd88a4c42c48977c8dea1f4a103
+      template: 'Portail Securise HAProxy by HTTP'
+      name: 'Portail sécurisé HAProxy by HTTP (Prometheus)'
+      description: |
+        Template Zabbix pour HAProxy 2.x via son endpoint /metrics.
+        Scrape l'URL http://{HOST.CONN}:{$HAPROXY.STATS.PORT}/metrics
+        Utilise HTTP agent + preprocessing Prometheus pattern.
+
+        Metriques collectees :
+        - Status backend/server (up/down)
+        - Connexions actives (par backend)
+        - Sessions totales
+        - Bytes in/out
+        - Reponses par code HTTP (2xx/3xx/4xx/5xx)
+        - Temps de reponse (derniere session)
+        - Erreurs connection / retry warnings
+        - Queue
+      groups:
+        - name: 'Templates/Applications'
+      items:
+        - uuid: 05cc429110914f45976b51c9e1456310
+          name: 'HAProxy: Get metrics'
+          type: HTTP_AGENT
+          key: haproxy.get
+          delay: 1m
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          description: 'Raw scrape du endpoint /metrics (stocke pour les items dependants).'
+          url: 'http://{HOST.CONN}:{$HAPROXY.STATS.PORT}/metrics'
+          request_method: GET
+          retrieve_mode: BODY
+          timeout: 10s
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 88f5966d260049bb82b099bfe9ffbf8f
+          name: 'HAProxy: Current connections'
+          type: DEPENDENT
+          key: haproxy.current_conns
+          delay: '0'
+          value_type: FLOAT
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters:
+                - 'haproxy_process_current_connections'
+                - value
+          master_item:
+            key: haproxy.get
+        - uuid: 2a5f161abb8e4261856afd0f337f88dc
+          name: 'HAProxy: Max connections'
+          type: DEPENDENT
+          key: haproxy.max_conns
+          delay: '0'
+          value_type: FLOAT
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters:
+                - 'haproxy_process_max_connections'
+                - value
+          master_item:
+            key: haproxy.get
+        - uuid: c5c154d443ea40c3bfd8b3a9464c540c
+          name: 'HAProxy: Uptime seconds'
+          type: DEPENDENT
+          key: haproxy.uptime
+          delay: '0'
+          value_type: FLOAT
+          units: s
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters:
+                - 'haproxy_process_uptime_seconds'
+                - value
+          master_item:
+            key: haproxy.get
+      discovery_rules:
+        - uuid: 344658e376a041e8850810ef479b66ef
+          name: 'Backends discovery'
+          type: DEPENDENT
+          key: haproxy.backends.discovery
+          delay: '0'
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - 'haproxy_backend_status{proxy=~".+"}'
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var seen = {};
+                  var out = [];
+                  data.forEach(function(m){
+                    var p = m.labels && m.labels.proxy;
+                    if (p && !seen[p]) { seen[p]=1; out.push({"{#BACKEND}": p}); }
+                  });
+                  return JSON.stringify(out);
+          master_item:
+            key: haproxy.get
+          item_prototypes:
+            - uuid: 8f7e8a74efe342db907229d7599ee8a9
+              name: 'HAProxy backend [{#BACKEND}]: Status'
+              type: DEPENDENT
+              key: 'haproxy.backend.status[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              description: '1 = UP, 0 = DOWN'
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_status{proxy="{#BACKEND}"}'
+                    - value
+              master_item:
+                key: haproxy.get
+              trigger_prototypes:
+                - uuid: 46b48ceb124e4ed983c13a0eef3d9ac1
+                  expression: 'last(/Portail Securise HAProxy by HTTP/haproxy.backend.status[{#BACKEND}])=0'
+                  name: 'HAProxy backend [{#BACKEND}]: DOWN'
+                  priority: HIGH
+            - uuid: 60b6cf74ad264f7193396d5736f5632a
+              name: 'HAProxy backend [{#BACKEND}]: Current sessions'
+              type: DEPENDENT
+              key: 'haproxy.backend.cur_sessions[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_current_sessions{proxy="{#BACKEND}"}'
+                    - value
+              master_item:
+                key: haproxy.get
+            - uuid: 61a5898e01a2496dbb2c5b569402abd7
+              name: 'HAProxy backend [{#BACKEND}]: Bytes in/s'
+              type: DEPENDENT
+              key: 'haproxy.backend.bytes_in.rate[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              units: Bps
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_bytes_in_total{proxy="{#BACKEND}"}'
+                    - value
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: haproxy.get
+            - uuid: 9bc019267ced4b8493617c64d14ac9b0
+              name: 'HAProxy backend [{#BACKEND}]: Bytes out/s'
+              type: DEPENDENT
+              key: 'haproxy.backend.bytes_out.rate[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              units: Bps
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_bytes_out_total{proxy="{#BACKEND}"}'
+                    - value
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: haproxy.get
+            - uuid: 3c62984e265f4e06af62d943356b3c9b
+              name: 'HAProxy backend [{#BACKEND}]: HTTP 5xx/s'
+              type: DEPENDENT
+              key: 'haproxy.backend.http_5xx.rate[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_http_responses_total{proxy="{#BACKEND}",code="5xx"}'
+                    - value
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: haproxy.get
+              trigger_prototypes:
+                - uuid: d1ed259535104c008c02e5cae5601ca5
+                  expression: 'last(/Portail Securise HAProxy by HTTP/haproxy.backend.http_5xx.rate[{#BACKEND}])>1'
+                  name: 'HAProxy backend [{#BACKEND}]: HTTP 5xx > 1/s'
+                  priority: WARNING
+            - uuid: 654323c945034ba9a052f23c73abce49
+              name: 'HAProxy backend [{#BACKEND}]: Response time avg (last)'
+              type: DEPENDENT
+              key: 'haproxy.backend.response_time.avg[{#BACKEND}]'
+              delay: '0'
+              value_type: FLOAT
+              units: s
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'haproxy_backend_response_time_average_seconds{proxy="{#BACKEND}"}'
+                    - value
+              master_item:
+                key: haproxy.get
+      macros:
+        - macro: '{$HAPROXY.STATS.PORT}'
+          value: '8404'
+          description: 'Port du endpoint /metrics (ft_stats).'
+        - macro: '{$HAPROXY.STATS.USER}'
+          value: 'monitoring'
+          description: 'Utilisateur basic auth /stats UI (pas necessaire pour /metrics).'

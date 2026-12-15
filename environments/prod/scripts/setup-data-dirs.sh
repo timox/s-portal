@@ -1,0 +1,1 @@
+../../../ansible/scripts/misc/setup-data-dirs.sh

@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: pomeguac_drive
+  author: pomeguac
+  description: >
+    Déploie Fichiers (Drive, La Suite numérique) en docker compose
+    v2 réduit : base, Valkey, S3 et worker Celery, OIDC natif contre Keycloak.
+    Activé par pomeguac_deploy_drive.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+
+# Dépendances meta minimales (principe du projet : chaque playbook inclut
+# explicitement les rôles dont il a besoin).
+dependencies: []

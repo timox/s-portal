@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: pomeguac_guacamole_drive_scan
+  author: pomeguac
+  description: >
+    Sas antivirus temps réel du drive Guacamole : déploie guacamole-clamav
+    (clamd) + guacamole-drive-scanner (inotify + scan + move staging->drive,
+    quarantaine, audit). Backend de scan enfichable (clamd ; icap/ESET réservé).
+    Activé par pomeguac_deploy_guacamole_drive_scan.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+
+dependencies: []

@@ -1,0 +1,118 @@
+---
+# =============================================================================
+# p0-03-keycloak-fixtures.yml — Compte de test pour P0-03
+# =============================================================================
+#
+# Playbook AUTONOME et dédié aux tests : ne touche à aucun rôle de
+# production. Crée (ou supprime) le compte Keycloak LOCAL (aucun lien AD)
+# nécessaire à la fiche de test "P0-03/T3, SLO Guacamole à la déconnexion
+# portail" décrite dans
+# ../../environments/prod/docs/05-securite/PROTOCOLE-TESTS-AGENT.md.
+#
+# Le groupe GG-USER-GUACAMOLE vient de l'AD — ce playbook ne crée qu'un
+# compte, pas de groupe.
+#
+# Usage :
+#   ansible-playbook ansible/tests/p0-03-keycloak-fixtures.yml
+#   ansible-playbook ansible/tests/p0-03-keycloak-fixtures.yml -e "fixtures_state=absent"
+# =============================================================================
+
+- name: "P0-03 — compte de test Keycloak (fixtures, dedie)"
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/all/secrets.yml"
+
+  vars:
+    fixtures_state: present
+
+    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+
+    fixtures_group: GG-USER-GUACAMOLE
+    fixtures_username: test-slo-guac
+    fixtures_password: "{{ lookup('env', 'P0_03_TEST_PASSWORD') | default('R7mKq2pLxN9wZaVb', true) }}"
+
+  pre_tasks:
+    - name: Valider que le mot de passe admin Keycloak est disponible
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_admin_password is defined
+          - pomeguac_keycloak_admin_password | length > 0
+        fail_msg: >
+          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/pomeguac/ansible.
+
+  tasks:
+    - name: "P0-03 fixtures | Compte de test ({{ fixtures_state }}), sans groupe (bug module, cf. p0-01-keycloak-fixtures.yml)"
+      community.general.keycloak_user:
+        auth_keycloak_url: "{{ fixtures_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ fixtures_admin_user }}"
+        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        validate_certs: false
+        realm: "{{ fixtures_realm }}"
+        username: "{{ fixtures_username }}"
+        email: "{{ fixtures_username }}@poc.local"
+        email_verified: true
+        enabled: true
+        first_name: Test
+        last_name: SLOGuacamole
+        credentials: "{{ [{'type': 'password', 'value': fixtures_password, 'temporary': false}] if fixtures_state == 'present' else omit }}"
+        state: "{{ fixtures_state }}"
+      no_log: true
+
+    - name: "P0-03 fixtures | Token admin (pour l'affectation de groupe par API)"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/realms/master/protocol/openid-connect/token"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          client_id: admin-cli
+          username: "{{ fixtures_admin_user }}"
+          password: "{{ pomeguac_keycloak_admin_password }}"
+          grant_type: password
+        return_content: true
+      register: fixtures_token
+      no_log: true
+      when: fixtures_state == 'present'
+
+    - name: "P0-03 fixtures | Resoudre l'id du compte de test"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/users?username={{ fixtures_username }}&exact=true"
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        return_content: true
+      register: fixtures_user_lookup
+      when: fixtures_state == 'present'
+
+    - name: "P0-03 fixtures | Resoudre l'id du groupe GG-USER-GUACAMOLE"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/groups?search={{ fixtures_group }}&exact=true"
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        return_content: true
+      register: fixtures_group_lookup
+      when: fixtures_state == 'present'
+
+    - name: "P0-03 fixtures | Affecter le compte au groupe (API REST directe)"
+      ansible.builtin.uri:
+        url: >-
+          {{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/users/{{
+          (fixtures_user_lookup.content | from_json)[0].id }}/groups/{{
+          (fixtures_group_lookup.content | from_json)[0].id }}
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        status_code: [204]
+      when: fixtures_state == 'present'
+
+    - name: "P0-03 fixtures | Recap"
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Cree' if fixtures_state == 'present' else 'Supprime' }} :
+          {{ fixtures_username }}{{ ' + groupe ' + fixtures_group if fixtures_state == 'present' else '' }}.

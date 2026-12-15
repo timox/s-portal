@@ -1,0 +1,136 @@
+{
+  "applications": [
+    {
+      "slug": "catalogue-apps",
+      "title": "Catalogue d'applications",
+      "content": "Le catalogue affiche toutes les applications disponibles selon votre profil d'accès.\n\n**Fonctionnalités :**\n- Filtrage par catégories\n- Recherche par mot-clé\n- Icônes et descriptions détaillées\n- Accès via SSO automatique (Keycloak OIDC)\n\n**À compléter :** listes des applications par groupe, procédures d'accès spécifiques."
+    },
+    {
+      "slug": "categories-apps",
+      "title": "Organisation par catégories",
+      "content": "Les applications sont organisées en catégories métier pour faciliter la navigation.\n\n**Catégories disponibles :**\n- **Outils collaboratifs** : partage fichiers, communication\n- **Gestion** : GLPI, Zabbix, admin infra\n- **Sécurité** : Guacamole bastion\n- **Stockage** : GED, partages réseau\n\n**À compléter :** descriptions détaillées par catégorie."
+    },
+    {
+      "slug": "sso-automatique",
+      "title": "Connexion automatique (SSO)",
+      "content": "Les applications intégrées utilisent le SSO (Single Sign-On) via Keycloak.\n\n**Processus :**\n1. Clic sur l'application\n2. Redirection automatique avec authentification\n3. Aucun identifiant supplémentaire requis\n\n**À compléter :** exceptions (applications legacy), troubleshooting login."
+    }
+  ],
+  "connexions-distantes": [
+    {
+      "slug": "guacamole-bastion",
+      "title": "Bastion Guacamole (RDP/SSH/VNC)",
+      "content": "Accès sécurisé aux serveurs et postes de travail via le portail.\n\n**Protocoles supportés :**\n- RDP (Windows)\n- SSH (Linux/Unix)\n- VNC (Accès graphique)\n\n**Modèles de connexion :**\n- Connexions pré-configurées par administrateur\n- Paramètres d'accès selon le groupe (permissions)\n- Lecteurs réseau (partage fichiers RDP)\n\n### Comment se passe la connexion\n\nVotre poste ne touche jamais directement le serveur : seuls l'image de l'écran et vos commandes clavier/souris circulent. Pas de copier-coller ni de fichier qui passerait directement de l'un à l'autre.\n\n![Schéma : votre poste envoie l'image et le clavier/souris à travers un sas, qui transmet uniquement les commandes au serveur — jamais de copier-coller ni de fichier direct](/img/aide/rupture-protocolaire.svg)\n\n**À compléter :** procédures par groupe, gestion du 2FA, troubleshooting connexion."
+    },
+    {
+      "slug": "lecteurs-reseau",
+      "title": "Partage de fichiers (lecteurs réseau)",
+      "content": "Accès sécurisé aux fichiers partager via la session RDP (lecteurs mappés).\n\n**Fonctionnement :**\n- Chaque utilisateur a un dossier dédié : `/drive/{login}`\n- Isolation par utilisateur\n- Upload/téléchargement de fichiers en RDP\n- Scan antivirus automatique (ClamAV)\n\n**À compléter :** limites de taille, rétention, procédures de partage externe."
+    }
+  ],
+  "mes-identifiants": [
+    {
+      "slug": "credentials-storage",
+      "title": "Stockage sécurisé des identifiants",
+      "content": "Coffre centralisé pour stocker les mots de passe RDP et autres credentials.\n\n**Sécurité :**\n- Chiffrement AES-256\n- Isolation par utilisateur (chiffre/déchiffre avec votre identité)\n- Pas de stockage en clair\n- Accès contrôlé par vos permissions\n\n**À compléter :** règles de rotation de mots de passe, audit d'accès."
+    },
+    {
+      "slug": "gestion-credentials",
+      "title": "Ajouter et gérer des identifiants",
+      "content": "Créez et maintenez vos identifiants pour les connexions distantes.\n\n**Actions possibles :**\n- ➕ Ajouter un nouvel identifiant\n- 🔄 Modifier un identifiant existant\n- 🗑️ Supprimer un identifiant\n- 🔗 Lier à une connexion Guacamole\n\n**À compléter :** bonnes pratiques de gestion, procédures de récupération d'urgence."
+    },
+    {
+      "slug": "auto-fill-rdp",
+      "title": "Auto-remplissage RDP",
+      "content": "Les credentials stockés peuvent être utilisés automatiquement lors d'une connexion RDP.\n\n**Fonctionnement :**\n- Sélectionner une connexion Guacamole\n- Credentials pré-remplis automatiquement\n- Validation → Connexion directe au serveur\n\n**À compléter :** limites et comportements spécifiques."
+    }
+  ],
+  "mes-fichiers": [
+    {
+      "slug": "ged-linshare",
+      "title": "Gestion Électronique de Documents (LinShare)",
+      "content": "Plateforme de partage et de gestion des documents sécurisée.\n\n**Fonctionnalités :**\n- Partage de fichiers avec expiration\n- Gestion des versions\n- Audit de consultation\n- Partage interne (collaboratif) et externe (liens publics)\n- Sync automatique poste → serveur\n\n**À compléter :** quotas par utilisateur, processus d'archivage, rétention légale."
+    },
+    {
+      "slug": "partages-windows",
+      "title": "Partages réseau Windows (SMB)",
+      "content": "Accès directs aux partages réseau entreprise (lecteurs mappés).\n\n**Via Guacamole :**\n- Montage automatique des lecteurs en session RDP\n- Accès transparent aux partages équipe\n\n**Configuration :**\n- Par groupe AD\n- Permissions héritées de l'infrastructure\n\n**À compléter :** liste des partages, permissions par groupe, procédures de demande."
+    },
+    {
+      "slug": "sync-fichiers",
+      "title": "Synchronisation de fichiers (Sync-in)",
+      "content": "Client de synchronisation bidirectionnelle pour GED et partages.\n\n**Avantages :**\n- Sync automatique poste ↔ serveur\n- Accès hors ligne\n- Versionning local\n- Chiffrement optionnel\n\n**À compléter :** configuration client, résolution de conflits, bande passante."
+    }
+  ],
+  "profil-keycloak": [
+    {
+      "slug": "mon-profil",
+      "title": "Gestion du profil utilisateur",
+      "content": "Accédez à vos informations personnelles et vos paramètres de compte.\n\n**Informations affichées :**\n- Identité (prénom, nom, email)\n- Groupe AD/ACL actuels\n- Réalms Keycloak accessibles\n- Sessions actives\n\n**À compléter :** procédures de modification, limitations par groupe."
+    },
+    {
+      "slug": "authentification-forte",
+      "title": "Authentification multifacteur (MFA/WebAuthn)",
+      "content": "Sécurité renforcée via clés de sécurité FIDO2 ou Windows Hello.\n\n**Méthodes supportées :**\n- Clés de sécurité FIDO2 (Yubikey, etc.)\n- Windows Hello (biométrique/PIN)\n- Passkeys\n\n**Enregistrement :**\n1. Profil → Authentification\n2. Ajouter une clé de sécurité\n3. Scanner biométrique ou insérer clé\n\n**À compléter :** procédures par appareil, recovery codes, réinitialisation."
+    },
+    {
+      "slug": "sessions-actives",
+      "title": "Gestion des sessions",
+      "content": "Consultez et révoquez vos sessions actives.\n\n**Actions :**\n- 👁️ Voir les appareils/sessions connectés\n- ❌ Déconnecter une session\n- 🔐 Forcer la reconnexion\n\n**À compléter :** durée de session, timeouts inactivité."
+    }
+  ],
+  "bastion-ephemere": [
+    {
+      "slug": "bastion-kiosk",
+      "title": "Bastion de navigation éphémère",
+      "content": "Environnement de navigation jetable pour accès sécurisé à des services sensibles.\n\n**Caractéristiques :**\n- Firefox pré-configuré dans un conteneur\n- Environnement cloisonné (pas d'accès à votre poste)\n- Données non persistantes (supprimées à la déconnexion)\n- Certificats d'entreprise pré-chargés\n\n**À compléter :** liste des services autorisés, procédures d'utilisation."
+    },
+    {
+      "slug": "creer-bastion",
+      "title": "Créer et lancer un bastion",
+      "content": "Démarrez un bastion éphémère à la demande.\n\n**Processus :**\n1. Admin portail → Bastion éphémère\n2. Configurer : service, groupe d'accès, durée\n3. Générer un lien de connexion\n4. Valider les accès\n5. Démarrer la session\n\n**Durée :** Configurable, auto-destruction à expiration.\n\n**À compléter :** limites de ressources, quotas simultanés, logs d'accès."
+    },
+    {
+      "slug": "securite-bastion",
+      "title": "Sécurité et confinement",
+      "content": "Le bastion utilise le confinement Docker et les ACLs pour sécuriser l'accès.\n\n**Isolations appliquées :**\n- Pas d'accès à `/home` de l'utilisateur\n- Pas d'accès aux credentials locaux\n- Pas d'accès au système de fichiers hôte\n- Certificats strictement limités aux services approuvés\n\n**À compléter :** tests de confinement, audit des tentatives de breakout."
+    }
+  ],
+  "aide": [
+    {
+      "slug": "bienvenue",
+      "title": "Bienvenue sur le Portail",
+      "content": "Le Portail est votre **point d'accès centralisé** à tous les services sécurisés de l'infrastructure.\n\n**Sections principales :**\n- 📱 **Applications** : Catalogue SSO\n- 🖥️ **Connexions distantes** : Bastion RDP/SSH/VNC (Guacamole)\n- 🔐 **Mes identifiants** : Stockage sécurisé de mots de passe\n- 📂 **Mes fichiers** : GED (LinShare), partages réseau, sync\n- 👤 **Mon profil** : Gestion d'identité, MFA, sessions\n- 🚀 **Bastion éphémère** : Accès sécurisé temporaire (admin)\n\n**À compléter :** guide complet, FAQ, contacts support."
+    },
+    {
+      "slug": "premiere-connexion",
+      "title": "Première connexion",
+      "content": "Guide rapide pour votre première utilisation.\n\n**Étapes :**\n1. Authentification via Keycloak SSO\n2. Acceptation des conditions\n3. Configuration optionnelle du profil\n4. Enregistrement d'une clé de sécurité FIDO2 (recommandé)\n5. Accès aux applications selon vos permissions\n\n**À compléter :** checklist de configuration, ressources complémentaires."
+    },
+    {
+      "slug": "lexique",
+      "title": "Lexique",
+      "content": "Les mots que vous croisez sur le portail, expliqués simplement — sans jargon technique.\n\n| Terme | Ce que ça veut dire |\n|---|---|\n| **SSO** (Single Sign-On) | Vous vous connectez une seule fois, et le portail vous ouvre les applications sans redemander de mot de passe. |\n| **[OIDC / OpenID Connect](https://openid.net/connect/)** | Le protocole qui permet ce SSO : c'est lui qui transmet votre identité de façon sécurisée entre le portail et Keycloak. |\n| **[Keycloak](https://www.keycloak.org/documentation)** | Le service qui vérifie qui vous êtes (votre identifiant, votre mot de passe, votre clé de sécurité). C'est votre « guichet d'authentification » central. |\n| **MFA / Authentification forte** | Une deuxième preuve d'identité en plus du mot de passe (une clé de sécurité, une empreinte, un code) — pour qu'un mot de passe volé ne suffise pas à se faire passer pour vous. |\n| **[WebAuthn](https://webauthn.guide/) / [FIDO2](https://fidoalliance.org/fido2/) / Passkey** | La technologie derrière le MFA du portail : une clé de sécurité physique (type Yubikey), Windows Hello, ou une empreinte biométrique. Rien n'est envoyé sur le réseau, seule une preuve cryptographique l'est. |\n| **Bastion ([Guacamole](https://guacamole.apache.org/doc/gug/))** | La « salle de contrôle » qui vous permet d'ouvrir une session RDP, SSH ou VNC vers un serveur ou un poste, directement depuis votre navigateur — sans logiciel à installer. |\n| **RDP / SSH / VNC** | Les trois façons de « prendre la main » à distance sur une machine : RDP pour Windows, SSH pour Linux, VNC pour un affichage graphique générique. |\n| **Bastion éphémère** | Une variante du bastion qui ouvre un navigateur jetable, isolé, qui disparaît à la déconnexion — pour consulter un service sensible sans laisser de trace sur votre poste. |\n| **Identifiants / Credentials** | Les mots de passe que *vous* enregistrez dans « Mes identifiants » pour vous connecter automatiquement à vos connexions RDP. Chiffrés, et à ne pas confondre avec le coffre-fort technique du portail (voir la page dédiée). |\n| **Groupe (AD/ACL)** | La catégorie à laquelle vous appartenez (ex. votre service, votre fonction) et qui détermine les applications et connexions auxquelles vous avez droit. |\n| **Session** | La période pendant laquelle vous restez connecté sans avoir à ressaisir vos identifiants. Elle expire après un certain temps d'inactivité, par sécurité. |\n| **Jeton (token)** | Une preuve numérique temporaire, délivrée par Keycloak après votre connexion, que les applications se transmettent entre elles pour vérifier que vous êtes bien authentifié — sans jamais revoir votre mot de passe. |\n\n**À compléter :** termes spécifiques à votre organisation, glossaire métier."
+    },
+    {
+      "slug": "coffre-fort-openbao",
+      "title": "Le coffre-fort OpenBao",
+      "content": "Quand vous ouvrez une connexion RDP depuis le portail, un mot de passe technique est nécessaire pour l'établir. Ce mot de passe est gardé en sécurité dans le coffre-fort OpenBao : c'est lui qui le fournit automatiquement, pour que vous n'ayez jamais à le ressaisir.\n\n![Schéma : vous cliquez sur une connexion RDP, le coffre-fort OpenBao fournit le mot de passe, votre connexion s'ouvre directement sans ressaisir de mot de passe](/img/aide/coffre-fort-openbao.svg)\n\n**À retenir :** ce n'est pas le mot de passe de votre session RDP à vous (celui-là reste dans « Mes identifiants ») — c'est un mot de passe technique, propre au portail, qui rend la connexion plus simple et plus sûre."
+    },
+    {
+      "slug": "nouveautes-septembre",
+      "title": "Nouveautés (septembre)",
+      "content": "Trois nouvelles applications sont arrivées dans le catalogue ce mois-ci. Voici à quoi elles servent.\n\n### Etherpad — édition collaborative de texte\n\nUn document texte partagé, modifiable **à plusieurs en même temps**, directement dans le navigateur — comme un pense-bête commun, sans rien installer. Chaque participant voit les modifications des autres en temps réel, avec une couleur par personne.\n\n**Utile pour :** une prise de notes de réunion à plusieurs mains, un compte-rendu collaboratif, un brouillon partagé.\n\n**Connexion :** SSO, comme les autres applications du portail.\n\n### OIDCWarden — votre coffre-fort de mots de passe personnel\n\nC'est un gestionnaire de mots de passe (compatible Bitwarden) : vous y stockez **vos propres mots de passe** — comptes en ligne, sites web, applications — chiffrés, accessibles depuis une extension de navigateur ou une application mobile.\n\n**Attention à ne pas confondre trois choses qui portent toutes le mot « coffre-fort » :**\n\n| | À quoi ça sert | Où |\n|---|---|---|\n| **OIDCWarden** | Vos mots de passe personnels à vous (sites, comptes) | Extension navigateur / appli mobile |\n| **Mes identifiants** | Vos mots de passe pour les connexions RDP du bastion | Onglet « Mes identifiants » du portail |\n| **OpenBao** | Les secrets techniques dont le portail a besoin pour fonctionner | Vous n'y accédez jamais (voir la page dédiée) |\n\n**Connexion :** SSO, via le compte Keycloak.\n\n### Pingvin Share — partage de fichiers\n\nUne solution de partage de fichiers plus légère, évaluée en parallèle de LinShare (la GED principale) : on dépose un fichier, on obtient un lien de partage avec expiration. Les fichiers sont scannés automatiquement contre les virus avant d'être disponibles.\n\n**Utile pour :** envoyer rapidement un fichier ponctuel à quelqu'un, sans les fonctions avancées de LinShare (versions, quotas, audit).\n\n**Connexion :** SSO. *Statut :* en évaluation, en comparaison avec LinShare.\n\n**À compléter :** capture d'écran de chaque application, retours d'usage une fois en production."
+    },
+    {
+      "slug": "faq-technique",
+      "title": "FAQ technique",
+      "content": "Réponses aux questions fréquentes.\n\n**Sujets couverts :**\n- Problèmes de connexion SSO\n- Erreurs 401/403 (permissions)\n- WebAuthn / clés de sécurité\n- Timeouts de session\n- Partages fichiers\n\n**À compléter :** questions récurrentes du helpdesk, solutions détaillées."
+    },
+    {
+      "slug": "support",
+      "title": "Demander de l'aide",
+      "content": "Comment contacter le support technique.\n\n**Canaux disponibles :**\n- 📧 Email : support@example.com\n- 💬 Chat interne : Rocketchat #support-portail\n- 📞 Téléphone : +33 (0)X XX XX XX XX (horaires bureau)\n\n**Inclure dans votre demande :**\n- Description du problème\n- Groupe d'accès (AD)\n- Screenshots si pertinent\n- Logs navigateur (F12 → Console)\n\n**À compléter :** SLA, temps de réponse, escalade."
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+---
+# =============================================================================
+# renew-haproxy-certs.yml — certificats par nom d'hote de HAProxy (PKI interne)
+# =============================================================================
+# Seulement les certificats de haproxy_sni_certs (host_vars du coeur) : choix du
+# plus recent valide, emission a moins de haproxy_sni_renew_days jours de
+# l'echeance, PEM sur disque, rechargement a chaud si un fichier a change. Ne
+# rend ni haproxy.cfg ni le compose : rien d'autre ne bouge sur le coeur.
+#
+# Lance chaque jour par la tache planifiee que le premier play pose sur le
+# controleur ; sortie vers syslog (tag pomeguac-renew-haproxy-certs, relayee
+# vers Loki). A la main :
+#   cd ansible && ansible-playbook renew-haproxy-certs.yml [--check]
+# =============================================================================
+- name: Tâche planifiée du renouvellement (contrôleur)
+  hosts: pomeguac_controller
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Tâche quotidienne renew-haproxy-certs.yml
+      ansible.builtin.cron:
+        name: pomeguac-renew-haproxy-certs
+        minute: "17"
+        hour: "6"
+        job: >-
+          cd {{ pomeguac_project_dir }}/ansible && ansible-playbook renew-haproxy-certs.yml 2>&1
+          | logger -t pomeguac-renew-haproxy-certs
+
+- name: Renouveler les certificats par nom d'hôte de HAProxy
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+  tasks:
+    - name: Certificats par nom d'hôte
+      ansible.builtin.include_role:
+        name: pomeguac_haproxy
+        tasks_from: sni_certs.yml
+
+    - name: Rechargement à chaud si un certificat a changé
+      ansible.builtin.include_role:
+        name: pomeguac_haproxy
+        tasks_from: reload.yml
+      vars:
+        haproxy_reload_needed: "{{ (haproxy_sni_generated is changed) or (haproxy_sni_removed is changed) }}"

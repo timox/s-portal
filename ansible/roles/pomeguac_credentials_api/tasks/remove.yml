@@ -1,0 +1,29 @@
+---
+# =============================================================================
+# CREDENTIALS API - Suppression et nettoyage
+# =============================================================================
+
+- name: Stop and remove Credentials API
+  community.docker.docker_compose_v2:
+    project_src: "{{ credentials_api_compose_dir }}"
+    project_name: "{{ credentials_api_project_name }}"
+    state: absent
+  register: credentials_api_remove
+  tags:
+    - credentials-api
+
+- name: Remove Credentials API container if still present
+  community.docker.docker_container:
+    name: credentials-api
+    state: absent
+    force_kill: true
+  ignore_errors: true
+  changed_when: false
+  tags:
+    - credentials-api
+
+- name: Display Credentials API removal status
+  ansible.builtin.debug:
+    msg: "✓ Credentials API supprimé avec succès"
+  tags:
+    - credentials-api

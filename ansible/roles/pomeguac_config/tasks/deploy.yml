@@ -1,0 +1,64 @@
+---
+# Deploy core services via their native roles
+# HAProxy (+ portal-web static) and oauth2-proxy ont leurs propres rôles.
+# Le catalogue d'apps N'EST PLUS rendu en fichier ici : credentials-api le lit
+# directement dans le policy-manifest (arch.catalogue), lui-même rendu depuis
+# l'inventaire par pomeguac_credentials_api. Une seule projection.
+
+# -----------------------------------------------------------------------------
+# Nettoyage post-refonte :
+#   - `portal-nginx` (legacy) est remplacé par `portal-web` (pomeguac_haproxy).
+#   - `portal-api` (Node) est absorbé par credentials-api (routes/portal_apps.py)
+#     depuis feat/absorb-portal-api — le conteneur ne doit plus tourner.
+# -----------------------------------------------------------------------------
+- name: Portal | Remove legacy portal-nginx / portal-api containers if present
+  ansible.builtin.shell: |
+    docker rm -f portal-nginx portal-api 2>/dev/null || true
+  changed_when: false
+  failed_when: false
+  become: true
+
+# Plus de /data/portal/applications.json ni de portal-apps-config.js : c'étaient
+# deux copies supplémentaires de pomeguac_portal_apps, dont une réécrite par
+# l'API (POST /api/applications) par-dessus le rendu Ansible. Le catalogue vient
+# désormais du policy-manifest, en lecture seule. Cf. routes/app_links.py.
+
+
+# Spec OpenAPI servie a la racine du portail (Swagger UI de la page « API /
+# NOTE : openapi.yaml n'est plus publie ici. Le contrat est CUIT dans l'image
+# portal-web (COPY api-preparation/openapi-global.yaml), comme le reste du front.
+# Le copier au deploiement le desynchronisait de l'image servie.
+
+# portal-api (Node) n'existe plus : ses 6 familles de routes sont servies par
+# credentials-api (routes/portal_apps.py), deploye par son role dedie
+# pomeguac_credentials_api (voir roles/pomeguac_credentials_api/tasks/deploy.yml).
+
+# -----------------------------------------------------------------------------
+# Health check post-deploy : detecter les containers qui redemarrent en boucle
+# (status "restarting" > seuil). Utilise docker_host_info + assert.
+# -----------------------------------------------------------------------------
+
+- name: Post-deploy | Detect containers in restart loop or exited (retry 6 x 10s)
+  ansible.builtin.shell: |
+    set -o pipefail
+    docker ps -a --filter status=restarting --filter status=exited \
+      --format '{{ '{{' }}.Names{{ '}}' }}|{{ '{{' }}.State{{ '}}' }}|{{ '{{' }}.Status{{ '}}' }}'
+  args:
+    executable: /bin/bash
+  register: _unhealthy_containers
+  until: _unhealthy_containers.stdout | trim | length == 0
+  retries: 6
+  delay: 10
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Post-deploy | Fail if any container is in restart loop or exited
+  ansible.builtin.assert:
+    that:
+      - _unhealthy_containers.stdout | trim | length == 0
+    fail_msg: |-
+      Containers en echec apres 60s :
+      {{ _unhealthy_containers.stdout }}
+      Inspecter : docker logs --tail 50 <container>
+    success_msg: "Tous les containers sont en etat 'running'."

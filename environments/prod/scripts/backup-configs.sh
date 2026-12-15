@@ -1,0 +1,1 @@
+../../../ansible/scripts/backup/backup-configs.sh

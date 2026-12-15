@@ -1,0 +1,410 @@
+<!-- @dsCard group="Portal" viewport="1280x800" name="Portail EXAMPLE — application" subtitle="Click-through admin portal: apps, connections, credentials, transfer scans, config, logs" -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Portail — Console d'administration</title>
+<link rel="stylesheet" href="styles.css" />
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="_ds_bundle.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<!-- Couche d'accès API : base d'instance variabilisée + convention agent (cf api.js) -->
+<script src="api.js"></script>
+<script src="roles.js"></script>
+<!-- Balise d'activité partagée (cookie pomeguac_activity, domaine parent) : le
+     portail DOIT l'écrire pour que ses autres onglets et les apps sœurs sachent
+     qu'il est actif. Sans elle, un onglet portail inactif verrouille et émet un
+     idle_warning alors qu'on édite dans un autre onglet. IdleWarning la LIT. -->
+<script src="activity-beacon.js" defer></script>
+<script>
+  // Textes éditables du portail (objet Page) : window.t(clé, défaut). Défini INLINE
+  // dans le document (toujours re-téléchargé) -> garanti dispo au rendu, même si
+  // api.js/*.jsx sont en cache. La map d'overrides est peuplée par l'App
+  // (GET /api/content/texts -> window.__contentTexts) ; défaut codé sinon.
+  window.__contentTexts = window.__contentTexts || {};
+  window.t = function (key, def) { var v = window.__contentTexts[key]; return (v != null && v !== '') ? v : def; };
+</script>
+<style>
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{font-family:var(--font-sans);background:var(--surface-app);color:var(--text-body);}
+  #root{height:100%;}
+  .app-shell{display:flex;height:100%;overflow:hidden;position:relative;}
+  .app-content{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface-app);}
+  /* Menu hamburger (bouton dans PageHeader) : caché en desktop, affiché sous 880px. */
+  .mobile-menu-btn{display:none;flex:0 0 auto;width:34px;height:34px;align-items:center;justify-content:center;
+    border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--surface-app);
+    color:var(--text-strong);cursor:pointer;}
+  .portal-sidebar-backdrop{display:none;}
+  /* Sidebar responsive : sous 880px elle passe en overlay plein-hauteur, masqué
+     par défaut (translateX) et ouvert via la classe sidebar-open sur .app-shell.
+     Le desktop (>880px) n'est pas concerné par cette media query. */
+  @media (max-width: 880px){
+    .mobile-menu-btn{display:inline-flex;}
+    .portal-sidebar{position:fixed;top:0;left:0;height:100%;z-index:60;
+      transform:translateX(-100%);transition:transform .22s ease;
+      box-shadow:0 10px 30px rgba(0,0,0,.35);}
+    .app-shell.sidebar-open .portal-sidebar{transform:translateX(0);}
+    .portal-sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);
+      z-index:55;opacity:0;pointer-events:none;transition:opacity .22s ease;}
+    .app-shell.sidebar-open .portal-sidebar-backdrop{opacity:1;pointer-events:auto;}
+    /* En-tête partagé (PageHeader) : passe en 2 lignes sous 880px pour ne jamais
+       superposer le hamburger et les actions de la page (ex: barre de recherche
+       AppsHome, largeur fixe) — évite tout clic bloqué sans toucher aux écrans. */
+    .portal-page-header{flex-wrap:wrap;height:auto !important;min-height:var(--header-height);
+      padding:10px 16px !important;row-gap:8px;}
+  }
+  .placeholder{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-faint);gap:12px;}
+  .placeholder i{width:40px;height:40px;}
+  @keyframes pe-dashflow{to{stroke-dashoffset:-20;}}
+  .pe-flow{animation:pe-dashflow .7s linear infinite;}
+  @media (prefers-reduced-motion: reduce){.pe-flow{animation:none;}}
+  /* Loader plein écran affiché dès le 1er paint, le temps que Babel compile les
+     ~20 vues JSX + le 1er rendu React (sinon quelques secondes de blanc). */
+  #portal-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;background:var(--surface-app,#0f121a);
+    transition:opacity .35s ease;}
+  #portal-loader.pl-hide{opacity:0;pointer-events:none;}
+  #portal-loader .pl-spin{width:46px;height:46px;border-radius:50%;
+    border:4px solid var(--border-default,rgba(120,140,180,.22));
+    border-top-color:var(--accent,#4f8cff);animation:pl-rot .8s linear infinite;}
+  #portal-loader .pl-txt{font-family:var(--font-sans);font-weight:600;font-size:14px;
+    color:var(--text-faint,#8a93a6);letter-spacing:.02em;}
+  @keyframes pl-rot{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){#portal-loader .pl-spin,
+    [style*="pl-rot"]{animation:none !important;}}
+</style>
+</head>
+<body>
+<div id="portal-loader"><div class="pl-spin"></div><div class="pl-txt">Chargement du portail…</div></div>
+<div id="root"></div>
+<script>
+/* Masque le loader dès que React a peint son 1er contenu dans #root (fin de la
+   compilation Babel + 1er rendu). Filet de sécurité : retrait forcé après 10 s
+   pour ne JAMAIS piéger l'utilisateur derrière l'overlay. */
+(function () {
+  var el = document.getElementById('portal-loader');
+  if (!el) return;
+  function hide() {
+    el.classList.add('pl-hide');
+    setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 400);
+  }
+  var root = document.getElementById('root');
+  if (root) {
+    var obs = new MutationObserver(function () {
+      if (root.childElementCount > 0) { obs.disconnect(); setTimeout(hide, 120); }
+    });
+    obs.observe(root, { childList: true });
+    if (root.childElementCount > 0) { obs.disconnect(); hide(); }
+  } else { hide(); }
+})();
+</script>
+
+<script src="content-keys.js"></script>
+<script type="text/babel" src="parts.jsx"></script>
+<script type="text/babel" src="Sidebar.jsx"></script>
+<script type="text/babel" src="AppsHome.jsx"></script>
+<script type="text/babel" src="Publication.jsx"></script>
+<script type="text/babel" src="RemoteConnections.jsx"></script>
+<script type="text/babel" src="Credentials.jsx"></script>
+<script type="text/babel" src="CredentialAlert.jsx"></script>
+<script type="text/babel" src="DriveBrowser.jsx"></script>
+<script type="text/babel" src="UserInfo.jsx"></script>
+<script type="text/babel" src="SecureTransfer.jsx"></script>
+<script type="text/babel" src="LogsViewer.jsx"></script>
+<script type="text/babel" src="OauthActivityTile.jsx"></script>
+<script type="text/babel" src="ConfigConsole.jsx"></script>
+<script type="text/babel" src="ContentConfig.jsx"></script>
+<script type="text/babel" src="LinksConfig.jsx"></script>
+<script type="text/babel" src="HelpPages.jsx"></script>
+<script type="text/babel" src="Bastion.jsx"></script>
+<!-- <script type="text/babel" src="VpnAdmin.jsx"></script> vue Tailnet retiree (demande admin, 2026-09-22) -->
+<script type="text/babel" src="CertCreation.jsx"></script>
+<script type="text/babel" src="CertEtat.jsx"></script>
+<script type="text/babel" src="CertInventaire.jsx"></script>
+<script type="text/babel" src="Certificats.jsx"></script>
+<script type="text/babel" src="RequestInspector.jsx"></script>
+<script type="text/babel" src="VisionReelle.jsx"></script>
+<script type="text/babel" src="PolicyEngine.jsx"></script>
+<script type="text/babel" src="ApiReference.jsx"></script>
+<script type="text/babel" src="RdwebSync.jsx"></script>
+<script type="text/babel" src="SurveillancePage.jsx"></script>
+<script type="text/babel" src="AntibotAdmin.jsx"></script>
+<script type="text/babel" src="Correspondants.jsx"></script>
+<script type="text/babel" src="Documents.jsx"></script>
+<script type="text/babel" src="Annonce.jsx"></script>
+<script type="text/babel" src="AnomaliesAdmin.jsx"></script>
+<script type="text/babel" src="IdleWarning.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+function Placeholder({ label }) {
+  React.useEffect(() => { window.lucide && window.lucide.createIcons(); });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {window.PageHeader({ title: label })}
+      <div className="placeholder">
+        <i data-lucide="construction"></i>
+        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-muted)' }}>{label}</div>
+        <div style={{ fontSize: 13 }}>Écran non maquetté dans cette démo.</div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [active, setActive] = React.useState('home');
+  // Sidebar mobile (<880px) : masquée par défaut, ouverte en overlay via le
+  // bouton hamburger du PageHeader (window.__togglePortalSidebar). Sans effet
+  // en desktop (la classe sidebar-open n'est exploitée que dans la media query).
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  React.useEffect(() => { window.__togglePortalSidebar = () => setSidebarOpen(o => !o); }, []);
+  // Suivi du breakpoint (doit rester synchro avec le "max-width: 880px" du CSS
+  // ci-dessus) : seul le mode mobile fermé doit rendre la sidebar inert — en
+  // desktop elle reste toujours visible/focusable normalement.
+  const [isMobile, setIsMobile] = React.useState(() => window.matchMedia('(max-width: 880px)').matches);
+  React.useEffect(() => {
+    const mq = window.matchMedia('(max-width: 880px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  // Câblage page 1 (AppsHome) — apps réelles via l'object-URL /api/applications
+  // -> HAProxy strip le préfixe d'instance (/test) puis route vers portal-api.
+  // base = préfixe d'instance (/test) déduit de l'URL, pour rester découplé du
+  // chemin. Fallback mock si l'appel échoue.
+  const [apiApps, setApiApps] = React.useState(null);
+  const [apiAccounts, setApiAccounts] = React.useState(null);
+  const [apiHidden, setApiHidden] = React.useState([]);  // ids masques par l'admin (menus + tuiles)
+  const [apiUser, setApiUser] = React.useState(null);
+  // Configuration de l'appelant (/api/applications/portail-ui/config) : groupe
+  // admin, RÔLES de portail (navSection, capacités) et CAPACITÉS effectives.
+  // Le front ne connaît aucun nom de rôle ni de groupe : il teste une capacité.
+  const [apiConfig, setApiConfig] = React.useState(null);
+  const [textsV, setTextsV] = React.useState(0);  // bump quand les textes éditables (window.t) sont chargés
+  const reload = React.useCallback(() => {
+    // Identité réelle de la session (encart bas de la sidebar) : /api/user ->
+    // userinfo oauth2-proxy. Pas de mock.
+    window.PortalAPI.rawJson('/api/user')
+      .then(u => setApiUser(u))
+      .catch(() => setApiUser(null));
+    // Rôles, capacités et groupe admin depuis l'inventaire (jamais en dur).
+    window.PortalAPI.apiJson('/api/applications/portail-ui/config')
+      .then(c => setApiConfig(c || null))
+      .catch(() => setApiConfig(null));
+    // Convention: tout endpoint via PortalAPI.agent (api.js). PAS de fallback
+    // mock : si l'API échoue, état vide explicite (jamais de fausse donnée).
+    window.PortalAPI.apiJson('/api/applications')
+      .then(list => setApiApps(Array.isArray(list) ? list : (list.applications || [])))
+      .catch(() => setApiApps([]));
+    // (Connexions RDP : chargées directement par RemoteConnections via /connections
+    // — SOURCE UNIQUE. L'ancien fetch /connections/mine a été retiré : il faisait
+    // doublon et divergeait (pas d'arbo). Cf. suppression list_my_connections.)
+    // Comptes credential (sélecteur de compte par connexion, page RDP)
+    window.PortalAPI.apiJson('/api/users/me/credentials/accounts')
+      .then(r => setApiAccounts(r.credentials || []))
+      .catch(() => setApiAccounts(null)); // null = non chargé : pas d'alerte sur une erreur d'API
+    // Ce que le portail montre : ids masques par l'admin (Configuration > Affichage).
+    // MEME document que les tuiles de l'accueil — un id de menu ne peut pas
+    // entrer en collision avec un id d'application. Cosmetique : l'acces reste
+    // decide cote serveur.
+    window.PortalAPI.apiJson('/api/applications/portail/content/applications/presentation')
+      .then(r => setApiHidden(Array.isArray(r.hidden) ? r.hidden : []))
+      .catch(() => setApiHidden([]));
+    // Textes éditables du portail (window.t) : override en base sinon défaut codé.
+    window.PortalAPI.apiJson('/api/content/texts')
+      .then(r => { window.__contentTexts = (r && r.texts) || {}; setTextsV(v => v + 1); })
+      .catch(() => {});
+  }, []);
+  // Rechargement IN-PLACE des données (re-fetch), exposé aux écrans. ÉVITE
+  // window.location.reload() qui recharge toute la SPA et revient à l'accueil.
+  React.useEffect(() => { window.__reloadPortal = reload; reload(); }, [reload]);
+  // Bouton « Modifier » d'une page d'aide -> Configuration > Contenus, sur la
+  // bonne vue. La cible transitoire est lue une fois par ConfigConsole.
+  React.useEffect(() => {
+    window.__openConfigView = (view) => {
+      window.__configTarget = { tab: 'content', view: view || 'aide' };
+      setActive('config');
+    };
+  }, []);
+// Structure de navigation : sections et vues, dans l'ordre d'affichage. Les ids
+// renvoient a la map `screens` ci-dessous. Le masquage, les libelles et l'ordre
+// par audience viennent de l'API (presentation de la vue) ; ce bloc n'est que
+// la structure, liee au code, pas une configuration.
+const NAV = [
+  { section: 'Navigation', items: [
+    { id: 'home', label: 'Applications', icon: 'layout-grid' },
+    { id: 'aide', label: 'Aide', icon: 'life-buoy' },
+  ]},
+  { section: 'Mon compte', items: [
+    { id: 'connections', label: 'Connexions distantes', icon: 'key-round' },
+    { id: 'credentials', label: 'Mes identifiants', icon: 'id-card' },
+    { id: 'mesfichiers', label: 'Mes fichiers (drive)', icon: 'hard-drive' },
+    { id: 'userinfo', label: 'Profil Keycloak', icon: 'user-round' },
+    { id: 'bastion', label: 'Navigateur confiné', icon: 'shield' },
+  ]},
+  // Section des RÔLES de portail (pomeguac_portal_roles). Son titre est la
+  // `navSection` des rôles de l'appelant (inventaire) ; chaque entrée porte la
+  // capacité qui l'ouvre, et n'est montrée qu'à un admin ou à un titulaire de
+  // cette capacité. `capability: null` = tout titulaire d'un rôle.
+  { roleSection: true, items: [
+    { id: 'corr_sessions', label: 'Qui est connecte', icon: 'activity', capability: 'sessions.view' },
+    { id: 'corr_config', label: 'Configuration', icon: 'sliders-horizontal', capability: 'presentation.write' },
+    { id: 'corr_provision', label: 'Validation utilisateur', icon: 'user-check', capability: 'users.search' },
+    { id: 'corr_bastion', label: 'Navigateurs confines', icon: 'shield', capability: 'bastion.manage' },
+    { id: 'corr_changelog', label: 'Nouveautés', icon: 'megaphone', capability: null },
+    { id: 'corr_actions', label: 'Journal des actions', icon: 'history', capability: 'logs.read' },
+    { id: 'corr_documents', label: 'Documents utiles', icon: 'paperclip', capability: 'documents.manage' },
+    { id: 'corr_annonce', label: 'Annonce générale', icon: 'megaphone', capability: 'announce.publish' },
+    { id: 'corr_archive', label: 'Déclarer une anomalie', icon: 'flag', capability: 'anomaly.declare' },
+  ]},
+  { section: 'Administration', items: [
+    { id: 'guacamole', label: 'Connexions Guacamole', icon: 'monitor' },
+    { id: 'rdweb', label: 'Configuration RDP', icon: 'folder-sync' },
+    { id: 'transfer', label: 'Transfert securise', icon: 'shield-check' },
+    { id: 'bastion2', label: 'Navigateur confiné (admin)', icon: 'shield' },
+    { id: 'config', label: 'Configuration', icon: 'sliders-horizontal' },
+    // { id: 'tailnet', label: 'Tailnet (Headscale)', icon: 'globe' }, -- vue retiree (demande admin, 2026-09-22)
+    { id: 'certs', label: 'Certificats', icon: 'shield-check' },
+    { id: 'acl', label: 'ACL', icon: 'shield-half' },
+    { id: 'api', label: 'API / Endpoints', icon: 'plug-2' },
+    { id: 'logs', label: 'Logs containers', icon: 'square-terminal' },
+    { id: 'surveillance', label: 'Surveillance', icon: 'activity' },
+    { id: 'antibot', label: 'Anti-bot', icon: 'bot' },
+    { id: 'anomalies', label: 'Anomalies signalées', icon: 'alert-triangle' },
+  ]},
+];
+
+  const screens = {
+    home: window.AppsHome,
+    connections: window.RemoteConnections,
+    guacamole: window.RemoteConnections,
+    credentials: window.Credentials,
+    mesfichiers: window.DriveBrowser,
+    userinfo: window.UserInfo,
+    transfer: window.SecureTransfer,
+    logs: window.LogsViewer,
+    config: window.ConfigConsole,
+    aide: window.HelpPages,
+    bastion: window.Bastion,
+    bastion2: window.Bastion,
+    // tailnet: window.VpnAdmin, -- vue retiree (demande admin, 2026-09-22)
+    certs: window.Certificats,
+    acl: window.PolicyEngine,
+    api: window.ApiReference,
+    rdweb: window.RdwebSync,
+    surveillance: window.SurveillancePage,
+    antibot: window.AntibotAdmin,
+    anomalies: window.AnomaliesAdmin,
+    corr_sessions: window.Correspondants,
+    // Configuration pour les correspondants : MEME ecran que l'admin
+    // (ConfigConsole), qui restreint ses onglets selon le role — Affichage et
+    // Infrastructure seulement. Pas de second ecran a maintenir.
+    corr_config: window.ConfigConsole,
+    // Journal des modifications : l'ecran d'aide, pointe sur la vue changelog.
+    corr_changelog: (p) => React.createElement(window.HelpPages, { ...p, view: 'changelog', title: 'Nouveautés' }),
+    corr_archive: window.Correspondants,
+    corr_actions: window.Correspondants,
+    corr_provision: window.Correspondants,
+    corr_bastion: window.Bastion,
+    corr_documents: window.Documents,
+    corr_annonce: window.AnnonceAdmin,
+  };
+  const Screen = screens[active];
+
+  // data = état RÉEL (APIs). Aucun repli mock : une API absente => état vide/loading
+  // explicite, jamais de fausse donnée. Le masquage de nav est COSMÉTIQUE ;
+  // l'enforcement d'accès est serveur.
+  const data = React.useMemo(() => {
+    const uname = apiUser ? (apiUser.preferredUsername || apiUser.user || apiUser.email || 'utilisateur') : null;
+    const user = apiUser
+      ? { name: uname, email: apiUser.email || '', initial: (String(uname)[0] || '?').toUpperCase() }
+      : { name: 'Chargement…', email: '', initial: '·' };
+    // Groupe admin : INVENTAIRE uniquement. Tant que la config n'a pas répondu,
+    // personne n'est admin (fail-closed, aucun littéral de repli).
+    const adminGroup = apiConfig && apiConfig.groups && apiConfig.groups.superAdmin;
+    const groups = (apiUser && apiUser.groups) || [];
+    const isAdmin = !!adminGroup && groups.some(g => String(g).replace(/^.*\//, '') === adminGroup);
+    const portalRoles = (apiConfig && apiConfig.roles) || [];
+    const capabilities = (apiConfig && apiConfig.capabilities) || [];
+    const caps = { isAdmin: isAdmin, capabilities: capabilities };
+    // Deux filtres, de natures differentes :
+    //  - SECURITE : Administration n'est proposee qu'aux admins, une entree de
+    //    la section des roles qu'a un admin ou au titulaire de sa capacite
+    //    (l'enforcement reste serveur, ceci n'est que la nav) ;
+    //  - AFFICHAGE : les entrees masquees par l'admin dans Configuration >
+    //    Affichage. Les admins continuent de les voir, sinon ils ne pourraient
+    //    plus les remettre.
+    const entreeVisible = (it) => it.capability === null || it.capability === undefined
+      ? (isAdmin || portalRoles.length > 0)
+      : window.PortalRoles.can(caps, it.capability);
+    // Titre de la section des roles : navSection des roles de l'appelant, dans
+    // l'ordre de l'inventaire ; un admin sans role voit un titre generique.
+    const titreRoles = portalRoles.map(r => r.navSection || r.id)
+      .filter((t, i, a) => a.indexOf(t) === i).join(' · ') || 'Rôles délégués';
+    const nav = NAV
+      .filter(sec => isAdmin || sec.section !== 'Administration')
+      .map(sec => sec.roleSection ? { section: titreRoles, items: sec.items.filter(entreeVisible) } : sec)
+      .map(sec => isAdmin ? sec : ({ ...sec, items: sec.items.filter(it => apiHidden.indexOf(it.id) === -1) }))
+      .filter(sec => sec.items.length > 0);
+    return { nav: nav, user: user, apps: apiApps || [], connections: [], sources: [],
+             connUser: (apiUser && (apiUser.preferredUsername || apiUser.user)) || null,
+             groups: groups, isAdmin: isAdmin, adminGroup: adminGroup || null,
+             portalRoles: portalRoles, capabilities: capabilities,
+             roleCatalogue: (apiConfig && apiConfig.roleCatalogue) || [],
+             viewAudiences: (apiConfig && apiConfig.viewAudiences) || [],
+             credentialAccounts: apiAccounts || [], credentialAccountsLoaded: apiAccounts !== null };
+  }, [apiApps, apiAccounts, apiUser, apiHidden, apiConfig]);
+
+  React.useEffect(() => { window.lucide && window.lucide.createIcons(); }, [active]);
+
+  return (
+    <React.Fragment>
+    <div className={'app-shell' + (sidebarOpen ? ' sidebar-open' : '')}>
+      <window.Sidebar active={active} onNavigate={(id) => { setActive(id); setSidebarOpen(false); }} user={data.user} nav={data.nav} inert={isMobile && !sidebarOpen} />
+      <div className="portal-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+      <div className="app-content">
+        {window.AnnonceBanner ? <window.AnnonceBanner /> : null}
+        {window.CredentialAlert && active !== 'credentials' ? <window.CredentialAlert accounts={data.credentialAccounts} loaded={data.credentialAccountsLoaded} onUpdate={() => setActive('credentials')} /> : null}
+        {Screen ? <Screen data={data} tab={active} admin={active === 'guacamole' || active === 'bastion2' || active === 'acl' || active === 'transfer' || active === 'config' || active === 'api' || active === 'rdweb' || active === 'packs' || active === 'surveillance' || active === 'certs' || active === 'annonce' || active === 'antibot' || active === 'anomalies'} correspondant={active === 'corr_bastion'} /> : <Placeholder label={(data.nav.flatMap(s => s.items).find(i => i.id === active) || {}).label || 'Section indisponible'} />}
+      </div>
+    </div>
+    {window.IdleWarning ? <window.IdleWarning /> : null}
+    </React.Fragment>
+  );
+}
+
+// Error boundary : un crash de rendu s'AFFICHE (jamais masqué derrière un blanc ou
+// le loader). #root reçoit du contenu -> le loader se retire.
+class RootBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err: err }; }
+  render() {
+    if (this.state.err) return (
+      <div style={{ padding: 32, fontFamily: 'var(--font-mono, monospace)', color: '#e5484d' }}>
+        <h2 style={{ marginBottom: 12 }}>Erreur du portail</h2>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{String((this.state.err && this.state.err.stack) || this.state.err)}</pre>
+      </div>
+    );
+    return this.props.children;
+  }
+}
+// §8 invariant : le bundle DS doit exposer les 13 composants avant tout rendu.
+// Sinon message explicite dans #root (pas juste le loader, pas un crash cryptique).
+(function () {
+  var need = ['Badge','Button','Card','IconButton','StatusDot','Banner','Dialog','Checkbox','Field','Input','Select','Menu','Tabs'];
+  var ds = window.PortalAdminDesignSystem_d1545d || {};
+  var missing = need.filter(function (n) { return typeof ds[n] !== 'function'; });
+  if (missing.length) {
+    document.getElementById('root').innerHTML = '<div style="padding:32px;font-family:monospace;color:#e5484d"><h2>Erreur portail</h2><p>Design system incomplet : ' + missing.join(', ') + '</p></div>';
+    var ld = document.getElementById('portal-loader'); if (ld) ld.remove();
+    throw new Error('Design system incomplet : ' + missing.join(', '));
+  }
+})();
+ReactDOM.createRoot(document.getElementById('root')).render(<RootBoundary><App /></RootBoundary>);
+setTimeout(() => window.lucide && window.lucide.createIcons(), 120);
+</script>
+</body>
+</html>

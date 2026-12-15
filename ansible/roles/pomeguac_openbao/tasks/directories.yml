@@ -1,0 +1,51 @@
+---
+# =============================================================================
+# Create host directories required by openbao.
+#
+# /data/openbao holds the raft integrated storage (mounted at /openbao/data).
+# OWNED BY UID openbao (100) : le serveur tourne en non-root apres largage des
+# privileges par l'entrypoint et doit pouvoir ecrire vault.db. Un dossier
+# root:root provoque "permission denied" sur l'init du raft.
+#
+# The project config dir (environments/prod/openbao/config) is normally synced
+# by pomeguac_config, but is ensured here so config.yml can render the HCL even
+# on a fresh checkout.
+# =============================================================================
+
+- name: Create openbao data directory (raft storage, owned by openbao uid)
+  ansible.builtin.file:
+    path: "{{ pomeguac_openbao_data_dir }}"
+    state: directory
+    owner: "{{ pomeguac_openbao_uid }}"
+    group: "{{ pomeguac_openbao_uid }}"
+    mode: "0700"
+  become: true
+  tags:
+    - openbao
+
+# Cle TLS lisible par l'uid du serveur. La cle wildcard partagee (/data/certs) est
+# en 0600 root (pomeguac_certs) : l'uid 100 ne peut pas la lire, et un conteneur
+# qui la montait telle quelle ne redemarre plus ("open /openbao/certs/cert.key:
+# permission denied"). On n'elargit pas les droits de la cle partagee : une copie
+# dediee, 0400 pour l'uid 100, est posee par deploy.yml dans ce dossier.
+- name: Create openbao TLS directory (private key copy, owned by openbao uid)
+  ansible.builtin.file:
+    path: "{{ pomeguac_openbao_data_dir }}/tls"
+    state: directory
+    owner: "{{ pomeguac_openbao_uid }}"
+    group: "{{ pomeguac_openbao_uid }}"
+    mode: "0700"
+  become: true
+  tags:
+    - openbao
+
+- name: Ensure openbao project config directory exists
+  ansible.builtin.file:
+    path: "{{ pomeguac_openbao_project_dir }}/environments/prod/openbao/config"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  become: true
+  tags:
+    - openbao

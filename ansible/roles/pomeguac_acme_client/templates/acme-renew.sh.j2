@@ -1,0 +1,33 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Obtient ou renouvelle le certificat « {{ acme_cert.name }} » auprès de la PKI interne
+# (ACME, défi DNS-01 par pomeguac-acme-dns-hook), puis le pose et recharge le service
+# s'il a changé. Lancé chaque jour par acme-renew-{{ acme_cert.name }}.timer.
+# LEGO_EAB* (premier passage seulement) vient de l'environnement, jamais écrit ici.
+# Résolveur : le DC qui reçoit les écritures, celui qu'interroge aussi OpenBao ;
+# pas d'attente des serveurs faisant autorité (l'autre DC réplique en minutes).
+set -euo pipefail
+
+dir={{ (pomeguac_acme_client_dir ~ '/' ~ acme_cert.name) | quote }}
+
+EXEC_PATH=/usr/local/sbin/pomeguac-acme-dns-hook \
+/usr/local/bin/lego run \
+  --accept-tos --email {{ pomeguac_acme_client_email | quote }} \
+  --server {{ pomeguac_acme_client_directory | quote }} --path "$dir" \
+  --dns exec --dns.resolvers {{ pomeguac_dns_update_server_ip }}:53 --dns.propagation.disable-ans \
+  {% for d in acme_cert.domains %}--domains {{ d | quote }} {% endfor %}\
+  --renew-days {{ pomeguac_acme_client_renew_days }} --no-random-sleep
+
+src="$dir/certificates/{{ acme_cert.domains[0] | regex_replace('^\*', '_') }}"
+changed=0
+if ! cmp -s "$src.crt" {{ acme_cert.cert_dest | quote }}; then
+  install -D -o {{ acme_cert.owner | default('root') }} -g {{ acme_cert.group | default('root') }} -m 0644 "$src.crt" {{ acme_cert.cert_dest | quote }}
+  changed=1
+fi
+if ! cmp -s "$src.key" {{ acme_cert.key_dest | quote }}; then
+  install -D -o {{ acme_cert.owner | default('root') }} -g {{ acme_cert.group | default('root') }} -m 0600 "$src.key" {{ acme_cert.key_dest | quote }}
+  changed=1
+fi
+if [ "$changed" = 1 ]; then
+  sh -c {{ acme_cert.reload | quote }}
+fi

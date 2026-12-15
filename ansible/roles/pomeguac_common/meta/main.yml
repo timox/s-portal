@@ -1,0 +1,21 @@
+---
+galaxy_info:
+  role_name: pomeguac_common
+  author: pomeguac
+  description: >
+    Common infrastructure for pomeguac: Docker networks (local to each host)
+    and CA bundle (system + custom + self-signed POC wildcard).
+    Runs on every host before service roles.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+

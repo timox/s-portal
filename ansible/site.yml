@@ -1,0 +1,80 @@
+---
+# =============================================================================
+# site.yml — Deploiement complet du portail securise
+# =============================================================================
+#
+# Orchestre l'ensemble des playbooks pour un deploiement from-scratch :
+#
+#   1. provision.yml             → OS, Docker, paquets, sysctl (pomeguac_host)
+#   2. pomeguac_certs            → deploiement certificats TLS
+#   3. deploy-core.yml           → reseau, .env, HAProxy, oauth2-proxy, portal
+#   4. configure-keycloak.yml    → clients OIDC (si admin password fourni)
+#   5. backup.yml                → crons de sauvegarde
+#
+# Les services optionnels (Guacamole, LinShare, Headscale, etc.) ne sont PAS
+# deployes par site.yml. Lance-les explicitement avec leur propre playbook :
+#   ansible-playbook ansible/deploy-guacamole.yml
+#   ...
+#
+# Usage :
+#   ansible-playbook ansible/site.yml -i ansible/inventory/hosts.yml
+#   ansible-playbook ansible/site.yml -e "pomeguac_keycloak_admin_password=XXX"
+#
+# Run only specific stages with tags :
+#   --tags provision   OS packages, Docker, sysctl, directories
+#   --tags certs       deploiement certificats TLS
+#   --tags config      generation du .env
+#   --tags deploy      containers core
+#   --tags backup      crons de sauvegarde
+# =============================================================================
+
+- name: Provision host OS (packages, Docker, sysctl)
+  hosts: pomeguac
+  become: true
+  gather_facts: true
+  roles:
+    - role: pomeguac_host
+      tags:
+        - provision
+
+- name: Deploy TLS certificates
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+  roles:
+    - role: pomeguac_certs
+      tags:
+        - certs
+
+- ansible.builtin.import_playbook: deploy-core.yml
+
+- name: Configure Keycloak OIDC clients (optionnel)
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tags:
+    - keycloak
+  tasks:
+    - name: Skip Keycloak configuration
+      ansible.builtin.debug:
+        msg: >
+          pomeguac_keycloak_admin_password non fourni,
+          skip de la configuration Keycloak.
+          Lance configure-keycloak.yml manuellement quand necessaire.
+      when: pomeguac_keycloak_admin_password | default('') | length == 0
+
+    - name: Configure clients OIDC Keycloak
+      ansible.builtin.include_role:
+        name: pomeguac_keycloak
+        tasks_from: configure.yml
+      when: pomeguac_keycloak_admin_password | default('') | length > 0
+
+- name: Configure backup cron jobs
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+  roles:
+    - role: pomeguac_backup
+      tags:
+        - backup
+

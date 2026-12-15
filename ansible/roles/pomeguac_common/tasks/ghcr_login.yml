@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# pomeguac_common — Docker login sur ghcr.io (images privees du repo pomeguac)
+# =============================================================================
+# Authentifie le daemon docker de la VM contre ghcr.io avec un PAT GitHub
+# (scope read:packages) pour permettre aux roles services (guacamole, portal,
+# credentials-api, etc.) de pull les images ghcr.io/<owner>/pomeguac/<service>.
+#
+# Skip silencieusement si pomeguac_github_token est vide (cas OSS / tests).
+#
+# IDEMPOTENCE. `reauthorize: true` reecrivait /root/.docker/config.json a CHAQUE
+# run : la tache remontait `changed` sur tous les playbooks, en permanence. Un
+# compteur d'idempotence qui n'atteint jamais zero ne sert plus a rien — on ne
+# voit plus les vrais changements dans le bruit.
+#
+# Sans `reauthorize`, docker_login ne rejoue pas le login si une entree existe
+# deja pour le registre : il ne peut pas comparer le mot de passe stocke (hash)
+# au token fourni. Consequence a connaitre : **une rotation du PAT n'est pas
+# appliquee toute seule**, et les pull suivants echouent en 401 sans que rien
+# ne le signale.
+#
+# D'ou le drapeau explicite. Apres rotation du PAT dans secrets.yml :
+#
+#     ansible-playbook ansible/<playbook>.yml -e pomeguac_ghcr_force_login=true
+#
+# =============================================================================
+
+- name: Docker login ghcr.io (if token configured)
+  community.docker.docker_login:
+    registry_url: "{{ pomeguac_ghcr_registry | default('ghcr.io') }}"
+    username: "{{ pomeguac_github_user | default(pomeguac_github_owner) }}"
+    password: "{{ pomeguac_github_token }}"
+    # Opt-in : voir l'en-tete. Par defaut, no-op si l'authentification existe.
+    reauthorize: "{{ pomeguac_ghcr_force_login | default(false) | bool }}"
+  become: true
+  when:
+    - not (pomeguac_openbao_bootstrap | default(false) | bool)
+    - (pomeguac_github_token | default('')) | length > 0
+  tags:
+    - common
+    - ghcr_login

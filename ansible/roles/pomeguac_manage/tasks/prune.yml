@@ -1,0 +1,20 @@
+---
+# Purge les ressources Docker inutilisées
+# Exemple : ansible-playbook ansible/manage.yml --tags "prune"
+
+- name: Prune unused Docker images
+  community.docker.docker_prune:
+    images: true
+    images_filters:
+      dangling: true
+    containers: true
+    networks: true
+    builder_cache: true
+  become: true
+  register: _manage_prune_result
+
+- name: Display prune results
+  ansible.builtin.debug:
+    msg:
+      - "Images supprimées : {{ _manage_prune_result.images | default([]) | length }}"
+      - "Espace libéré : {{ _manage_prune_result.images_space_reclaimed | default(0) | human_readable }}"

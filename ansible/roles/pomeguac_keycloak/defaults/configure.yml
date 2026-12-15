@@ -1,0 +1,582 @@
+---
+# =============================================================================
+# Configuration OIDC Keycloak - Valeurs par defaut
+# =============================================================================
+# Variables pour la configuration du realm, scopes, groupes et clients OIDC.
+# A surcharger dans group_vars ou secrets.yml.
+
+# Connexion API admin Keycloak
+keycloak_auth_url: "{{ pomeguac_keycloak_backend_url }}"
+keycloak_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+keycloak_admin_password: "{{ pomeguac_keycloak_admin_password }}"
+
+# Realm
+keycloak_realm_name: "{{ pomeguac_keycloak_issuer | regex_replace('.*/realms/', '') | default('poc') }}"
+keycloak_realm_display_name: "Portail Securise"
+
+# Configuration realm
+keycloak_realm_config:
+  brute_force_protected: true
+  failure_factor: 5
+  max_failure_wait_seconds: 900
+  wait_increment_seconds: 60
+  ssl_required: external
+  access_token_lifespan: 300
+  sso_session_idle_timeout: 1800
+  # Reduit de 4h a 1h pour propagation rapide des revocations + force le
+  # passage par le portail (cf docs/05-securite/PLAN-ZT.md item 2.3).
+  # Releve de 1h a 2h le 19/09/2026 : la reduction 4h->1h (PLAN-ZT.md 2.3) coupait
+  # sans preavis des sessions activement utilisees (tunnel Guacamole en cours,
+  # cf KNOWN-ISSUES.md #18) — 2h reste un compromis Zero Trust (propagation
+  # rapide des revocations) mais laisse plus de marge avant la coupure forcee.
+  sso_session_max_lifespan: 7200
+  internationalization_enabled: true
+  supported_locales: ["fr", "en"]
+  default_locale: fr
+  login_with_email_allowed: true
+  registration_allowed: false
+  reset_password_allowed: true
+  edit_username_allowed: false
+
+# Domaine RACINE (sert de fallback pour construire les redirect URIs
+# des services qui n'ont pas de pomeguac_<service>_hostname defini,
+# ex: 'guacamole.' + keycloak_domain -> guacamole.example.com).
+keycloak_domain: "{{ pomeguac_domain | default('poc.local') }}"
+
+# FQDN du portail principal (hostname qui recoit le callback oauth2-proxy).
+# C'est sur ce FQDN que Kemp redirige et qu'HAProxy sert /oauth2/callback.
+keycloak_portal_fqdn: "{{ pomeguac_portal_hostname | default('portail.' + keycloak_domain) }}"
+
+# Domaines supplementaires (autres portails partageant le meme realm)
+# Chaque domaine sera ajoute aux redirect_uris et web_origins des clients
+keycloak_extra_domains: "{{ pomeguac_keycloak_extra_domains | default([]) }}"
+
+# =============================================================================
+# Client Scopes
+# =============================================================================
+
+keycloak_scopes:
+  - name: groups
+    description: "Group membership scope"
+    protocol_mappers:
+      - name: groups
+        protocol: openid-connect
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: groups
+          full.path: "false"
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+
+# =============================================================================
+# Groupes : aucun. Les groupes viennent de l'AD (fédération LDAP du realm) ;
+# ce playbook n'en crée ni n'en modifie aucun.
+# =============================================================================
+
+# =============================================================================
+# Clients OIDC
+# =============================================================================
+# Note : le claim 'groups' est fourni par le client-scope realm-level 'groups'
+# (defini dans keycloak_scopes ci-dessus) et ajoute aux default_client_scopes
+# de chaque client. Plus de mapper dedicated par client : une seule source.
+
+# Scopes par defaut communs
+# 'groups' est ajoute pour que le claim 'groups' soit present dans les
+# tokens OIDC sans avoir a le demander explicitement (requis par
+# oauth2-proxy qui demande 'openid email profile groups').
+_default_scopes: &default_scopes
+  - web-origins
+  - acr
+  - profile
+  - roles
+  - email
+  - groups
+
+# Un client dont le service est arrêté porte `enabled` = drapeau
+# `pomeguac_deploy_<service>` : désactivé, pas supprimé (secret, mappers et
+# sessions conservés, réactivation par le seul drapeau).
+keycloak_clients:
+  # --- Guacamole (public, implicit flow) ---
+  - client_id: "{{ pomeguac_guacamole_oidc_client_id | default('guacamole') }}"
+    name: "Guacamole — Bastion RDP/SSH/VNC"
+    public_client: true
+    standard_flow_enabled: true
+    implicit_flow_enabled: true
+    direct_access_grants_enabled: false
+    redirect_uris: >-
+      {{
+        ["https://" + (pomeguac_guacamole_hostname | default('guacamole.' + keycloak_domain)) + "/*"]
+        + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://guacamole.\\1/*') | list)
+      }}
+    web_origins: >-
+      {{
+        ["https://" + (pomeguac_guacamole_hostname | default('guacamole.' + keycloak_domain))]
+        + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://guacamole.\\1') | list)
+      }}
+    default_client_scopes: *default_scopes
+    attributes:
+      # Whitelist des URIs de redirection post-logout (RP-initiated logout).
+      # Active une vraie deconnexion : clic "Logout" Guacamole -> Keycloak
+      # tue la session SSO -> retour Guacamole avec un VRAI prompt de login.
+      post.logout.redirect.uris: >-
+        {{
+          (['https://' + (pomeguac_guacamole_hostname | default('guacamole.' + keycloak_domain)) + '/*']
+          + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://guacamole.\\1/*') | list))
+          | join('##')
+        }}
+
+  # --- OAuth2-Proxy (confidential) ---
+  - client_id: "{{ pomeguac_oidc_client_id | default('oauth2-proxy') }}"
+    name: "OAuth2 Proxy — Portail d'authentification"
+    public_client: false
+    secret: "{{ pomeguac_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_oidc_client_secret
+    standard_flow_enabled: true
+    # Active le mode front-channel logout (sinon les attributs
+    # frontchannel.logout.* sont stockes mais ignores par KC).
+    frontchannel_logout: true
+    redirect_uris: >-
+      {{
+        ["https://" + keycloak_portal_fqdn + "/oauth2/callback"]
+        + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://\\1/oauth2/callback') | list)
+      }}
+    web_origins: >-
+      {{
+        ["https://" + keycloak_portal_fqdn]
+        + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://\\1') | list)
+      }}
+    # `basic` (Keycloak >= 25) porte le claim `sub` du jeton d'accès. Fichiers
+    # identifie l'utilisateur par ce `sub` quand credentials-api dépose en son
+    # nom (« Transférer vers Fichiers ») : sans lui, « no recognizable user ».
+    default_client_scopes: "{{ _default_scopes + ['basic'] }}"
+    sync_default_client_scopes: true
+    attributes:
+      # Whitelist des URIs de redirection post-logout (SLO).
+      # Keycloak les stocke comme une chaine separee par '##'.
+      post.logout.redirect.uris: >-
+        {{
+          (['https://' + keycloak_portal_fqdn + '/*']
+          + (keycloak_extra_domains | map('regex_replace', '^(.*)$', 'https://\\1/*') | list))
+          | join('##')
+        }}
+      # Back-Channel Logout (OIDC spec).
+      # NOTE : oauth2-proxy v7.6 n'implemente PAS la reception backchannel
+      # (issue juanfont/oauth2-proxy#1343). Config future-proof : quand la
+      # feature arrive cote oauth2-proxy, KC POSTera deja sur cette URL.
+      # En attendant l'endpoint retournera 404, ce qui est OK cote KC.
+      backchannel.logout.url: "https://{{ keycloak_portal_fqdn }}/oauth2/backchannel_logout"
+      backchannel.logout.session.required: "true"
+      # Front-Channel Logout : Keycloak embarque un iframe vers cette URL
+      # quand la session SSO est tuee depuis n'importe quel client. Permet
+      # une deconnexion immediate du portail (et de toutes les apps en
+      # auth-request) sans attendre le refresh oauth2-proxy (4 min).
+      frontchannel.logout.url: "https://{{ keycloak_portal_fqdn }}/oauth2/sign_out"
+      frontchannel.logout.session.required: "true"
+      backchannel.logout.revoke.offline.tokens: "false"
+    protocol_mappers:
+      # Audience `drive` dans le jeton d'accès du portail : « Transférer vers
+      # Fichiers » (credentials-api) appelle l'API externe de Fichiers avec ce
+      # jeton, et Fichiers le fait contrôler par Keycloak avec son client `drive`.
+      # Keycloak répond « inactif » si ce client n'est pas dans l'audience.
+      - name: audience-drive
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: "{{ pomeguac_drive_oidc_client_id | default('drive') }}"
+          access.token.claim: "true"
+          introspection.token.claim: "true"
+          id.token.claim: "false"
+
+  # --- Vaultwarden (confidential, PKCE S256) ---
+  - client_id: "{{ pomeguac_oidcwarden_client_id | default('vaultwarden') }}"
+    name: "Vaultwarden — Gestionnaire de mots de passe"
+    enabled: "{{ pomeguac_deploy_oidcwarden }}"
+    public_client: false
+    # Secret detenu par OpenBao (secret/apps/oidcwarden) et pousse vers Keycloak :
+    # pas de secret_var_name, sinon il serait recopie dans secrets.yml.
+    secret: "{{ pomeguac_oidcwarden_client_secret }}"
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_oidcwarden_hostname }}/identity/connect/oidc-signin"
+    web_origins:
+      - "https://{{ pomeguac_oidcwarden_hostname }}"
+    attributes:
+      pkce.code.challenge.method: S256
+    default_client_scopes: *default_scopes
+
+  # --- Headscale (confidential, PKCE S256) ---
+  # Clients VPN Tailscale (necessaire pour l'authentification des clients VPN)
+  - client_id: "{{ pomeguac_headscale_oidc_client_id | default('headscale') }}"
+    name: "Headscale VPN — VPN mesh Tailscale"
+    # Suit pomeguac_deploy_headscale (false par defaut) : le service est
+    # arrete depuis le 14/08/2026 (audit P0-04, 21/09/2026), un client OIDC
+    # enabled sans service derriere est un acces qui traine pour rien.
+    enabled: "{{ pomeguac_deploy_headscale | default(false) }}"
+    public_client: false
+    secret: "{{ pomeguac_headscale_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_headscale_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_headscale_hostname | default('tailnet.' + keycloak_domain) }}/oidc/callback"
+    web_origins:
+      - "https://{{ pomeguac_headscale_hostname | default('tailnet.' + keycloak_domain) }}"
+    attributes:
+      pkce.code.challenge.method: S256
+    default_client_scopes: *default_scopes
+
+  # --- Headplane (confidential, PKCE S256) ---
+  # Interface Web de gestion Headscale (login admin Headplane UI)
+  - client_id: "{{ pomeguac_headplane_oidc_client_id | default('headplane') }}"
+    name: "Headplane — Interface Headscale"
+    # Meme raisonnement que le client headscale ci-dessus.
+    enabled: "{{ pomeguac_deploy_headscale | default(false) }}"
+    public_client: false
+    secret: "{{ pomeguac_headplane_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_headplane_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_headscale_hostname | default('tailnet.' + keycloak_domain) }}/admin/oidc/callback"
+    web_origins:
+      - "https://{{ pomeguac_headscale_hostname | default('tailnet.' + keycloak_domain) }}"
+    attributes:
+      pkce.code.challenge.method: S256
+    default_client_scopes: *default_scopes
+
+  # --- Sync-in (confidential, PKCE S256) ---
+  - client_id: "{{ pomeguac_syncin_oidc_client_id | default('sync-in') }}"
+    name: "Sync-in — Synchronisation de fichiers"
+    enabled: "{{ pomeguac_deploy_syncin }}"
+    public_client: false
+    secret: "{{ pomeguac_syncin_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_syncin_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_syncin_hostname | default('sync.' + keycloak_domain) }}/*"
+    web_origins:
+      - "https://{{ pomeguac_syncin_hostname | default('sync.' + keycloak_domain) }}"
+    attributes:
+      pkce.code.challenge.method: S256
+    default_client_scopes: *default_scopes
+
+  # --- Pingvin Share (confidential) — eval / comparaison LinShare ---
+  # pingvin-share-x co-localise sur la VM satellite LinShare (1.87). OIDC natif
+  # Keycloak ; le secret genere ci-dessous est persiste dans secrets.yml
+  # (secret_var_name), puis saisi MANUELLEMENT dans l'UI admin pingvin
+  # (/admin/config) — pingvin ne lit pas son OIDC depuis le .env.
+  # Callback exact upstream : /api/oauth/callback/oidc. PKCE non force (pingvin
+  # est un client confidentiel a secret, n'envoie pas forcement de code_challenge).
+  - client_id: "{{ pomeguac_pingvin_oidc_client_id | default('pingvin-share') }}"
+    name: "Pingvin Share — Partage de fichiers (eval)"
+    enabled: "{{ pomeguac_deploy_pingvin }}"
+    public_client: false
+    secret: "{{ pomeguac_pingvin_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_pingvin_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_pingvin_hostname | default('pingvin.' + keycloak_domain) }}/api/oauth/callback/oidc"
+    web_origins:
+      - "https://{{ pomeguac_pingvin_hostname | default('pingvin.' + keycloak_domain) }}"
+    attributes:
+      post.logout.redirect.uris: "https://{{ pomeguac_pingvin_hostname | default('pingvin.' + keycloak_domain) }}"
+    default_client_scopes: *default_scopes
+
+  # --- Docs (confidential) — La Suite numerique, editeur collaboratif ---
+  # Chemins de lasuite.oidc_login (mozilla-django-oidc) sous /api/v1.0/.
+  - client_id: "{{ pomeguac_docs_oidc_client_id | default('docs') }}"
+    name: "Docs — Documents collaboratifs (La Suite)"
+    enabled: "{{ pomeguac_deploy_docs }}"
+    public_client: false
+    secret: "{{ pomeguac_docs_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_docs_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: false
+    redirect_uris:
+      - "https://{{ pomeguac_docs_hostname | default('docs.' + keycloak_domain) }}/api/v1.0/callback/"
+    web_origins:
+      - "https://{{ pomeguac_docs_hostname | default('docs.' + keycloak_domain) }}"
+    attributes:
+      post.logout.redirect.uris: "https://{{ pomeguac_docs_hostname | default('docs.' + keycloak_domain) }}/api/v1.0/logout-callback/"
+    # Claim « groups » exigé : les droits d'administration Django en dérivent
+    # (environments/prod/lasuite). Liste appliquée exactement ; « basic »
+    # porte le claim « sub ».
+    default_client_scopes: "{{ _default_scopes + ['basic'] }}"
+    sync_default_client_scopes: true
+
+  # --- Fichiers / Drive (confidential) — La Suite numerique ---
+  - client_id: "{{ pomeguac_drive_oidc_client_id | default('drive') }}"
+    name: "Fichiers — Partage de fichiers (La Suite)"
+    enabled: "{{ pomeguac_deploy_drive }}"
+    public_client: false
+    secret: "{{ pomeguac_drive_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_drive_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: false
+    redirect_uris:
+      - "https://{{ pomeguac_drive_hostname | default('fichiers.' + keycloak_domain) }}/api/v1.0/callback/"
+    web_origins:
+      - "https://{{ pomeguac_drive_hostname | default('fichiers.' + keycloak_domain) }}"
+    attributes:
+      post.logout.redirect.uris: "https://{{ pomeguac_drive_hostname | default('fichiers.' + keycloak_domain) }}/api/v1.0/logout-callback/"
+    # Claim « groups » exigé : les droits d'administration Django en dérivent
+    # (environments/prod/lasuite). Liste appliquée exactement ; « basic »
+    # porte le claim « sub ».
+    default_client_scopes: "{{ _default_scopes + ['basic'] }}"
+    sync_default_client_scopes: true
+
+  # --- Etherpad (confidential) — edition collaborative de texte ---
+  # Le plugin ep_openid_connect lit un role via un claim nomme "roles" —
+  # nom fige par le plugin, pas configurable pour lire "groups" a la place
+  # (cf ansible/roles/pomeguac_etherpad/README.md). Le protocol mapper
+  # ci-dessous projette les MEMES groupes sous ce nom supplementaire pour ce
+  # seul client : ce n'est pas un filtrage, juste une deuxieme vue sur les
+  # memes donnees (cf feedback_jwt_groups_keep_all — on ne filtre jamais les
+  # groupes cote mapper Keycloak).
+  - client_id: "{{ pomeguac_etherpad_oidc_client_id | default('etherpad') }}"
+    name: "Etherpad — Édition collaborative de texte"
+    enabled: "{{ pomeguac_deploy_etherpad }}"
+    public_client: false
+    secret: "{{ pomeguac_etherpad_oidc_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_etherpad_oidc_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: true
+    redirect_uris:
+      - "https://{{ pomeguac_etherpad_hostname | default('etherp.' + keycloak_domain) }}/ep_openid_connect/callback"
+    web_origins:
+      - "https://{{ pomeguac_etherpad_hostname | default('etherp.' + keycloak_domain) }}"
+    default_client_scopes: *default_scopes
+    protocol_mappers:
+      - name: roles-from-groups
+        protocol: openid-connect
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: roles
+          full.path: "false"
+          multivalued: "true"
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+
+  # --- portal-api (confidential, compte de service seul) ---
+  # credentials-api lit l'API admin du realm avec ce client
+  # (KEYCLOAK_SERVICE_CLIENT_ID/SECRET, routes/keycloak.py, routes/admin.py) :
+  # utilisateurs, groupes, membres, clients, sessions, et synchronisation de
+  # la fédération LDAP (POST user-storage/<id>/sync). Secret tenu dans
+  # secrets.yml (pomeguac_keycloak_service_client_secret) : pas de
+  # secret_var_name, qui le recopierait dans le bloc géré.
+  # Rôle du compte de service : `realm-admin`, relevé tel quel le 13/11/2026 ;
+  # plus large que ce que le code consomme.
+  - client_id: "{{ pomeguac_keycloak_service_client_id }}"
+    name: "Portal API (service account)"
+    public_client: false
+    secret: "{{ pomeguac_keycloak_service_client_secret }}"
+    standard_flow_enabled: false
+    direct_access_grants_enabled: false
+    service_accounts_enabled: true
+    service_account_client_roles:
+      - client_id: realm-management
+        roles:
+          - realm-admin
+    redirect_uris: []
+    default_client_scopes:
+      - service_account
+      - web-origins
+      - acr
+      - profile
+      - roles
+      - basic
+      - email
+
+  # --- OpenBao (confidential) — connexion OIDC à l'interface et à la CLI ---
+  # Le secret est saisi dans la méthode d'authentification oidc d'OpenBao, pas
+  # dans le dépôt : `secret` absent, Keycloak garde le sien.
+  # localhost:8250 = callback de `bao login -method=oidc`.
+  - client_id: openbao
+    name: "OpenBao — coffre secrets"
+    enabled: "{{ pomeguac_deploy_openbao }}"
+    public_client: false
+    standard_flow_enabled: true
+    direct_access_grants_enabled: false
+    redirect_uris:
+      - "http://localhost:8250/oidc/callback"
+      - "https://{{ pomeguac_openbao_hostname }}/ui/vault/auth/oidc/oidc/callback"
+    web_origins:
+      - "https://{{ pomeguac_openbao_hostname }}"
+    default_client_scopes: "{{ _default_scopes + ['basic'] }}"
+
+  # --- ProConnect (confidential) — Keycloak agit comme Fournisseur
+  # d'Identite (FI) de la federation ProConnect : c'est ProConnect qui
+  # APPELLE ce realm (pas l'inverse), pour authentifier les agents EXAMPLE
+  # aupres d'autres services de l'Etat. Cf.
+  # docs/04-modules/keycloak/KEYCLOAK-FI-PROCONNECT.md.
+  #
+  # PROCONNECT_DOMAIN a deux valeurs distinctes (integration/production,
+  # reseau Internet — EXAMPLE n'est pas sur le RIE) : les deux redirect_uris
+  # sont declarees ensemble, un seul client pour les deux environnements.
+  #
+  # STATUT au 24/09/2026 : formulaire FI (demarches-simplifiees.fr,
+  # demande-creation-fi-fca) PAS ENCORE SOUMIS. Ce client peut etre cree
+  # des maintenant (les redirect_uris sont deja connues), mais ProConnect
+  # n'appellera reellement ce realm qu'apres validation du formulaire
+  # (~5 jours ouvres) et verification du DNS TXT
+  # (proconnect-identity-provider-<idp_id> sur example.com).
+  #
+  # ACR to LoA Mapping et mapper AMR : NON couverts ici. Reglages
+  # avances (Advanced Settings du client, pas des protocol mappers
+  # standard) a faire a la main dans la console Keycloak puis a reporter
+  # ici une fois le nom exact du mapper AMR verifie sur Keycloak 26.7.3
+  # (cf KEYCLOAK-FI-PROCONNECT.md §4.3/§4.4 — explicitement marque
+  # "a verifier" dans le doc source).
+  - client_id: "{{ pomeguac_proconnect_client_id | default('proconnect') }}"
+    name: "ProConnect — Fournisseur d'Identite (FI)"
+    public_client: false
+    secret: "{{ pomeguac_proconnect_client_secret | default(omit) }}"
+    secret_var_name: pomeguac_proconnect_client_secret
+    standard_flow_enabled: true
+    direct_access_grants_enabled: false
+    implicit_flow_enabled: false
+    service_accounts_enabled: false
+    redirect_uris: "{{ pomeguac_proconnect_redirect_uris }}"
+    attributes:
+      post.logout.redirect.uris: "{{ pomeguac_proconnect_post_logout_redirect_uris | join('##') }}"
+      id.token.signed.response.alg: RS256
+      user.info.response.signature.alg: RS256
+    default_client_scopes: *default_scopes
+    protocol_mappers:
+      # given_name <- firstName (<- givenName AD)
+      - name: given_name
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: firstName
+          claim.name: given_name
+          jsonType.label: String
+          id.token.claim: "false"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+      # usual_name <- lastName (<- sn AD)
+      - name: usual_name
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: lastName
+          claim.name: usual_name
+          jsonType.label: String
+          id.token.claim: "false"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+      # uid <- username (<- sAMAccountName AD)
+      - name: uid
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: username
+          claim.name: uid
+          jsonType.label: String
+          id.token.claim: "false"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+      # siret : valeur fixe (SIRET organisation, 00000000000000)
+      - name: siret
+        protocol: openid-connect
+        protocolMapper: oidc-hardcoded-claim-mapper
+        config:
+          claim.name: siret
+          claim.value: "{{ pomeguac_siret }}"
+          jsonType.label: String
+          id.token.claim: "false"
+          access.token.claim: "false"
+          userinfo.token.claim: "true"
+
+# =============================================================================
+# Federation LDAP
+# =============================================================================
+# Configurer keycloak_ldap pour activer la federation.
+# Pour AD : vendor=ad, uuid_attribute=objectGUID, username_attribute=sAMAccountName,
+#            rdn_attribute=cn, user_object_classes=person,organizationalPerson,user,
+#            group_object_classes=group
+
+# Clients de services retirés du dépôt, encore présents dans le realm :
+# désactivés à chaque passage, jamais supprimés. LinShare abandonné
+# (valeurs retirées le 12/11/2026) ; rustguac remplacé par le navigateur
+# confiné sur la même VM.
+keycloak_clients_retired:
+  - linshare
+  - rustguac
+
+keycloak_ldap:
+  name: "{{ ldap_federation_name | default('ldap') }}"
+  connection_url: "{{ ldap_connection_url | default('ldap://ldap:389') }}"
+  bind_dn: "{{ ldap_bind_dn | default('cn=admin,dc=poc,dc=local') }}"
+  bind_password: "{{ vault_ldap_bind_password | default('admin123') }}"
+  users_dn: "{{ ldap_users_dn | default('ou=users,dc=poc,dc=local') }}"
+  groups_dn: "{{ ldap_groups_dn | default('ou=groups,dc=poc,dc=local') }}"
+  vendor: "{{ ldap_vendor | default('other') }}"
+  edit_mode: READ_ONLY
+  uuid_attribute: "{{ ldap_uuid_attribute | default('entryUUID') }}"
+  username_attribute: "{{ ldap_username_attribute | default('uid') }}"
+  rdn_attribute: "{{ ldap_rdn_attribute | default('uid') }}"
+  user_object_classes: "{{ ldap_user_object_classes | default('inetOrgPerson, posixAccount') }}"
+  group_object_classes: "{{ ldap_group_object_classes | default('groupOfNames') }}"
+  membership_attribute: "{{ ldap_membership_attribute | default('member') }}"
+
+# Synchroniser les utilisateurs apres creation de la federation
+keycloak_ldap_sync: true
+
+# Activer la configuration LDAP (false par defaut)
+keycloak_configure_ldap: false
+
+# =============================================================================
+# Comptes de service (API uniquement, jamais de connexion interactive)
+# =============================================================================
+# Mot de passe engendre UNE FOIS dans OpenBao (secret/data/apps/keycloak-service-accounts,
+# cle = username), jamais dans secrets.yml — meme mecanique que
+# pomeguac_privacyidea/tasks/secrets.yml. Cf. tasks/service_accounts.yml.
+#
+# svc-privacyidea-resolver : compte du resolveur "keycloakresolver" de
+# privacyIDEA (role pomeguac_privacyidea) — resout les utilisateurs RADIUS
+# depuis Keycloak au lieu d'un annuaire separe. Role EXPLICITEMENT limite a
+# la lecture (view-users, query-users), jamais manage-users : ce compte ne
+# doit jamais pouvoir modifier un utilisateur, seulement le lire.
+keycloak_service_accounts:
+  - username: svc-privacyidea-resolver
+    email: "svc-privacyidea-resolver@{{ pomeguac_domain }}"
+    first_name: privacyIDEA
+    last_name: Resolver
+    client_roles:
+      - client_id: realm-management
+        roles:
+          - name: view-users
+          - name: query-users
+
+# =============================================================================
+# Utilisateurs de test (POC uniquement)
+# =============================================================================
+
+keycloak_test_users:
+  - username: admin-infra
+    password: poc-admin-123
+    email: admin-infra@poc.local
+    first_name: Admin
+    last_name: Infra
+    groups:
+      - "{{ pomeguac_groups.portal_admin }}"
+  - username: admin-std
+    password: poc-std-123
+    email: admin-std@poc.local
+    first_name: Admin
+    last_name: Standard
+    groups:
+      - "{{ pomeguac_groups.portal_user }}"
+  - username: user-test
+    password: poc-user-123
+    email: user-test@poc.local
+    first_name: User
+    last_name: Test
+    groups:
+      - "{{ pomeguac_groups.portal_user }}"

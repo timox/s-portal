@@ -1,0 +1,39 @@
+---
+# pomeguac_config — project checkout, .env generation, and service deployment
+#
+# Tags:
+#   prep   : checkout + secrets + .env (prerequis pour toute VM hebergeant
+#            un service pomeguac, ex. satellite Guacamole sur .86)
+#   deploy : prep ci-dessus + rendu des donnees portail + recreate
+#            credentials-api (reserve aux VMs core qui l'hebergent)
+
+- name: Include portal roles validation tasks
+  ansible.builtin.include_tasks: portal_roles.yml
+  tags:
+    - prep
+    - deploy
+
+- name: Include project checkout tasks
+  ansible.builtin.include_tasks: checkout.yml
+  tags:
+    - prep
+    - deploy
+
+- name: Include secret generation tasks
+  ansible.builtin.include_tasks: secrets.yml
+  tags:
+    - prep
+    - deploy
+
+- name: Include .env generation tasks
+  ansible.builtin.include_tasks: env.yml
+  tags:
+    - prep
+    - deploy
+
+- name: Include service deployment tasks
+  ansible.builtin.include_tasks: deploy.yml
+  when: not (pomeguac_config_satellite_mode | default(false) | bool)
+  tags:
+    - deploy
+
