@@ -1,0 +1,12 @@
+---
+dependencies: []
+
+galaxy_info:
+  role_name: pomeguac_guacamole_filetransfer_ext
+  author: pomeguac
+  description: >-
+    Deploie l'extension Guacamole "Secure File Transfer" (depot staging scanne
+    AV -> drive). Fetch JAR (build local dist/ ou GitHub release) vers
+    /data/guacamole/extensions/ + restart guacamole-web.
+  license: MIT
+  min_ansible_version: "2.14"

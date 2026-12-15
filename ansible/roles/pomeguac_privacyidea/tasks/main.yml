@@ -1,0 +1,54 @@
+---
+# =============================================================================
+# pomeguac_privacyidea — aiguillage
+# =============================================================================
+# Conditionne a pomeguac_deploy_privacyidea. A false, le role ne fait rien —
+# meme convention que les autres roles optionnels.
+#
+# Ordre imposé : les secrets existent dans le coffre AVANT d'etre materialises,
+# et les fichiers existent AVANT que compose ne les monte. Un secret manquant
+# ferait demarrer privacyIDEA avec des jetons indechiffrables, sans erreur
+# parlante.
+# =============================================================================
+
+- name: privacyIDEA | Deploiement desactive
+  ansible.builtin.debug:
+    msg: >-
+      privacyIDEA n'est pas deploye — poser pomeguac_deploy_privacyidea: true
+      pour l'activer.
+  when: not pomeguac_deploy_privacyidea | bool
+  tags: [privacyidea]
+
+- name: privacyIDEA | Repertoires persistants
+  ansible.builtin.include_tasks: directories.yml
+  when: pomeguac_deploy_privacyidea | bool
+  tags: [privacyidea]
+
+- name: privacyIDEA | Secrets — engendres une fois dans OpenBao
+  ansible.builtin.include_tasks: secrets.yml
+  when: pomeguac_deploy_privacyidea | bool
+  tags: [privacyidea, privacyidea-secrets]
+
+- name: privacyIDEA | Secrets — materialises en fichiers sur la cible
+  ansible.builtin.include_tasks: materialize_secrets.yml
+  when: pomeguac_deploy_privacyidea | bool
+  tags: [privacyidea, privacyidea-secrets]
+
+- name: privacyIDEA | Deploiement de la pile
+  ansible.builtin.include_tasks: deploy.yml
+  when: pomeguac_deploy_privacyidea | bool
+  tags: [privacyidea, privacyidea-deploy]
+
+# Resolveur LDAP (AD) + realm RADIUS. Necessite privacyIDEA deja demarre
+# (appels a son API admin) — tag dedie, ne tourne pas dans le run par defaut
+# de deploy-privacyidea.yml : cf. roles/pomeguac_privacyidea/tasks/ldap_resolver.yml
+- name: privacyIDEA | Resolveur LDAP et realm RADIUS
+  ansible.builtin.include_tasks: ldap_resolver.yml
+  when: pomeguac_deploy_privacyidea | bool
+  tags: [never, privacyidea-resolver]
+
+# Opt-in strict : tag `never`, ne tourne que sur --tags privacyidea-reset
+# explicite. Cf. tasks/reset.yml.
+- name: privacyIDEA | RESET (PoC uniquement)
+  ansible.builtin.include_tasks: reset.yml
+  tags: [never, privacyidea-reset]

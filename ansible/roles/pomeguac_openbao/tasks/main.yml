@@ -1,0 +1,53 @@
+---
+# =============================================================================
+# pomeguac_openbao — task router
+#
+# Deployment is conditional on pomeguac_deploy_openbao.
+# When false this role is a no-op, consistent with other optional service
+# roles in the pomeguac project (e.g. pomeguac_oidcwarden).
+# =============================================================================
+
+- name: Skip openbao deployment (pomeguac_deploy_openbao is false)
+  ansible.builtin.debug:
+    msg: "openbao deployment is disabled — set pomeguac_deploy_openbao: true to enable"
+  when: not pomeguac_deploy_openbao | bool
+  tags:
+    - openbao
+
+- name: Create openbao host directories
+  ansible.builtin.include_tasks: directories.yml
+  when: pomeguac_deploy_openbao | bool
+  tags:
+    - openbao
+
+- name: Render openbao HCL configuration
+  ansible.builtin.include_tasks: config.yml
+  when: pomeguac_deploy_openbao | bool
+  tags:
+    - openbao
+
+- name: Deploy openbao service
+  ansible.builtin.include_tasks: deploy.yml
+  when: pomeguac_deploy_openbao | bool
+  tags:
+    - openbao
+
+- name: Provision the dns-reader AppRole (needs BAO_TOKEN, run with --tags openbao_dns)
+  ansible.builtin.include_tasks: approle-dns.yml
+  # `never` ne suffit pas : les tags `openbao` et `deploy` du role sont herites et le declencheraient.
+  when:
+    - pomeguac_deploy_openbao | bool
+    - "'openbao_dns' in ansible_run_tags"
+  tags:
+    - never
+    - openbao_dns
+
+- name: Provision the acme-eab AppRole (needs BAO_TOKEN, run with --tags openbao_acme)
+  ansible.builtin.include_tasks: approle-acme.yml
+  # `never` ne suffit pas : les tags `openbao` et `deploy` du role sont herites et le declencheraient.
+  when:
+    - pomeguac_deploy_openbao | bool
+    - "'openbao_acme' in ansible_run_tags"
+  tags:
+    - never
+    - openbao_acme

@@ -1,0 +1,152 @@
+---
+# =============================================================================
+# Keycloak - Federation LDAP
+# Remplace : environments/prod/keycloak/scripts/setup-ldap-federation.sh
+#
+# Utilise keycloak_component pour creer le UserStorageProvider LDAP
+# et les mappers associes (email, firstName, lastName, username, groups).
+# =============================================================================
+
+- name: "Keycloak LDAP | Creer la federation LDAP '{{ keycloak_ldap.name }}'"
+  community.general.keycloak_component:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    name: "{{ keycloak_ldap.name }}"
+    provider_id: ldap
+    provider_type: org.keycloak.storage.UserStorageProvider
+    config:
+      enabled: ["true"]
+      priority: ["{{ keycloak_ldap.priority | default(0) }}"]
+      importEnabled: ["true"]
+      editMode: ["{{ keycloak_ldap.edit_mode | default('READ_ONLY') }}"]
+      syncRegistrations: ["false"]
+      vendor: ["{{ keycloak_ldap.vendor | default('other') }}"]
+      connectionUrl: ["{{ keycloak_ldap.connection_url }}"]
+      bindDn: ["{{ keycloak_ldap.bind_dn }}"]
+      bindCredential: ["{{ keycloak_ldap.bind_password }}"]
+      usersDn: ["{{ keycloak_ldap.users_dn }}"]
+      authType: ["simple"]
+      searchScope: ["1"]
+      useTruststoreSpi: ["ldapsOnly"]
+      connectionPooling: ["true"]
+      pagination: ["true"]
+      batchSizeForSync: ["1000"]
+      fullSyncPeriod: ["-1"]
+      changedSyncPeriod: ["-1"]
+      usernameLDAPAttribute: ["{{ keycloak_ldap.username_attribute | default('uid') }}"]
+      rdnLDAPAttribute: ["{{ keycloak_ldap.rdn_attribute | default('uid') }}"]
+      uuidLDAPAttribute: ["{{ keycloak_ldap.uuid_attribute | default('entryUUID') }}"]
+      userObjectClasses: ["{{ keycloak_ldap.user_object_classes | default('inetOrgPerson, posixAccount') }}"]
+    state: present
+  register: _ldap_component
+  tags:
+    - keycloak-ldap
+
+# --- Mappers d'attributs utilisateur ---
+
+- name: "Keycloak LDAP | Creer les mappers d'attributs"
+  community.general.keycloak_component:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    name: "{{ item.name }}"
+    parent_id: "{{ _ldap_component.end_state.id }}"
+    provider_id: user-attribute-ldap-mapper
+    provider_type: org.keycloak.storage.ldap.mappers.LDAPStorageMapper
+    config:
+      ldap.attribute: ["{{ item.ldap_attr }}"]
+      user.model.attribute: ["{{ item.model_attr }}"]
+      read.only: ["{{ item.read_only | default('true') }}"]
+      always.read.value.from.ldap: ["{{ item.always_read | default('true') }}"]
+      is.mandatory.in.ldap: ["{{ item.mandatory | default('false') }}"]
+    state: present
+  loop:
+    - { name: "email",      ldap_attr: "mail",      model_attr: "email",     mandatory: "true" }
+    - { name: "first name", ldap_attr: "givenName",  model_attr: "firstName" }
+    - { name: "last name",  ldap_attr: "sn",         model_attr: "lastName",  mandatory: "true" }
+    - { name: "department", ldap_attr: "department", model_attr: "department" }
+    - { name: "username",   ldap_attr: "{{ keycloak_ldap.username_attribute | default('uid') }}", model_attr: "username", mandatory: "true" }
+  loop_control:
+    label: "{{ item.name }}"
+  tags:
+    - keycloak-ldap
+
+# --- Mapper de groupes LDAP ---
+
+- name: "Keycloak LDAP | Creer le mapper de groupes"
+  community.general.keycloak_component:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    name: "group-ldap-mapper"
+    parent_id: "{{ _ldap_component.end_state.id }}"
+    provider_id: group-ldap-mapper
+    provider_type: org.keycloak.storage.ldap.mappers.LDAPStorageMapper
+    config:
+      groups.dn: ["{{ keycloak_ldap.groups_dn }}"]
+      group.name.ldap.attribute: ["cn"]
+      group.object.classes: ["{{ keycloak_ldap.group_object_classes | default('groupOfNames') }}"]
+      preserve.group.inheritance: ["false"]
+      membership.ldap.attribute: ["{{ keycloak_ldap.membership_attribute | default('member') }}"]
+      membership.attribute.type: ["DN"]
+      membership.user.ldap.attribute: ["{{ keycloak_ldap.username_attribute | default('uid') }}"]
+      groups.ldap.filter: [""]
+      mode: ["READ_ONLY"]
+      user.roles.retrieve.strategy: ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"]
+      memberof.ldap.attribute: ["memberOf"]
+      ignore.missing.groups: ["false"]
+      drop.non.existing.groups.during.sync: ["false"]
+    state: present
+  tags:
+    - keycloak-ldap
+
+# --- Synchronisation initiale ---
+
+- name: "Keycloak LDAP | Obtenir token pour sync"
+  ansible.builtin.uri:
+    url: "{{ keycloak_auth_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: password
+      client_id: admin-cli
+      username: "{{ keycloak_admin_user }}"
+      password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+  register: _ldap_auth
+  when: keycloak_ldap_sync | default(true) | bool
+  tags:
+    - keycloak-ldap
+
+- name: "Keycloak LDAP | Lancer la synchronisation des utilisateurs"
+  ansible.builtin.uri:
+    url: "{{ keycloak_auth_url }}/admin/realms/{{ keycloak_realm_name }}/user-storage/{{ _ldap_component.end_state.id }}/sync?action=triggerFullSync"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _ldap_auth.json.access_token }}"
+    validate_certs: false
+    status_code: [200]
+  register: _ldap_sync
+  when: keycloak_ldap_sync | default(true) | bool
+  tags:
+    - keycloak-ldap
+
+- name: "Keycloak LDAP | Resultat synchronisation"
+  ansible.builtin.debug:
+    msg: "LDAP sync : {{ _ldap_sync.json.added | default(0) }} ajoutes, {{ _ldap_sync.json.updated | default(0) }} mis a jour, {{ _ldap_sync.json.failed | default(0) }} echecs"
+  when: _ldap_sync is not skipped
+  tags:
+    - keycloak-ldap

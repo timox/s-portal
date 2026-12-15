@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# Keycloak - Creation des utilisateurs de test
+# Remplace : environments/prod/keycloak/scripts/setup-test-users.sh
+# =============================================================================
+
+- name: "Keycloak test users | Creer les utilisateurs de test"
+  community.general.keycloak_user:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    username: "{{ item.username }}"
+    email: "{{ item.email }}"
+    email_verified: true
+    enabled: true
+    first_name: "{{ item.first_name | default(item.username) }}"
+    last_name: "{{ item.last_name | default('POC') }}"
+    credentials:
+      - type: password
+        value: "{{ item.password }}"
+        temporary: false
+    groups: "{{ item.groups | default([]) }}"
+    state: present
+  loop: "{{ keycloak_test_users }}"
+  loop_control:
+    label: "{{ item.username }}"
+  no_log: true
+  tags:
+    - keycloak-test-users

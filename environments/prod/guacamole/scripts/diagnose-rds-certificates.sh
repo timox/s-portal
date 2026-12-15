@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/diagnose-rds-certificates.sh

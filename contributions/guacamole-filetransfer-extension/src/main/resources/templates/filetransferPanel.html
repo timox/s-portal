@@ -1,0 +1,137 @@
+<!-- Panneau lateral Secure File Transfer -->
+<div class="filetransfer-panel" ng-class="{'filetransfer-panel-visible': panelVisible}">
+
+    <!-- En-tete du panneau -->
+    <div class="filetransfer-panel-header">
+        <h3 class="filetransfer-panel-title">
+            {{ 'FILETRANSFER.TITLE' | translate }}
+        </h3>
+        <button class="filetransfer-btn filetransfer-btn-close" ng-click="togglePanel()">
+            &times;
+        </button>
+    </div>
+
+    <!-- Zone de contenu -->
+    <div class="filetransfer-panel-content"
+         filetransfer-drag-drop="onFileDrop(files)">
+
+        <!-- Erreur -->
+        <div class="filetransfer-error" ng-if="errorMessage">
+            {{ errorMessage | translate }}
+        </div>
+
+        <!-- Avertissement quarantaine : affiche UNIQUEMENT si un fichier infecte -->
+        <div class="filetransfer-quarantine-warning" ng-if="hasInfected()">
+            <span class="ftq-icon">&#9888;</span>
+            <span ng-if="infectedCount() === 1">{{ 'FILETRANSFER.QUARANTINE_WARNING_ONE' | translate }}</span>
+            <span ng-if="infectedCount() > 1">{{ infectedCount() }} {{ 'FILETRANSFER.QUARANTINE_WARNING_MANY' | translate }}</span>
+        </div>
+
+        <!-- Barre de progression upload -->
+        <div class="filetransfer-upload-progress" ng-if="uploading">
+            <div class="filetransfer-upload-info">
+                <span class="filetransfer-upload-filename">{{ uploadFileName }}</span>
+                <span class="filetransfer-upload-percent">{{ uploadProgress }}%</span>
+            </div>
+            <div class="filetransfer-progress-bar">
+                <div class="filetransfer-progress-fill"
+                     ng-style="{'width': uploadProgress + '%'}"></div>
+            </div>
+        </div>
+
+        <!-- Zone de drop + bouton upload -->
+        <div class="filetransfer-upload-zone">
+            <input type="file" id="filetransfer-file-input" multiple
+                   style="display:none"
+                   onchange="angular.element(this).scope().onFileSelected(this.files)">
+            <button class="filetransfer-btn filetransfer-btn-upload" ng-click="triggerFileInput()">
+                {{ 'FILETRANSFER.UPLOAD_BUTTON' | translate }}
+            </button>
+            <span class="filetransfer-upload-hint">
+                {{ 'FILETRANSFER.DROP_HINT' | translate }}
+            </span>
+        </div>
+
+        <!-- Bouton rafraichir -->
+        <div class="filetransfer-toolbar-actions">
+            <button class="filetransfer-btn filetransfer-btn-refresh"
+                    ng-click="refresh()"
+                    ng-disabled="loading">
+                &#8635; {{ 'FILETRANSFER.REFRESH' | translate }}
+            </button>
+        </div>
+
+        <!-- Chargement -->
+        <div class="filetransfer-loading" ng-if="loading">
+            <div class="filetransfer-spinner"></div>
+            <span>{{ 'FILETRANSFER.LOADING' | translate }}</span>
+        </div>
+
+        <!-- Liste vide -->
+        <div class="filetransfer-empty" ng-if="!loading && files.length === 0">
+            {{ 'FILETRANSFER.NO_FILES' | translate }}
+        </div>
+
+        <!-- Liste des fichiers -->
+        <div class="filetransfer-file-list" ng-if="!loading">
+            <div class="filetransfer-file-item"
+                 ng-class="{'ft-pending': f.status === 'PENDING',
+                            'ft-infected': f.status === 'INFECTED',
+                            'ft-clean': f.status === 'CLEAN'}"
+                 ng-repeat="f in files track by f.name">
+                <div class="filetransfer-file-status"
+                     title="{{ ('FILETRANSFER.STATUS_' + f.status) | translate }}">
+                    <span class="ft-spinner" ng-if="f.status === 'PENDING'"></span>
+                    <span ng-if="f.status !== 'PENDING'">{{ statusBadge(f.status) }}</span>
+                </div>
+                <div class="filetransfer-file-info">
+                    <div class="filetransfer-file-name" title="{{f.name}}">{{f.name}}</div>
+                    <div class="filetransfer-file-meta">
+                        <span class="filetransfer-file-size">{{formatSize(f.size)}}</span>
+                        <span class="filetransfer-file-date">{{f.mtime | date:'dd/MM/yyyy HH:mm'}}</span>
+                    </div>
+                    <!-- Libelle d'etat lisible (scan en cours / sain / infecte) -->
+                    <div class="filetransfer-file-statuslabel ft-status-{{ f.status | lowercase }}">
+                        {{ ('FILETRANSFER.STATUS_' + f.status) | translate }}
+                    </div>
+                </div>
+                <div class="filetransfer-file-actions">
+                    <!-- Telechargement : seulement quand le fichier est libere (CLEAN) -->
+                    <button class="filetransfer-btn filetransfer-btn-download"
+                            ng-if="f.status === 'CLEAN'"
+                            ng-click="downloadFile(f)"
+                            title="{{ 'FILETRANSFER.ACTION_DOWNLOAD' | translate }}">
+                        &#11015;
+                    </button>
+                    <!-- Suppression : pas sur un fichier infecte (quarantaine = admin) -->
+                    <button class="filetransfer-btn filetransfer-btn-delete"
+                            ng-if="isDeletable(f)"
+                            ng-click="confirmDelete(f)"
+                            title="{{ 'FILETRANSFER.ACTION_DELETE' | translate }}">
+                        &#128465;
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dialogue de suppression -->
+    <div class="filetransfer-dialog-overlay" ng-if="deleteDialogVisible">
+        <div class="filetransfer-dialog">
+            <h4>{{ 'FILETRANSFER.DELETE_TITLE' | translate }}</h4>
+            <p>{{ 'FILETRANSFER.DELETE_CONFIRM' | translate }}</p>
+
+            <div class="filetransfer-dialog-actions">
+                <button class="filetransfer-btn filetransfer-btn-cancel"
+                        ng-click="cancelDelete()">
+                    {{ 'FILETRANSFER.CANCEL' | translate }}
+                </button>
+                <button class="filetransfer-btn filetransfer-btn-danger"
+                        ng-click="executeDelete()">
+                    {{ 'FILETRANSFER.DELETE_BUTTON' | translate }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>

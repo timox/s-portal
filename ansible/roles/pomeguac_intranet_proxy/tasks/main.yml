@@ -1,0 +1,24 @@
+---
+# Deux proxysites INDEPENDANTS portés par ce rôle (même image, un conteneur
+# chacun, séparés le 2026-08-01) :
+#   - intranet-proxy  <- pomeguac_deploy_intranet_proxy  (profil compose "intranet")
+#   - pharmsap-proxy  <- pomeguac_deploy_pharmsap        (profil compose "pharmsap")
+#   - crplus-proxy    <- pomeguac_deploy_crplus          (profil compose "crplus")
+- name: Compute active proxysite profiles
+  ansible.builtin.set_fact:
+    pomeguac_intranet_proxy_profiles: >-
+      {{ (['intranet'] if pomeguac_deploy_intranet_proxy | bool else [])
+       + (['pharmsap'] if pomeguac_deploy_pharmsap | default(false) | bool else [])
+       + (['crplus'] if pomeguac_deploy_crplus | default(false) | bool else []) }}
+
+- name: Skip proxysites deployment
+  ansible.builtin.debug:
+    msg: "Proxysites disabled — set pomeguac_deploy_intranet_proxy, pomeguac_deploy_pharmsap ou pomeguac_deploy_crplus: true to enable"
+  when: pomeguac_intranet_proxy_profiles | length == 0
+
+- name: Deploy proxysites (intranet / pharmsap / crplus)
+  ansible.builtin.include_tasks: "{{ item }}"
+  loop:
+    - config.yml
+    - deploy.yml
+  when: pomeguac_intranet_proxy_profiles | length > 0

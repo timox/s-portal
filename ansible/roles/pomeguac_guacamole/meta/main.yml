@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: pomeguac_guacamole
+  author: pomeguac
+  description: >
+    Deploy the Apache Guacamole bastion (RDP/SSH/VNC) for pomeguac using
+    docker compose v2. Creates required data directories, renders
+    guacamole.properties with OIDC configuration, and starts the service.
+    Controlled by the pomeguac_deploy_guacamole feature flag.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+
+dependencies: []

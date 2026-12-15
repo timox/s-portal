@@ -1,0 +1,179 @@
+# =============================================================================
+# Dependabot — maintien automatique des dependances
+# =============================================================================
+# Doc : https://docs.github.com/code-security/dependabot/dependabot-version-updates
+#
+# Creation automatique de PR quand une version plus recente est disponible :
+#   - GitHub Actions : workflows .github/workflows/*.yml (pinning a jour)
+#   - Python          : requirements.txt (credentials-api Flask + deps)
+#   - npm             : package.json (portal front, outillage lint)
+#   - Docker          : images base FROM dans les Dockerfiles
+#
+# Regles :
+#   - Reviewer auto : @timox
+#   - Labels "dependencies" + "ci" / "python" / "npm" / "docker" selon ecosystem
+#   - Schedule hebdomadaire (lundi 08h Europe/Paris)
+#   - Grouper les MAJ patch pour limiter le bruit
+# =============================================================================
+
+version: 2
+
+updates:
+  # -------------------------------------------------------------------------
+  # GitHub Actions (workflows .yml)
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "ci"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # Les bumps majeurs des Actions (docker/login-action v3->v4 etc) peuvent
+    # introduire des breaking changes d'inputs. Gel auto -> bump manuel apres
+    # lecture du changelog upstream.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
+  # -------------------------------------------------------------------------
+  # Python — credentials-api (Flask, cryptography, psycopg, requests…)
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "pip"
+    directory: "/environments/prod/credentials-api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "python"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "deps(credentials-api)"
+      include: "scope"
+    groups:
+      python-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    # Ignorer les majeures : a valider manuellement (risque breaking change)
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
+  # -------------------------------------------------------------------------
+  # npm — portal (front, outillage dev : lint eslint/babel). portal-api (Node)
+  # a ete absorbe par credentials-api (Flask/Python) ; /environments/prod/portal/api
+  # n'existe plus, le package.json vit desormais a la racine de portal/.
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "npm"
+    directory: "/environments/prod/portal"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "npm"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "deps(portal-front)"
+      include: "scope"
+    groups:
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
+  # -------------------------------------------------------------------------
+  # Docker — images base dans les Dockerfiles custom
+  # -------------------------------------------------------------------------
+  - package-ecosystem: "docker"
+    directory: "/environments/prod/credentials-api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "docker"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "deps(docker)"
+    # Python 3.12/3.13 peut casser cryptography/psycopg (ABI C). Stay on 3.11.
+    ignore:
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  - package-ecosystem: "docker"
+    directory: "/environments/prod/portal/api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "docker"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "deps(docker)"
+    # Node 20/22 LTS dispo mais valider avant : bump manuel.
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
+
+  - package-ecosystem: "docker"
+    directory: "/environments/prod/guacamole"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "Europe/Paris"
+    labels:
+      - "dependencies"
+      - "docker"
+    reviewers:
+      - "timox"
+    commit-message:
+      prefix: "deps(docker)"
+    # IMPORTANT : Guacamole 1.6.x utilise javax.servlet (pas jakarta.servlet).
+    # Tomcat 10+ a migre vers jakarta.* -> incompatible. Bloquer Tomcat 9.x.
+    # Meme contrainte pour debian (bookworm -> trixie peut casser libraries guacd).
+    ignore:
+      - dependency-name: "tomcat"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "debian"
+        update-types:
+          - "version-update:semver-major"

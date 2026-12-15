@@ -1,0 +1,158 @@
+# Docker Compose - Guacamole Bastion RDP/SSH
+# Intégré via oauth2-proxy pour authentification OIDC
+
+services:
+  guacamole-db:
+    image: postgres:${POSTGRES_VERSION:-15.10-alpine}
+    container_name: guacamole-postgres
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql.log
+      - -c
+      - log_rotation_age=1d
+      - -c
+      - log_rotation_size=50MB
+      - -c
+      - log_truncate_on_rotation=on
+    environment:
+      POSTGRES_DB: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: ${GUACAMOLE_DB_PASSWORD}
+    volumes:
+      - /data/guacamole/postgres:/var/lib/postgresql/data
+      - /data/logs/postgres:/var/log/postgresql
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guacamole_user -d guacamole_db"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  guacamole-daemon:
+    # guacd compile WITH_GSSAPI : notre build, pas une image amont.
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-daemon:${POMEGUAC_IMAGE_TAG}
+    container_name: guacamole-daemon
+    # network_mode: host permet à guacd d'accéder au réseau local pour RDP/SSH/VNC
+    network_mode: host
+    environment:
+      GUACD_LOG_LEVEL: ${GUACD_LOG_LEVEL:-debug}
+      # Kerberos : requis pour les comptes "Protected Users" (NTLM interdit -> NLA
+      # Kerberos obligatoire). L'entrypoint genere /etc/krb5.conf depuis ces vars.
+      KRB5_REALM: ${KRB5_REALM:-}
+      KRB5_KDCS: ${KRB5_KDCS:-}
+    volumes:
+      - /data/guacamole/drive:/drive:rw
+      - ${GUACAMOLE_RECORDING_HOST_PATH:-/data/guacamole/record}:${GUACAMOLE_RECORDING_CONTAINER_PATH:-/record}:rw
+      - ./guacd.conf:/etc/guacamole/guacd.conf:ro
+      # ATTENTION : monter sur le VRAI entrypoint de l'image (ENTRYPOINT du Dockerfile
+      # = /opt/guacamole/bin/guacd-entrypoint.sh). L'ancien chemin /opt/guacd/bin/
+      # etait mort -> le fichier etait monte mais jamais execute.
+      - ./guacd-entrypoint.sh:/opt/guacamole/bin/guacd-entrypoint.sh:ro
+      # Certificats CA pour RDS Gateway (fichiers .crt)
+      - /data/guacamole/ca-certs:/usr/local/share/ca-certificates/custom:ro
+      - /data/logs/guacd:/var/log/guacd
+    restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      # NE PAS faire de probe TCP nu sur 4822 : guacd part en boucle CPU
+      # 100% si une connexion ferme en plein handshake (cf bug
+      # https://issues.apache.org/jira/browse/GUACAMOLE-1837 et
+      # https://issues.apache.org/jira/browse/GUACAMOLE-1929). On verifie
+      # juste que le process est vivant via son PID file.
+      test: ["CMD-SHELL", "kill -0 $(cat /run/guacd/guacd.pid 2>/dev/null) 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  guacamole-web:
+    # Image publiee par .github/workflows/build.yml puis promue par release.yml.
+    # Auth : pomeguac_common/tasks/ghcr_login.yml (docker login ghcr.io).
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-web:${POMEGUAC_IMAGE_TAG}
+    container_name: guacamole-web
+    ports:
+      - "${GUACAMOLE_HTTP_PORT:-8081}:8080"
+      - "${GUACAMOLE_HTTPS_PORT:-8443}:8443"
+      - "${GUACAMOLE_JMX_PORT:-9090}:9090"
+    # guacd en mode host: utiliser l'IP gateway Docker pour l'atteindre
+    extra_hosts:
+      - "guacamole-daemon:host-gateway"
+    environment:
+      GUACD_HOSTNAME: guacamole-daemon
+      POSTGRES_HOSTNAME: guacamole-db
+      POSTGRES_DATABASE: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: ${GUACAMOLE_DB_PASSWORD}
+      # JMX pour supervision (Zabbix, Prometheus jmx_exporter, VisualVM) : TLS sur
+      # le registre et sur la connexion, mot de passe obligatoire. Fichiers dans
+      # /data/guacamole/jmx, poses par roles/pomeguac_guacamole (tasks/jmx.yml) et,
+      # pour le keystore, par pomeguac_acme_client au renouvellement. Keystore
+      # absent ou illisible = la JVM refuse de demarrer : echec visible.
+      CATALINA_OPTS: >-
+        -Dcom.sun.management.jmxremote
+        -Dcom.sun.management.jmxremote.port=9090
+        -Dcom.sun.management.jmxremote.rmi.port=9090
+        -Dcom.sun.management.jmxremote.ssl=true
+        -Dcom.sun.management.jmxremote.registry.ssl=true
+        -Dcom.sun.management.jmxremote.ssl.config.file=/jmx/ssl.properties
+        -Dcom.sun.management.jmxremote.authenticate=true
+        -Dcom.sun.management.jmxremote.password.file=/jmx/jmxremote.password
+        -Dcom.sun.management.jmxremote.access.file=/jmx/jmxremote.access
+        -Dcom.sun.management.jmxremote.local.only=false
+        -Djava.rmi.server.hostname=${GUACAMOLE_JMX_HOST:?}
+    volumes:
+      - /data/guacamole/extensions:/opt/guacamole/extensions-extra:ro
+      # Driver PostgreSQL inclus dans l'image Docker (voir Dockerfile.guacamole)
+      # Ne pas monter /data/guacamole/lib car cela écraserait le driver JDBC
+      - /data/guacamole/guacamole.properties:/opt/guacamole/guacamole.properties:ro
+      # Extension Secure File Transfer : ecrit dans staging (rw, upload), lit
+      # quarantine (ro). drive en RW : l'extension n'y ECRIT jamais via upload
+      # (-> staging only, le scanner seul livre staging->drive), mais doit
+      # pouvoir SUPPRIMER un fichier livre depuis le panneau (sinon erreur
+      # "Read-only file system" sur DELETE).
+      - /data/guacamole/staging:/staging:rw
+      - /data/guacamole/drive:/drive:rw
+      - /data/guacamole/quarantine:/quarantine:ro
+      - /data/logs/guacamole:/var/log/guacamole
+      # Enregistrements de sessions : guacamole-web lit via history-recording-storage
+      # (recording-search-path). Meme mount que guacd (ecriture) en RO ici.
+      - ${GUACAMOLE_RECORDING_HOST_PATH:-/data/guacamole/record}:${GUACAMOLE_RECORDING_CONTAINER_PATH:-/record}:ro
+      - ./ROOT:/usr/local/tomcat/webapps/ROOT:ro
+      - ./guacamole-entrypoint.sh:/opt/guacamole-entrypoint.sh:ro
+      - ./server.xml:/usr/local/tomcat/conf/server.xml:ro
+      # Certificats (keystore PKCS12 pour TLS + CA pour OIDC)
+      - /data/certs:/certs:ro
+      # JMX : keystore, configuration TLS, mots de passe. Repertoire, pas fichiers :
+      # un docker restart relit le contenu courant (pas d'inode fige).
+      - /data/guacamole/jmx:/jmx:ro
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    depends_on:
+      guacamole-db:
+        condition: service_healthy
+      guacamole-daemon:
+        condition: service_healthy
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

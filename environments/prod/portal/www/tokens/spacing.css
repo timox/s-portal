@@ -1,0 +1,23 @@
+/* ============================================================
+   SPACING — strict scale: 4 / 8 / 12 / 16 / 24 / 32 / 48
+   Compact, professional density. Don't invent in-between values.
+   ============================================================ */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Common layout dimensions */
+  --sidebar-width: 248px;
+  --header-height: 60px;
+  --content-max:   1280px;
+
+  /* Control heights (compact) */
+  --control-sm: 28px;
+  --control-md: 34px;
+  --control-lg: 40px;
+}

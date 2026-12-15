@@ -1,0 +1,102 @@
+# =============================================================================
+# Filestash — acces web aux fichiers
+# =============================================================================
+# RENDU PAR ANSIBLE. Ne pas editer sur la cible : le prochain deploiement
+# ecrase. Source : roles/pomeguac_filestash/templates/docker-compose.yml.j2
+#
+# network_mode: host (precedent guacd) : la route de revocation du plugin de session
+# n'accepte que la boucle locale, c'est-a-dire l'agent de la VM. Avec un port Docker
+# publie, la source vue par le conteneur serait la passerelle du pont et la revocation
+# serait refusee (verifie par essai local le 26/10/2026). HTTP en clair : HAProxy
+# termine le TLS et reste la seule source autorisee vers ce port (MATRICE-FLUX, flux 82).
+# =============================================================================
+
+services:
+  filestash:
+    image: {{ pomeguac_filestash_image }}
+    container_name: filestash
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: "Europe/Paris"
+      # Servi sous un sous-chemin du portail (cf. defaults) : routes, assets et cookie de session
+      # (Path=<base>/api/) le portent.
+      FILESTASH_BASE: "{{ pomeguac_filestash_base }}"
+      # Sans mot de passe d'administration, Filestash redirige tout vers /admin/setup et
+      # laisse le premier venu le definir. Valeur dans l'inventaire (group_vars/all/secrets.yml).
+      # HASH bcrypt (pomeguac_filestash_admin_password_hash) : Filestash recopie cette valeur telle quelle dans
+      # auth.admin et la compare avec bcrypt ; un mot de passe en clair ici rendrait la connexion impossible.
+      # Les $ sont doubles : docker compose interprete $x comme une variable.
+      ADMIN_PASSWORD: "{{ pomeguac_filestash_admin_password_hash | replace('$', '$$') }}"
+      # Sas antivirus (plugin plg_security_sessionkill, airlock.go) : sans ces trois chemins le
+      # plugin laisserait passer les envois ; ils sont donc toujours poses ici.
+      AIRLOCK_STAGING: /airlock/staging
+      AIRLOCK_CLEAN: /airlock/clean
+      AIRLOCK_QUARANTINE: /airlock/quarantine
+      AIRLOCK_MAX_BYTES: "{{ pomeguac_filestash_airlock_max_bytes }}"
+      AIRLOCK_TIMEOUT_SECONDS: "{{ pomeguac_filestash_airlock_timeout_seconds }}"
+    volumes:
+      - "{{ pomeguac_filestash_data_dir }}/state:/app/data/state"
+      - "{{ pomeguac_filestash_airlock_dir }}:/airlock"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:{{ pomeguac_filestash_port }}{{ pomeguac_filestash_base }}/about"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # --- Sas antivirus : meme image, meme script et memes variables que le drive Guacamole ---
+  filestash-clamav:
+    image: clamav/clamav:{{ pomeguac_filestash_clamav_version }}
+    container_name: filestash-clamav
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    volumes:
+      # Base de signatures persistee (evite un freshclam complet a chaque deploiement).
+      - "{{ pomeguac_filestash_clamav_dir }}:/var/lib/clamav"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  filestash-scanner:
+    image: {{ pomeguac_filestash_scanner_image }}
+    container_name: filestash-scanner
+    restart: unless-stopped
+    depends_on:
+      filestash-clamav:
+        condition: service_healthy
+    networks:
+      - pomeguac-net
+    environment:
+      CLAMAV_HOST: "filestash-clamav"
+      CLAMAV_PORT: "3310"
+      STAGING_DIR: /airlock/staging
+      DRIVE_DIR: /airlock/clean
+      QUARANTINE_DIR: /airlock/quarantine
+      # Le plugin (uid du conteneur Filestash) lit puis supprime les fichiers propres.
+      DRIVE_UID: "{{ pomeguac_filestash_uid }}"
+      DRIVE_GID: "{{ pomeguac_filestash_gid }}"
+      # La zone propre n'est qu'un relais consomme aussitot : pas de second scan en egress.
+      EGRESS_ENABLED: "false"
+      POLL_INTERVAL: "{{ pomeguac_filestash_scan_poll_seconds }}"
+      SETTLE_SECONDS: "{{ pomeguac_filestash_scan_settle_seconds }}"
+      # Journal de scan dans la base Guacamole (vue "Transfert securise" du portail).
+      SCAN_DB_LOG_ENABLED: "true"
+      GUACAMOLE_DB_HOST: "{{ pomeguac_filestash_scan_db_host }}"
+      GUACAMOLE_DB_PORT: "{{ pomeguac_filestash_scan_db_port }}"
+      GUACAMOLE_DB_NAME: "{{ pomeguac_filestash_scan_db_name }}"
+      GUACAMOLE_DB_USER: "{{ pomeguac_filestash_scan_db_user }}"
+      GUACAMOLE_DB_PASSWORD: "{{ pomeguac_guacamole_db_password }}"
+    volumes:
+      - "{{ pomeguac_filestash_airlock_dir }}:/airlock"
+    # L'image de base embarque le healthcheck d'un clamd LOCAL, absent ici (client seulement).
+    healthcheck:
+      disable: true
+
+networks:
+  pomeguac-net:
+    external: true

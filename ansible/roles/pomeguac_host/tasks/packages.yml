@@ -1,0 +1,35 @@
+---
+# Install prerequisite packages
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  tags:
+    - packages
+
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name: "{{ pomeguac_host_packages }}"
+    state: present
+  tags:
+    - packages
+
+- name: Configure system file descriptor limits
+  ansible.builtin.copy:
+    dest: "{{ pomeguac_host_limits_file }}"
+    content: |
+      # Limits for pomeguac secure portal
+      * soft nofile 65536
+      * hard nofile 65536
+      * soft nproc 32768
+      * hard nproc 32768
+      docker soft nofile 1048576
+      docker hard nofile 1048576
+      docker soft nproc 1048576
+      docker hard nproc 1048576
+    owner: root
+    group: root
+    mode: "0644"
+  tags:
+    - packages

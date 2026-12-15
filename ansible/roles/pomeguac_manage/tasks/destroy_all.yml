@@ -1,0 +1,31 @@
+---
+# Détruit TOUS les services pomeguac
+# Exemple : ansible-playbook ansible/manage.yml --tags "destroy_all"
+
+- name: Display destroy_all warning
+  ansible.builtin.debug:
+    msg:
+      - "============================================================"
+      - "AVERTISSEMENT : destroy_all va supprimer TOUS les services,"
+      - "containers, volumes et données pomeguac sur {{ inventory_hostname }}."
+      - ""
+      - "Appuyez sur Ctrl+C pour annuler."
+      - "Exécution dans {{ pomeguac_manage_destroy_pause }} secondes..."
+      - "============================================================"
+
+- name: Pause before destroy_all to allow cancellation
+  ansible.builtin.pause:
+    seconds: "{{ pomeguac_manage_destroy_pause }}"
+    prompt: "Appuyez sur Ctrl+C puis 'A' pour annuler, ou attendez pour continuer"
+
+- name: "Destroy all services"
+  community.docker.docker_compose_v2:
+    project_src: "{{ item.value.project_src }}"
+    project_name: "{{ item.value.project_name }}"
+    state: absent
+    remove_volumes: true
+  become: true
+  loop: "{{ pomeguac_manage_service_map | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  failed_when: false

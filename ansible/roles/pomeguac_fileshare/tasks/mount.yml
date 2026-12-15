@@ -1,0 +1,148 @@
+---
+# =============================================================================
+# Montage CIFS — sur les VM CONSOMMATRICES (rustguac).
+# =============================================================================
+# Monte chaque //<fileshare_host>/<partage> de pomeguac_fileshare_shares au MÊME
+# chemin que sur le serveur (drive, staging, quarantine). Modèle A :
+# UN compte de service, montage statique (pas d'auth par utilisateur). uid=996
+# côté client pour que l'app (rustguac) lise ; force user 64200 côté serveur garde
+# la cohérence disque avec guacd.
+#
+# Persistance : unité systemd .mount (plus propre que fstab — statut, deps, remount
+# ciblé). Le fichier de credentials est en 0600, hors du monde.
+
+- name: Fileshare mount | Fail if password is empty
+  ansible.builtin.fail:
+    msg: >-
+      pomeguac_fileshare_password est vide. Renseignez-le dans
+      inventory/group_vars/all/secrets.yml avant de monter le partage.
+  when: (pomeguac_fileshare_password | default('')) | length == 0
+  tags:
+    - fileshare
+
+- name: Fileshare mount | Install cifs-utils
+  ansible.builtin.apt:
+    name: cifs-utils
+    state: present
+    update_cache: true
+  become: true
+  tags:
+    - fileshare
+
+# Pas de `mode` : une fois monté, le chemin EST le partage distant. Un chmod
+# viserait le serveur (refusé sur quarantine, montée en lecture seule).
+- name: Fileshare mount | Ensure mount points exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+  loop: "{{ pomeguac_fileshare_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  tags:
+    - fileshare
+
+- name: Fileshare mount | Ensure /etc/samba exists (only cifs-utils is installed, not samba)
+  ansible.builtin.file:
+    path: /etc/samba
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - fileshare
+
+# Un fichier par partage (même compte) : garde le chemin historique
+# /etc/samba/drive.cred, donc l'unité du drive ne change pas.
+- name: Fileshare mount | Write CIFS credentials files (0600)
+  ansible.builtin.copy:
+    dest: "/etc/samba/{{ item.name }}.cred"
+    content: |
+      username={{ pomeguac_fileshare_user }}
+      password={{ pomeguac_fileshare_password }}
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ pomeguac_fileshare_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  no_log: true
+  tags:
+    - fileshare
+
+# noperm : servercontainers/samba n'expose pas proprement les perms POSIX ; sans
+# unix extensions le client CIFS dérive un mode incohérent (ex: d-ws-w--wT) et
+# bloque l'uid local alors qu'il est propriétaire. noperm = le client ne fait PAS
+# de contrôle local ; c'est le SERVEUR (force user svcdrive, read only) qui borne
+# l'accès. Cohérent avec le Modèle A (isolation par dossier <login>).
+#
+# L'unité .mount doit être nommée d'après le chemin canonique (systemd-escape).
+- name: Fileshare mount | Compute systemd mount unit names
+  ansible.builtin.command: "systemd-escape --path --suffix=mount {{ item.path }}"
+  loop: "{{ pomeguac_fileshare_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _fileshare_units
+  changed_when: false
+  check_mode: false
+  tags:
+    - fileshare
+
+- name: Fileshare mount | Install systemd .mount units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.stdout | trim }}"
+    content: |
+      [Unit]
+      Description=CIFS mount of //{{ pomeguac_fileshare_host }}/{{ item.item.name }} (drive utilisateur partagé)
+      Requires=network-online.target
+      After=network-online.target
+
+      [Mount]
+      What=//{{ pomeguac_fileshare_host }}/{{ item.item.name }}
+      Where={{ item.item.path }}
+      Type=cifs
+      Options=credentials=/etc/samba/{{ item.item.name }}.cred,uid={{ pomeguac_fileshare_mount_uid }},gid={{ pomeguac_fileshare_mount_gid }},file_mode=0660,dir_mode=02770,noperm,vers=3.1.1,_netdev,nofail{{ ',ro' if item.item.ro | default(false) | bool else '' }}
+      TimeoutSec=30
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ _fileshare_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  become: true
+  register: _fileshare_unit_files
+  tags:
+    - fileshare
+
+- name: Fileshare mount | Reload systemd, enable and (re)start the mounts
+  ansible.builtin.systemd:
+    name: "{{ item.item.stdout | trim }}"
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if item.changed else 'started' }}"
+  loop: "{{ _fileshare_unit_files.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+  become: true
+  # En --check, une unité nouvelle n'est pas écrite : systemd ne la connaît pas.
+  ignore_errors: "{{ ansible_check_mode }}"
+  tags:
+    - fileshare
+
+- name: Fileshare mount | Verify the shares are mounted
+  ansible.builtin.command: "findmnt --target {{ item.path }} --types cifs"
+  loop: "{{ pomeguac_fileshare_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _fileshare_mounted
+  changed_when: false
+  failed_when: _fileshare_mounted.rc != 0
+  check_mode: false
+  ignore_errors: "{{ ansible_check_mode }}"
+  tags:
+    - fileshare

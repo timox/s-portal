@@ -1,0 +1,18 @@
+---
+# =============================================================================
+# pomeguac_bastion_guac — metadata
+# =============================================================================
+# Guacamole bastion éphémère (navigateur jetable, json-auth only)
+# Déploiement sur VM satellite .90 (groupe pomeguac_bastion_guac)
+# =============================================================================
+
+galaxy_info:
+  author: "Pomeguac Infrastructure Team"
+  description: "Lean Guacamole stack for ephemeral bastion (json-auth only, no PostgreSQL)"
+  license: "MIT"
+  min_ansible_version: "2.9"
+
+dependencies: []
+# IMPORTANT: No dependencies. Each role is explicitly included in the playbook.
+# This ensures flexibility and prevents unwanted chains (e.g., including Docker
+# when only API config is needed).

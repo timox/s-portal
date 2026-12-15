@@ -1,0 +1,26 @@
+---
+galaxy_info:
+  role_name: pomeguac_pingvin
+  author: pomeguac
+  description: >
+    Deploy pingvin-share-x (fork actif de stonith404/pingvin-share) via
+    docker compose v2, avec un ClamAV dedie. Active conditionnellement par
+    pomeguac_deploy_pingvin. Lit la configuration depuis le .env genere par
+    pomeguac_config. L'authentification OIDC est reglee via l'UI admin de
+    pingvin (/admin/config), pas par ce role.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+
+# Dependances meta minimales (principe pomeguac : chaque playbook inclut
+# explicitement les roles dont il a besoin).
+dependencies: []

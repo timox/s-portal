@@ -1,0 +1,23 @@
+# =============================================================================
+# guacamole-drive-scanner — sas antivirus du drive Guacamole
+# =============================================================================
+# Basé sur l'image clamav/clamav (Alpine) : elle fournit déjà le CLIENT
+# clamdscan. On ajoute bash + GNU find (-newermt) + GNU stat (-c %Y).
+# On OVERRIDE l'entrypoint : ce conteneur NE lance PAS clamd (c'est le rôle de
+# guacamole-clamav) — il n'utilise que clamdscan --stream vers ce dernier.
+#
+# Le scanner est AV-agnostique : scan_file() encapsule le moteur (clamdscan
+# aujourd'hui via SCAN_BACKEND=clamd ; c-icap-client/ESET demain). Voir
+# scripts/scan-airlock.sh.
+# =============================================================================
+ARG CLAMAV_IMAGE=clamav/clamav:1.4
+FROM ${CLAMAV_IMAGE}
+
+# bash + GNU find/stat ; postgresql-client (psql) pour journaliser les scans
+# dans la table filetransfer_scan_log (rapport admin centralise cote portail).
+RUN apk add --no-cache bash findutils coreutils postgresql-client
+
+COPY scripts/scan-airlock.sh /usr/local/bin/scan-airlock.sh
+RUN chmod +x /usr/local/bin/scan-airlock.sh
+
+ENTRYPOINT ["/usr/local/bin/scan-airlock.sh"]

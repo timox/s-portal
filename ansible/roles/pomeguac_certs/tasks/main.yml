@@ -1,0 +1,251 @@
+---
+# pomeguac_certs — TLS certificate deployment
+
+- name: Validate that at least one certificate source is configured
+  ansible.builtin.assert:
+    that:
+      - (pomeguac_tls_cert_src_path | length > 0) or (pomeguac_tls_cert_content | length > 0)
+    fail_msg: >
+      Set either pomeguac_tls_cert_src_path (path on controller)
+      or pomeguac_tls_cert_content (inline PEM) in vault.yml
+  when: pomeguac_tls_cert_source == 'file'
+  tags:
+    - certs
+
+- name: Validate that at least one key source is configured
+  ansible.builtin.assert:
+    that:
+      - (pomeguac_tls_key_src_path | length > 0) or (pomeguac_tls_key_content | length > 0)
+    fail_msg: >
+      Set either pomeguac_tls_key_src_path (path on controller)
+      or pomeguac_tls_key_content (inline PEM) in vault.yml
+  when: pomeguac_tls_cert_source == 'file'
+  tags:
+    - certs
+
+- name: Ensure certificate directory exists
+  ansible.builtin.file:
+    path: "{{ pomeguac_certs_dest_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - certs
+
+- name: Ensure custom-ca directory exists
+  ansible.builtin.file:
+    path: "{{ pomeguac_certs_dest_dir }}/custom-ca"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - certs
+
+- name: List running containers (consumers of the wildcard to reload)
+  ansible.builtin.command: docker ps --format "{% raw %}{{.Names}}{% endraw %}"
+  register: pomeguac_certs_running
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  tags:
+    - certs
+
+- name: Deploy wildcard certificate from controller path
+  ansible.builtin.copy:
+    src: "{{ pomeguac_tls_cert_src_path }}"
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - pomeguac_tls_cert_source == 'file'
+    - pomeguac_tls_cert_src_path | length > 0
+  notify: reload tls consumers
+  no_log: false
+  tags:
+    - certs
+
+- name: Deploy wildcard certificate from inline content
+  ansible.builtin.copy:
+    content: "{{ pomeguac_tls_cert_content }}"
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - pomeguac_tls_cert_source == 'file'
+    - pomeguac_tls_cert_src_path | length == 0
+    - pomeguac_tls_cert_content | length > 0
+  notify: reload tls consumers
+  no_log: true
+  tags:
+    - certs
+
+- name: Deploy wildcard private key from controller path
+  ansible.builtin.copy:
+    src: "{{ pomeguac_tls_key_src_path }}"
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - pomeguac_tls_cert_source == 'file'
+    - pomeguac_tls_key_src_path | length > 0
+  notify: reload tls consumers
+  no_log: true
+  tags:
+    - certs
+
+- name: Deploy wildcard private key from inline content
+  ansible.builtin.copy:
+    content: "{{ pomeguac_tls_key_content }}"
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - pomeguac_tls_cert_source == 'file'
+    - pomeguac_tls_key_src_path | length == 0
+    - pomeguac_tls_key_content | length > 0
+  notify: reload tls consumers
+  no_log: true
+  tags:
+    - certs
+
+- name: Fetch wildcard certificate from OpenBao KV
+  ansible.builtin.copy:
+    content: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get',
+         pomeguac_openbao_certs_kv_path,
+         url=pomeguac_openbao_api_addr,
+         auth_method='approle',
+         role_id=pomeguac_openbao_approle_role_id,
+         secret_id=pomeguac_openbao_approle_secret_id,
+         engine_mount_point='secret', validate_certs=false).secret.cert }}
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: pomeguac_tls_cert_source == 'openbao'
+  notify: reload tls consumers
+  no_log: true
+  tags:
+    - certs
+
+- name: Fetch wildcard private key from OpenBao KV
+  ansible.builtin.copy:
+    content: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get',
+         pomeguac_openbao_certs_kv_path,
+         url=pomeguac_openbao_api_addr,
+         auth_method='approle',
+         role_id=pomeguac_openbao_approle_role_id,
+         secret_id=pomeguac_openbao_approle_secret_id,
+         engine_mount_point='secret', validate_certs=false).secret.key }}
+    dest: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: pomeguac_tls_cert_source == 'openbao'
+  notify: reload tls consumers
+  no_log: true
+  tags:
+    - certs
+
+- name: Copy custom CA certificates to host
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ pomeguac_certs_dest_dir }}/custom-ca/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ pomeguac_custom_ca_certs }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  when: pomeguac_custom_ca_certs | length > 0
+  notify: rebuild ca bundle
+  tags:
+    - certs
+
+# Les handlers (regeneration des derives, rechargement des conteneurs) doivent
+# avoir tourne avant de controler ce que les services servent.
+- name: Apply pending reloads before verifying
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - certs
+
+- name: Stat deployed key
+  ansible.builtin.stat:
+    path: "{{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }}"
+  register: pomeguac_certs_key_stat
+  tags:
+    - certs
+
+- name: Assert certificate and key are present and the key is 0600
+  ansible.builtin.assert:
+    that:
+      - pomeguac_certs_key_stat.stat.exists
+      - pomeguac_certs_key_stat.stat.mode == "0600"
+    fail_msg: "Key {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }} missing or not 0600"
+  tags:
+    - certs
+
+# Presence ne prouve rien : un fichier peut etre perime, sans rapport avec la
+# cle, ou orphelin de sa chaine. Chaque controle echoue explicitement.
+- name: Check certificate is not expired
+  ansible.builtin.command: >-
+    openssl x509 -checkend 0 -noout
+    -in {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }}
+  changed_when: false
+  check_mode: false
+  tags:
+    - certs
+
+- name: Check certificate matches private key
+  ansible.builtin.shell: |
+    set -o pipefail
+    c=$(openssl x509 -noout -pubkey -in {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }} | sha256sum)
+    k=$(openssl pkey -pubout -in {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }} | sha256sum)
+    [ "$c" = "$k" ]
+  args:
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags:
+    - certs
+
+# La verification de la chaine contre le bundle CA vit dans pomeguac_common
+# (ca_bundle.yml), la ou le bundle est construit : sur une VM neuve, il
+# n'existe pas encore quand ce role tourne.
+
+- name: Read serial of the deployed certificate
+  ansible.builtin.command: >-
+    openssl x509 -noout -serial
+    -in {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }}
+  register: pomeguac_certs_serial
+  changed_when: false
+  check_mode: false
+  tags:
+    - certs
+
+- name: Read serial served by each running consumer
+  ansible.builtin.shell: |
+    set -o pipefail
+    openssl s_client -connect 127.0.0.1:{{ item.port }} </dev/null 2>/dev/null | openssl x509 -noout -serial
+  args:
+    executable: /bin/bash
+  register: pomeguac_certs_served
+  changed_when: false
+  check_mode: false
+  retries: 5
+  delay: 2
+  until: pomeguac_certs_served.stdout == pomeguac_certs_serial.stdout
+  failed_when: pomeguac_certs_served.stdout != pomeguac_certs_serial.stdout
+  loop: "{{ pomeguac_certs_consumers | selectattr('container', 'in', pomeguac_certs_running.stdout_lines) | list }}"
+  loop_control:
+    label: "{{ item.container }}:{{ item.port }}"
+  tags:
+    - certs

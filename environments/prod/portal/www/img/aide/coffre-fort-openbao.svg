@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 260" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arrowN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrowOk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+
+  <!-- Etape 1 : Vous -->
+  <rect x="20" y="100" width="180" height="70" rx="12" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+  <text x="110" y="130" text-anchor="middle" font-size="14" fill="#312e81">Vous cliquez sur</text>
+  <text x="110" y="148" text-anchor="middle" font-size="14" fill="#312e81">une connexion RDP</text>
+
+  <line x1="200" y1="135" x2="280" y2="135" stroke="#4f46e5" stroke-width="2.5" marker-end="url(#arrowN)"/>
+
+  <!-- Etape 2 : Coffre-fort -->
+  <rect x="285" y="95" width="220" height="80" rx="12" fill="#fffbeb" stroke="#b45309" stroke-width="1.5"/>
+  <text x="395" y="128" text-anchor="middle" font-size="20">🔒</text>
+  <text x="395" y="152" text-anchor="middle" font-size="14" fill="#78350f">Le coffre-fort OpenBao</text>
+  <text x="395" y="169" text-anchor="middle" font-size="12" fill="#92400e">fournit le mot de passe</text>
+
+  <line x1="505" y1="135" x2="585" y2="135" stroke="#16a34a" stroke-width="2.5" marker-end="url(#arrowOk)"/>
+
+  <!-- Etape 3 : Connexion ouverte -->
+  <rect x="590" y="95" width="210" height="80" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="695" y="128" text-anchor="middle" font-size="14" fill="#14532d">Votre connexion</text>
+  <text x="695" y="146" text-anchor="middle" font-size="14" fill="#14532d">s'ouvre directement</text>
+  <text x="695" y="164" text-anchor="middle" font-size="12" fill="#166534">sans ressaisir de mot de passe</text>
+
+  <text x="410" y="225" text-anchor="middle" font-size="13" fill="#6b7280">Le coffre-fort garde ce mot de passe technique en sécurité, à votre place.</text>
+</svg>

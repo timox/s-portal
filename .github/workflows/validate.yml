@@ -1,0 +1,225 @@
+# =============================================================================
+# GitHub Actions - Validate Configuration
+# =============================================================================
+# Ce workflow valide les fichiers de configuration du projet.
+#
+# VALIDATIONS:
+#   - Syntaxe des docker-compose.yml
+#   - Syntaxe des fichiers YAML
+#   - Lint des Dockerfiles
+#   - Structure des fichiers .env.example
+# =============================================================================
+
+name: Validate Configuration
+
+on:
+  # ---- triggers auto desactives (billing GHA) - workflow_dispatch uniquement ----
+  # push:
+    # branches: [main, master]
+    # paths:
+      # - '**/*.yml'
+      # - '**/*.yaml'
+      # - '**/Dockerfile*'
+      # - '**/.env.example'
+      # - '**/.env.template'
+  # pull_request:
+    # branches: [main, master]
+    # paths:
+      # - '**/*.yml'
+      # - '**/*.yaml'
+      # - '**/Dockerfile*'
+      # - '**/.env.example'
+      # - '**/.env.template'
+  # workflow_dispatch:
+  workflow_dispatch:
+jobs:
+  # ===========================================================================
+  # Validate Docker Compose Files
+  # ===========================================================================
+  validate-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup validation environment
+        run: |
+          # .env.example vit dans environments/prod/ depuis c74728d (plus a la racine).
+          if [ -f environments/prod/.env.example ]; then
+            cp environments/prod/.env.example .env
+          fi
+
+          # Add any missing variables that subprojects might need
+          cat >> .env << 'EOF'
+          KEYCLOAK_HOST=keycloak.example.com
+          KEYCLOAK_REALM=master
+          GUACAMOLE_ALLOWED_GROUP=admin
+          VAULT_ROOT_TOKEN=test
+          # Tag des 11 images du lot : OBLIGATOIRE a l'execution (${VAR:?} dans les
+          # composes, pas de fallback silencieux). Valeur factice pour la validation.
+          POMEGUAC_GITHUB_OWNER=example
+          POMEGUAC_IMAGE_TAG=validate
+          EOF
+
+          # Create dummy external networks for validation
+          docker network create portal-net 2>/dev/null || true
+          docker network create prod_apps-net 2>/dev/null || true
+          docker network create prod_auth-net 2>/dev/null || true
+          docker network create guacamole-net 2>/dev/null || true
+          docker network create auth-net 2>/dev/null || true
+
+      - name: Validate docker-compose files
+        run: |
+          echo "## Docker Compose Validation" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| File | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+
+          FAILED=0
+
+          for file in $(find . -name "docker-compose*.yml" -o -name "docker-compose*.yaml" | grep -v archive | grep -v node_modules); do
+            echo "Validating: $file"
+
+            # Skip files with 'include:' directive (requires full project context)
+            if grep -q "^include:" "$file"; then
+              echo "| $file | :fast_forward: Skipped (uses include) |" >> $GITHUB_STEP_SUMMARY
+              continue
+            fi
+
+            # Get directory of compose file to source local .env if exists
+            COMPOSE_DIR=$(dirname "$file")
+            if [ -f "$COMPOSE_DIR/.env" ]; then
+              ENV_FILE="$COMPOSE_DIR/.env"
+            else
+              ENV_FILE=".env"
+            fi
+
+            # Validate syntax with docker compose v2
+            if docker compose --env-file "$ENV_FILE" -f "$file" config --quiet 2>&1; then
+              echo "| $file | :white_check_mark: Valid |" >> $GITHUB_STEP_SUMMARY
+            else
+              # Show error for debugging
+              ERROR=$(docker compose --env-file "$ENV_FILE" -f "$file" config 2>&1 | head -5)
+              echo "Error in $file: $ERROR"
+              echo "| $file | :x: Invalid |" >> $GITHUB_STEP_SUMMARY
+              FAILED=1
+            fi
+          done
+
+          exit $FAILED
+
+  # ===========================================================================
+  # Lint Dockerfiles
+  # ===========================================================================
+  lint-dockerfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Hadolint
+        uses: hadolint/hadolint-action@v3.4.0
+        with:
+          dockerfile: "environments/prod/guacamole/Dockerfile.guacamole"
+          failure-threshold: error
+
+      - name: Run Hadolint on guacd
+        uses: hadolint/hadolint-action@v3.4.0
+        with:
+          dockerfile: "environments/prod/guacamole/Dockerfile.guacd"
+          failure-threshold: error
+
+      - name: Run Hadolint on guacd-usb
+        uses: hadolint/hadolint-action@v3.4.0
+        with:
+          dockerfile: "environments/prod/guacamole/Dockerfile.guacd-usb"
+          failure-threshold: error
+
+      - name: Run Hadolint on portal-web
+        uses: hadolint/hadolint-action@v3.4.0
+        with:
+          dockerfile: "environments/prod/portal/Dockerfile.web"
+          failure-threshold: error
+
+      - name: Run Hadolint on credentials-api
+        uses: hadolint/hadolint-action@v3.4.0
+        with:
+          dockerfile: "environments/prod/credentials-api/Dockerfile"
+          failure-threshold: error
+        continue-on-error: true
+
+  # ===========================================================================
+  # Validate YAML Syntax
+  # ===========================================================================
+  validate-yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install yamllint
+        run: pip install yamllint
+
+      - name: Run yamllint
+        run: |
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" \
+            .github/workflows/*.yml \
+            || true
+
+  # ===========================================================================
+  # Check Environment Templates
+  # ===========================================================================
+  check-env-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check .env.example files
+        run: |
+          echo "## Environment Templates" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| File | Variables |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|-----------|" >> $GITHUB_STEP_SUMMARY
+
+          for file in $(find . -name ".env.example" -o -name ".env.template" | grep -v archive); do
+            COUNT=$(grep -c "=" "$file" 2>/dev/null || echo "0")
+            echo "| $file | $COUNT |" >> $GITHUB_STEP_SUMMARY
+          done
+
+      - name: Verify required variables in environments/prod/.env.example
+        run: |
+          REQUIRED_VARS="DOMAIN KEYCLOAK_ISSUER OIDC_CLIENT_SECRET"
+
+          for var in $REQUIRED_VARS; do
+            if grep -q "^${var}=" environments/prod/.env.example; then
+              echo "OK: $var found in .env.example"
+            else
+              echo "ERROR: $var missing in .env.example"
+              exit 1
+            fi
+          done
+
+  # ===========================================================================
+  # Summary
+  # ===========================================================================
+  summary:
+    runs-on: ubuntu-latest
+    needs: [validate-compose, lint-dockerfiles, validate-yaml, check-env-templates]
+    if: always()
+    steps:
+      - name: Validation Summary
+        run: |
+          echo "## Validation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Docker Compose | ${{ needs.validate-compose.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Dockerfile Lint | ${{ needs.lint-dockerfiles.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| YAML Syntax | ${{ needs.validate-yaml.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Env Templates | ${{ needs.check-env-templates.result }} |" >> $GITHUB_STEP_SUMMARY

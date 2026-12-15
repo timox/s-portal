@@ -1,0 +1,16 @@
+---
+# =============================================================================
+# deploy.yml — ALIAS de deploy-core.yml (compatibilite ascendante)
+# =============================================================================
+#
+# Ce fichier est conserve uniquement pour la compatibilite avec les anciens
+# templates AWX ou scripts qui appellent encore ansible/deploy.yml.
+#
+# Le nom canonique est desormais deploy-core.yml. Nouveaux templates AWX et
+# documentation doivent pointer vers deploy-core.yml directement.
+#
+# Voir deploy-core.yml pour la description, les variables requises et
+# l'usage complet.
+# =============================================================================
+
+- ansible.builtin.import_playbook: deploy-core.yml

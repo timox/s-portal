@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ca3af"/>
+    </marker>
+  </defs>
+  <rect width="900" height="420" fill="none"/>
+
+  <!-- Colonne Administrateur -->
+  <rect x="20" y="20" width="270" height="52" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+  <text x="155" y="53" text-anchor="middle" font-size="18" font-weight="700" fill="#312e81">Administrateur</text>
+  <rect x="20" y="88" width="270" height="300" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+  <text x="40" y="120" font-size="14" fill="#374151">• Crée et supprime les</text>
+  <text x="52" y="140" font-size="14" fill="#374151">connexions</text>
+  <text x="40" y="168" font-size="14" fill="#374151">• Supervise le sas</text>
+  <text x="52" y="188" font-size="14" fill="#374151">antivirus des drives</text>
+  <text x="40" y="216" font-size="14" fill="#374151">• Configure le réseau VPN</text>
+  <text x="40" y="244" font-size="14" fill="#374151">• Gère les textes et pages</text>
+  <text x="52" y="264" font-size="14" fill="#374151">d'aide</text>
+  <text x="40" y="292" font-size="14" fill="#374151">• Déconnecte n'importe</text>
+  <text x="52" y="312" font-size="14" fill="#374151">quel utilisateur, y</text>
+  <text x="52" y="332" font-size="14" fill="#374151">compris un autre admin</text>
+
+  <!-- Fleche 1 -->
+  <line x1="292" y1="46" x2="313" y2="46" stroke="#9ca3af" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Colonne Correspondant -->
+  <rect x="315" y="20" width="270" height="52" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="450" y="53" text-anchor="middle" font-size="18" font-weight="700" fill="#164e63">Correspondant</text>
+  <rect x="315" y="88" width="270" height="300" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+  <text x="335" y="120" font-size="14" fill="#374151">• Publie une connexion</text>
+  <text x="347" y="140" font-size="14" fill="#374151">comme application</text>
+  <text x="335" y="168" font-size="14" fill="#374151">• Crée un espace de</text>
+  <text x="347" y="188" font-size="14" fill="#374151">partage pour un utilisateur</text>
+  <text x="335" y="216" font-size="14" fill="#374151">• Voit qui est connecté</text>
+  <text x="335" y="244" font-size="14" fill="#374151">• Ajuste l'affichage du</text>
+  <text x="347" y="264" font-size="14" fill="#374151">catalogue pour ses groupes</text>
+  <text x="335" y="292" font-size="14" fill="#374151">• Déconnecte un utilisateur</text>
+  <text x="347" y="312" font-size="14" fill="#374151">(jamais un administrateur)</text>
+
+  <!-- Fleche 2 -->
+  <line x1="587" y1="46" x2="608" y2="46" stroke="#9ca3af" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Colonne Utilisateur -->
+  <rect x="610" y="20" width="270" height="52" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="745" y="53" text-anchor="middle" font-size="18" font-weight="700" fill="#14532d">Utilisateur</text>
+  <rect x="610" y="88" width="270" height="300" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+  <text x="630" y="120" font-size="14" fill="#374151">• Consulte ses propres</text>
+  <text x="642" y="140" font-size="14" fill="#374151">applications</text>
+  <text x="630" y="168" font-size="14" fill="#374151">• Lance ses connexions</text>
+  <text x="630" y="196" font-size="14" fill="#374151">• Gère sa propre session</text>
+  <text x="642" y="216" font-size="14" fill="#374151">(déconnexion, activité)</text>
+
+  <text x="450" y="410" text-anchor="middle" font-size="13" fill="#9ca3af">Chaque niveau dispose des droits du niveau suivant, en plus des siens</text>
+</svg>

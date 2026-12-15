@@ -1,0 +1,192 @@
+---
+# =============================================================================
+# p0-01-keycloak-fixtures.yml — Comptes et groupe de test pour P0-01
+# =============================================================================
+#
+# Playbook AUTONOME et dédié aux tests : ne touche à aucun rôle de
+# production. Crée (ou supprime) les 3 comptes Keycloak LOCAUX (aucun lien
+# AD) et le groupe de chevauchement nécessaires à la fiche de test
+# "P0-01/T2-T3, ACL de groupes HAProxy" décrite dans
+# ../../environments/prod/docs/05-securite/PROTOCOLE-TESTS-AGENT.md.
+#
+# Cible retenue pour le test : PharmSap (proxysite), groupe réel
+# GG-USER-PORTAIL-PHARMSAP (déjà déclaré dans
+# roles/pomeguac_keycloak/defaults/configure.yml).
+#
+# Comptes créés (state=present) :
+#   - test-exact          -> membre de GG-USER-PORTAIL-PHARMSAP (groupe exact)
+#   - test-chevauchement  -> membre de GG-USER-PORTAIL-PHARMSAP-LECTURE
+#                             (groupe TEST, nom qui contient le groupe exact)
+#   - test-sans-groupe    -> aucun groupe
+#
+# Contournement de bug (constaté le 19/09/2026, community.general 12.5.0) :
+# community.general.keycloak_user plante ("dictionary requested, could not
+# parse JSON or key=value") des qu'on lui passe le parametre `groups` non
+# vide contre ce serveur Keycloak — le module cree bien l'utilisateur mais
+# une exception non geree survient sur l'affectation de groupe, corrompant
+# la sortie JSON attendue par Ansible. Contournement : creation du compte
+# SANS `groups`, puis affectation de groupe par appel direct a l'API admin
+# REST (module uri), qui fonctionne de maniere fiable.
+#
+# Usage :
+#   # creation (par defaut)
+#   ansible-playbook ansible/tests/p0-01-keycloak-fixtures.yml
+#
+#   # suppression apres le test (comptes + groupe de chevauchement ; le
+#   # groupe reel GG-USER-PORTAIL-PHARMSAP n'est jamais supprime ici)
+#   ansible-playbook ansible/tests/p0-01-keycloak-fixtures.yml -e "fixtures_state=absent"
+#
+# Mots de passe : generes une fois (openssl rand), stockes uniquement dans
+# ce fichier de test — jamais dans les roles de production, jamais rejoues
+# dans un rapport ou un ticket (cf. PROTOCOLE-TESTS-AGENT.md, "consignes
+# permanentes a l'agent testeur").
+# =============================================================================
+
+- name: "P0-01 — comptes et groupe de test Keycloak (fixtures, dedie)"
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/all/secrets.yml"
+
+  vars:
+    fixtures_state: present   # present (creation) ou absent (nettoyage post-test)
+
+    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+
+    fixtures_overlap_group: GG-USER-PORTAIL-PHARMSAP-LECTURE
+    fixtures_target_group: GG-USER-PORTAIL-PHARMSAP   # groupe reel, venu de l'AD — jamais supprime ici
+
+    fixtures_users:
+      - username: test-exact
+        password: EJhoPZ2RdAV5BiF
+        email: test-exact@poc.local
+        first_name: Test
+        last_name: Exact
+        group: "{{ fixtures_target_group }}"
+      - username: test-chevauchement
+        password: Ja5BD7Cao7Q1vMT
+        email: test-chevauchement@poc.local
+        first_name: Test
+        last_name: Chevauchement
+        group: "{{ fixtures_overlap_group }}"
+      - username: test-sans-groupe
+        password: aadk9rgoxe1ldhoe
+        email: test-sans-groupe@poc.local
+        first_name: Test
+        last_name: SansGroupe
+        group: ""
+
+  pre_tasks:
+    - name: Valider que le mot de passe admin Keycloak est disponible
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_admin_password is defined
+          - pomeguac_keycloak_admin_password | length > 0
+        fail_msg: >
+          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/pomeguac/ansible (ansible.cfg y pointe vers
+          inventory/hosts.yml).
+
+  tasks:
+    - name: "P0-01 fixtures | Groupe de chevauchement GG-USER-PORTAIL-PHARMSAP-LECTURE"
+      community.general.keycloak_group:
+        auth_keycloak_url: "{{ fixtures_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ fixtures_admin_user }}"
+        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        validate_certs: false
+        realm: "{{ fixtures_realm }}"
+        name: "{{ fixtures_overlap_group }}"
+        attributes:
+          description: ["TEST P0-01 uniquement — nom chevauchant {{ fixtures_target_group }}, cree/supprime par ce playbook"]
+        state: "{{ fixtures_state }}"
+
+    - name: "P0-01 fixtures | Comptes de test ({{ fixtures_state }}), sans affectation de groupe (bug module, cf. entete)"
+      community.general.keycloak_user:
+        auth_keycloak_url: "{{ fixtures_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ fixtures_admin_user }}"
+        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        validate_certs: false
+        realm: "{{ fixtures_realm }}"
+        username: "{{ item.username }}"
+        email: "{{ item.email }}"
+        email_verified: true
+        enabled: true
+        first_name: "{{ item.first_name }}"
+        last_name: "{{ item.last_name }}"
+        credentials: "{{ [{'type': 'password', 'value': item.password, 'temporary': false}] if fixtures_state == 'present' else omit }}"
+        state: "{{ fixtures_state }}"
+      loop: "{{ fixtures_users }}"
+      loop_control:
+        label: "{{ item.username }}"
+      no_log: true
+
+    - name: "P0-01 fixtures | Token admin (pour l'affectation de groupe par API)"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/realms/master/protocol/openid-connect/token"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          client_id: admin-cli
+          username: "{{ fixtures_admin_user }}"
+          password: "{{ pomeguac_keycloak_admin_password }}"
+          grant_type: password
+        return_content: true
+      register: fixtures_token
+      no_log: true
+      when: fixtures_state == 'present'
+
+    - name: "P0-01 fixtures | Resoudre l'id de chaque compte de test"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/users?username={{ item.username }}&exact=true"
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        return_content: true
+      register: fixtures_user_lookup
+      loop: "{{ fixtures_users | selectattr('group', 'ne', '') | list }}"
+      loop_control:
+        label: "{{ item.username }}"
+      when: fixtures_state == 'present'
+
+    - name: "P0-01 fixtures | Resoudre l'id de chaque groupe cible"
+      ansible.builtin.uri:
+        url: "{{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/groups?search={{ item.group }}&exact=true"
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        return_content: true
+      register: fixtures_group_lookup
+      loop: "{{ fixtures_users | selectattr('group', 'ne', '') | list }}"
+      loop_control:
+        label: "{{ item.username }} -> {{ item.group }}"
+      when: fixtures_state == 'present'
+
+    - name: "P0-01 fixtures | Affecter chaque compte a son groupe (API REST directe)"
+      ansible.builtin.uri:
+        url: >-
+          {{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/users/{{
+          (fixtures_user_lookup.results[idx].content | from_json)[0].id }}/groups/{{
+          (fixtures_group_lookup.results[idx].content | from_json)[0].id }}
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ (fixtures_token.content | from_json).access_token }}"
+        status_code: [204]
+      loop: "{{ range(0, (fixtures_users | selectattr('group', 'ne', '') | list | length)) | list }}"
+      loop_control:
+        loop_var: idx
+        label: "{{ (fixtures_users | selectattr('group', 'ne', '') | list)[idx].username }}"
+      when: fixtures_state == 'present'
+
+    - name: "P0-01 fixtures | Recap"
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Crees' if fixtures_state == 'present' else 'Supprimes' }} :
+          {{ fixtures_users | map(attribute='username') | list }}
+          + groupe {{ fixtures_overlap_group }}
+          ({{ 'cree' if fixtures_state == 'present' else 'supprime' }}).
+          Groupe reel {{ fixtures_target_group }} non touche par le nettoyage.

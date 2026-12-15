@@ -1,0 +1,12 @@
+---
+dependencies: []
+
+galaxy_info:
+  role_name: pomeguac_guacamole_logout_redirect_ext
+  author: pomeguac
+  description: >-
+    Deploie l'extension Guacamole Logout Redirect (renvoie l'utilisateur
+    vers le portail apres le clic deconnexion). Fetch JAR depuis la GHA
+    rolling release + restart guacamole-web.
+  license: MIT
+  min_ansible_version: "2.14"

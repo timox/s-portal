@@ -1,0 +1,123 @@
+---
+# =============================================================================
+# Instantané des rendus depuis l'inventaire, sur le contrôleur, sans VM
+# =============================================================================
+# Rend, avec l'inventaire et les defaults réels, les fichiers que les rôles
+# produiraient sur les cibles, plus la valeur résolue des variables qui
+# portent l'accès (groupes, matrice, routes). Aucune connexion : connection
+# local, pas de collecte de faits, écriture dans snapshot_dir uniquement.
+#
+# Sert à comparer deux états du dépôt (tests/compare-render.sh) avant une
+# refonte du gabarit HAProxy, de l'inventaire ou des noms de groupes.
+#
+# Chargement des defaults : `import_role` + `when: false` expose les defaults
+# du rôle à leur vraie précédence sans exécuter aucune de ses tâches.
+#
+# Usage, depuis ansible/ :
+#   ansible-playbook tests/render-snapshot.yml -e snapshot_dir=/chemin/vide
+# =============================================================================
+
+- name: Instantané — cœur
+  hosts: pomeguac
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Répertoire de sortie
+      ansible.builtin.file:
+        path: "{{ snapshot_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+
+    # Defaults des rôles du cœur, sans exécuter de tâche (un import par rôle).
+    - ansible.builtin.import_role: { name: pomeguac_haproxy }
+      when: false
+    - ansible.builtin.import_role: { name: pomeguac_oauth2_proxy }
+      when: false
+    - ansible.builtin.import_role: { name: pomeguac_credentials_api }
+      when: false
+
+    - name: Rendu des gabarits du cœur
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/{{ item.role }}/templates/{{ item.src }}"
+        dest: "{{ snapshot_dir }}/{{ item.dest }}"
+        mode: "0600"
+      delegate_to: localhost
+      loop:
+        - { role: pomeguac_haproxy, src: haproxy.cfg.j2, dest: haproxy.cfg }
+        - { role: pomeguac_oauth2_proxy, src: oauth2-proxy.cfg.j2, dest: oauth2-proxy.cfg }
+        - { role: pomeguac_oauth2_proxy, src: config.json.j2, dest: portal-config.json }
+        - { role: pomeguac_credentials_api, src: policy-manifest.json.j2, dest: policy-manifest.json }
+      loop_control:
+        label: "{{ item.dest }}"
+      vars:
+        # Valeurs produites au déploiement seulement (secret généré sur le cœur
+        # par pomeguac_config, date et variables posées par generate_configs.yml).
+        # Les secrets sont masqués : l'instantané n'en contient aucun.
+        pomeguac_cookie_secret: SNAPSHOT-SECRET
+        pomeguac_oidc_client_secret: SNAPSHOT-SECRET
+        build_date: SNAPSHOT-DATE
+        portal_admin_group: "{{ pomeguac_admin_group | default('admin') }}"
+        vaultwarden_enabled: "{{ pomeguac_deploy_oidcwarden | default(false) }}"
+
+    - name: Variables d'accès résolues
+      ansible.builtin.copy:
+        dest: "{{ snapshot_dir }}/access-vars.json"
+        mode: "0600"
+        content: "{{ _access | to_nice_json(sort_keys=true) }}\n"
+      delegate_to: localhost
+      vars:
+        _access:
+          pomeguac_access_matrix: "{{ pomeguac_access_matrix }}"
+          pomeguac_portal_view_audiences: "{{ pomeguac_portal_view_audiences | default(none) }}"
+          pomeguac_intranet_access_groups: "{{ pomeguac_intranet_access_groups | default(none) }}"
+          pomeguac_pharmsap_access_groups: "{{ pomeguac_pharmsap_access_groups | default(none) }}"
+          pomeguac_crplus_access_groups: "{{ pomeguac_crplus_access_groups | default(none) }}"
+          haproxy_extra_backends: "{{ haproxy_extra_backends }}"
+          haproxy_path_backends: "{{ haproxy_path_backends | default([]) }}"
+          pomeguac_haproxy_routes: "{{ pomeguac_haproxy_routes }}"
+          groups_vars:
+            admin: "{{ pomeguac_admin_group }}"
+            admin_app: "{{ pomeguac_admin_app_group }}"
+            user: "{{ pomeguac_user_group }}"
+            portal_admin: "{{ pomeguac_portal_admin_group }}"
+            portal_user: "{{ pomeguac_portal_user_group }}"
+            portal_correspondants: "{{ pomeguac_portal_correspondants_group }}"
+
+- name: Instantané — Etherpad
+  hosts: pomeguac_etherpad
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - ansible.builtin.import_role: { name: pomeguac_etherpad }
+      when: false
+
+    - name: Rendu de settings.json
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/pomeguac_etherpad/templates/settings.json.j2"
+        dest: "{{ snapshot_dir }}/etherpad-settings.json"
+        mode: "0600"
+      delegate_to: localhost
+
+# configure-keycloak.yml tourne sur localhost et charge defaults/configure.yml
+# par include_vars : même chargement ici.
+- name: Instantané — Keycloak
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Defaults de configuration Keycloak
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../roles/pomeguac_keycloak/defaults/configure.yml"
+
+    - name: Groupes Keycloak résolus
+      ansible.builtin.copy:
+        dest: "{{ snapshot_dir }}/keycloak-groups.json"
+        mode: "0600"
+        content: >-
+          {{ {'keycloak_test_users': keycloak_test_users | default([])
+                | map(attribute='groups') | list}
+             | to_nice_json(sort_keys=true) }}

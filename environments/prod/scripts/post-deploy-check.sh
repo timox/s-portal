@@ -1,0 +1,1 @@
+../../../ansible/scripts/common/post-deploy-check.sh

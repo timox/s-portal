@@ -1,0 +1,62 @@
+# Agent générique pomeguac — MÊME IMAGE SUR TOUTES LES VMs (cœur et satellites).
+#
+# L'agent ne décide rien : il constate ce que le déploiement a posé sur la VM et
+# déclare les capabilities correspondantes (agent.py) —
+#   connectivity, properties : toujours
+#   haproxy-runtime          : si le socket stats HAProxy répond
+#   bastion                  : si BASTION_SCRIPT pointe un script exécutable
+#   app:<id>                 : selon APP_PROXY, rendu depuis l'inventaire
+# Ajouter une VM = l'ajouter à un groupe pomeguac_<service> ; api-v2 la découvre
+# via API_V2_AGENTS, dérivé de l'inventaire (pomeguac_config/dot_env.j2).
+#
+# TOUS les agents sont joignables par l'API, sur /api/vms/{host}/agent/* : api-v2
+# proxifie. Le port 9099 n'a donc pas a etre expose partout.
+#
+# Coeur     : api-v2 l'atteint par le reseau Docker (http://agent:9099). Le port
+#             reste sur 127.0.0.1. On NE PEUT PAS le publier avec une allowlist :
+#             agent.py:795 compare des IP EXACTES (pas de CIDR) et api-v2 appelle
+#             depuis une IP de conteneur (172.20.0.x) qui change a chaque recreate.
+#             Publier avec une allowlist vide = agent ouvert sur le LAN.
+# Satellite : api-v2 l'atteint par l'IP de la VM -> AGENT_PUBLISH=0.0.0.0:9099,
+#             et AGENT_ALLOWLIST = IP du coeur (rendue depuis l'inventaire).
+
+services:
+  agent:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/agent:${POMEGUAC_IMAGE_TAG}
+    container_name: agent
+    restart: unless-stopped
+    environment:
+      - AGENT_ALLOWLIST=${AGENT_ALLOWLIST:-}
+      - AGENT_VERSION=1.0
+      - APP_PROXY=${AGENT_APP_PROXY:-}
+      # Capability `bastion` : declaree si ce script est present ET executable DANS
+      # le conteneur. Vide => capability absente, l'agent le dit, rien ne casse.
+      - BASTION_SCRIPT=${AGENT_BASTION_SCRIPT:-}
+      - BASTION_TARGETS=${AGENT_BASTION_TARGETS:-}
+    ports:
+      # Defaut = boucle locale (coeur). Satellite : 0.0.0.0:9099, rendu par Ansible.
+      - "${AGENT_PUBLISH:-127.0.0.1:9099}:9099"
+    volumes:
+      # Socket Runtime HAProxy (capability haproxy-runtime) — absent des satellites,
+      # l'agent ne declare alors pas la capability.
+      - /data/haproxy/run:/var/run/haproxy:ro
+      # Socket Docker. L'agent (root) lit les conteneurs ET, s'il a le script bastion,
+      # en CREE. Pas de flag ro/rw : `:ro` sur une socket ne rend pas l'API Docker en
+      # lecture seule (leurre), root cree des conteneurs quoi qu'il arrive.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Partition /data (volumes persistants) : montée en RO pour que `df` la voie
+      # depuis le conteneur (sinon l'agent ne reporte aucun disque hôte).
+      - /data:/data:ro
+      # Exception RW : l'agent ECRIT les signets bastion (targets.json) ici.
+      - /data/bastion-kiosk:/data/bastion-kiosk:rw
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9099/api/applications/haproxy/api/healthz').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

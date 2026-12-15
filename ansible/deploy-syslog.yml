@@ -1,0 +1,42 @@
+---
+# =============================================================================
+# deploy-syslog.yml — Deploiement autonome du service syslog
+# =============================================================================
+#
+# Playbook AUTONOME : deploie le collecteur syslog centralise sans regenerer
+# le .env, sans toucher au core.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois
+#
+# Variables heritees (group_vars/all/main.yml) :
+#   pomeguac_syslog_log_dir          /data/syslog/logs
+#   pomeguac_syslog_version          version de l'image
+#
+# Usage :
+#   ansible-playbook ansible/deploy-syslog.yml
+#
+# Depuis AWX : template "Portail - Deploy Syslog"
+# =============================================================================
+
+- name: Deploy syslog collector
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_syslog: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    - role: pomeguac_syslog
+      tags:
+        - syslog
+        - deploy

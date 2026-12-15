@@ -1,0 +1,63 @@
+# =============================================================================
+# GitHub Actions - Build Guacamole Logout Redirect Extension
+# =============================================================================
+# Extension JS pure (pas de compilation Java) qui patch le bouton logout
+# de Guacamole pour rediriger vers le portail. Le JAR est juste un ZIP du
+# contenu de src/main/resources/. Pas de Maven, pas de JDK build, juste
+# `jar cf`.
+#
+# DECLENCHEURS :
+#   - Push sur main/master quand contributions/guacamole-logout-redirect/**
+#     change
+#   - Manuel (workflow_dispatch)
+# =============================================================================
+
+name: Build Logout Redirect Extension
+
+on:
+  # ---- triggers auto desactives (billing GHA) - workflow_dispatch uniquement ----
+  # push:
+    # branches: [main, master]
+    # paths:
+      # - 'contributions/guacamole-logout-redirect/**'
+      # - '.github/workflows/build-logout-redirect-extension.yml'
+  # workflow_dispatch:
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 (for jar tool)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build JAR
+        working-directory: contributions/guacamole-logout-redirect
+        run: |
+          mkdir -p target
+          cd src/main/resources
+          jar cf ../../../target/guacamole-logout-redirect.jar .
+
+      - name: Publish rolling release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: guacamole-logout-redirect-ext-latest
+          name: "Guacamole Logout Redirect (rolling)"
+          body: |
+            Build automatique de l'extension Guacamole Logout Redirect.
+            Source : `contributions/guacamole-logout-redirect/`.
+            Consomme par le role Ansible
+            `pomeguac_guacamole_logout_redirect_ext`.
+            Commit : `${{ github.sha }}`
+          files: contributions/guacamole-logout-redirect/target/guacamole-logout-redirect.jar
+          prerelease: false
+          make_latest: false

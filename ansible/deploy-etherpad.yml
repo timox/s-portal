@@ -1,0 +1,60 @@
+---
+# =============================================================================
+# deploy-etherpad.yml — Deploiement autonome d'Etherpad
+# =============================================================================
+#
+# Playbook AUTONOME : deploie Etherpad (edition collaborative de texte, OIDC
+# natif via ep_openid_connect) sur la VM satellite pomeguac_etherpad, sans
+# toucher au core.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois (genere le .env)
+#   - hostname pomeguac_etherpad_hostname declare cote Kemp (URL autorisee)
+#   - client OIDC "etherpad" cree par configure-keycloak.yml (secret persiste
+#     automatiquement dans secrets.yml)
+#   - groupe pomeguac_etherpad peuple dans l'inventaire (hosts.yml — commente
+#     par defaut, aucune VM n'y est encore assignee)
+#
+# Variables heritees (group_vars/all/main.yml) :
+#   pomeguac_domain                  domaine principal
+#   pomeguac_etherpad_hostname       hostname public
+#   pomeguac_etherpad_version        version du container
+#   pomeguac_etherpad_oidc_client_secret  secret genere par configure-keycloak.yml
+#
+# Usage :
+#   ansible-playbook ansible/deploy-etherpad.yml
+# =============================================================================
+
+- name: Deploy Etherpad collaborative editor
+  hosts: pomeguac_etherpad
+  become: true
+  gather_facts: false
+
+  vars:
+    # pomeguac_deploy_etherpad vient de l'inventaire : false = stack arretee.
+    # Defense en profondeur : cible un satellite. On pose le flag ici (en plus
+    # du group_var pomeguac_etherpad.yml) pour que pomeguac_config ne deploie
+    # JAMAIS credentials-api ici.
+    pomeguac_config_satellite_mode: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source unique de verite) vers la cible +
+    # rendu du .env. Sans cette etape les modifs cote controleur
+    # (docker-compose.yml.j2, Dockerfile) ne se propagent pas -> drift.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_etherpad
+      tags:
+        - etherpad
+        - deploy

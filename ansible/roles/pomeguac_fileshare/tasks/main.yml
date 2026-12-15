@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# pomeguac_fileshare — un rôle, deux comportements selon la VM.
+# =============================================================================
+# - Sur l'hôte qui porte le drive (pomeguac_fileshare_host) : déploie le SERVEUR
+#   Samba (server.yml).
+# - Sur toute autre VM ciblée (consommatrice, ex rustguac) : MONTE le partage en
+#   CIFS (mount.yml).
+#
+# Le dispatch se fait sur l'IP/hostname : évite de monter un partage sur la VM qui
+# l'exporte (elle a déjà le drive en local).
+
+- name: Fileshare | Deploy Samba server (this host exports the drive)
+  ansible.builtin.include_tasks:
+    file: server.yml
+    apply:
+      tags: [fileshare]
+  when: >-
+    ansible_host | default(inventory_hostname) == pomeguac_fileshare_host
+    or inventory_hostname == pomeguac_fileshare_host
+  tags:
+    - fileshare
+
+- name: Fileshare | Mount the share via CIFS (this host consumes the drive)
+  ansible.builtin.include_tasks:
+    file: mount.yml
+    apply:
+      tags: [fileshare]
+  when: >-
+    ansible_host | default(inventory_hostname) != pomeguac_fileshare_host
+    and inventory_hostname != pomeguac_fileshare_host
+  tags:
+    - fileshare

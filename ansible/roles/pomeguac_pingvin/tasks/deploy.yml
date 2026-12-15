@@ -1,0 +1,80 @@
+---
+# =============================================================================
+# Deploy pingvin-share-x via docker compose v2.
+#
+# Le compose vit a :
+#   {{ pomeguac_pingvin_project_dir }}/environments/prod/pingvin-share/docker-compose.yml
+#
+# Les variables runtime (PINGVIN_*) proviennent du .env genere par
+# pomeguac_config. Aucun secret n'est requis ici (OIDC configure via l'UI
+# admin de pingvin, base SQLite locale).
+# =============================================================================
+
+- name: Validate pingvin compose file is present
+  ansible.builtin.stat:
+    path: >-
+      {{ pomeguac_pingvin_project_dir }}/environments/prod/pingvin-share/docker-compose.yml
+  register: _pingvin_compose_stat
+  tags:
+    - pingvin
+
+- name: Fail when pingvin compose file is missing
+  ansible.builtin.fail:
+    msg: >-
+      pingvin docker-compose.yml introuvable a
+      {{ pomeguac_pingvin_project_dir }}/environments/prod/pingvin-share/docker-compose.yml.
+      Verifier que pomeguac_config a bien synchronise le projet sur la cible.
+  when: not _pingvin_compose_stat.stat.exists
+  tags:
+    - pingvin
+
+- name: Validate .env file is present
+  ansible.builtin.stat:
+    path: "{{ pomeguac_pingvin_project_dir }}/environments/prod/.env"
+  register: _pingvin_env_stat
+  tags:
+    - pingvin
+
+- name: Fail when .env file is missing
+  ansible.builtin.fail:
+    msg: >-
+      .env introuvable a
+      {{ pomeguac_pingvin_project_dir }}/environments/prod/.env.
+      Lancer deploy-core.yml (ou pomeguac_config) avant ce role.
+  when: not _pingvin_env_stat.stat.exists
+  tags:
+    - pingvin
+
+- name: Deploy pingvin via docker compose
+  community.docker.docker_compose_v2:
+    project_src: >-
+      {{ pomeguac_pingvin_project_dir }}/environments/prod/pingvin-share
+    project_name: pingvin-share
+    env_files:
+      - "{{ pomeguac_pingvin_project_dir }}/environments/prod/.env"
+    state: present
+    pull: missing
+    recreate: "{{ pomeguac_pingvin_recreate | default('auto') }}"
+  become: true
+  tags:
+    - pingvin
+
+- name: Verify pingvin container is running
+  community.docker.docker_container_info:
+    name: pingvin-share-x
+  register: _pingvin_container_info
+  become: true
+  tags:
+    - pingvin
+
+- name: Assert pingvin container is running
+  ansible.builtin.assert:
+    that:
+      - _pingvin_container_info.exists
+      - _pingvin_container_info.container.State.Running
+    fail_msg: >-
+      Le container pingvin-share-x n'est pas en cours d'execution apres
+      deploiement. Verifier 'docker logs pingvin-share-x'.
+    success_msg: "Container pingvin-share-x en cours d'execution"
+  tags:
+    - pingvin

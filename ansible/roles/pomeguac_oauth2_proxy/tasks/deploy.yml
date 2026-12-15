@@ -1,0 +1,49 @@
+---
+# =============================================================================
+# oauth2_proxy Role - Docker Compose Deployment
+# =============================================================================
+# Deploy oauth2-proxy et redis (session store) via docker compose
+
+- name: Ensure docker networks exist
+  community.docker.docker_network:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ oauth2_proxy_networks }}"
+
+- name: Deploy oauth2-proxy stack with docker compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ oauth2_proxy_config_dir }}"
+    env_files:
+      - "{{ pomeguac_project_dir }}/environments/prod/.env"
+    state: present
+    pull: missing
+  register: oauth2_proxy_compose_result
+
+- name: Flush pending handlers (restart oauth2-proxy if config changed)
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for oauth2-proxy to be healthy
+  ansible.builtin.uri:
+    url: "http://localhost:{{ oauth2_proxy_port_http }}/ping"
+    status_code: 200
+  register: oauth2_proxy_health
+  until: oauth2_proxy_health.status == 200
+  retries: 30
+  delay: 2
+  changed_when: false
+  failed_when: false
+
+- name: Display oauth2-proxy health check result
+  ansible.builtin.debug:
+    msg: "oauth2-proxy health: {{ 'OK' if (oauth2_proxy_health.status | default(0)) == 200 else 'SKIPPED (check mode)' }}"
+
+- name: Verify core containers are running
+  ansible.builtin.command:
+    cmd: docker ps --filter "name={{ item }}" --filter "status=running" --format "{{ '{{' }}.Names{{ '}}' }}"
+  register: container_check
+  changed_when: false
+  failed_when: false
+  loop:
+    - "{{ oauth2_proxy_container_name }}"
+    - "{{ oauth2_proxy_redis_container_name }}"
+  when: not ansible_check_mode

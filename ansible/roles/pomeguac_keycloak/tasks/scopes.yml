@@ -1,0 +1,28 @@
+---
+# =============================================================================
+# Keycloak - Creation des client scopes OIDC
+# Remplace : environments/prod/keycloak/scripts/setup-scopes.sh
+# =============================================================================
+
+- name: "Keycloak scopes | Creer les client scopes"
+  community.general.keycloak_clientscope:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    name: "{{ item.name }}"
+    description: "{{ item.description | default('') }}"
+    protocol: openid-connect
+    attributes:
+      include.in.token.scope: "true"
+      display.on.consent.screen: "true"
+    protocol_mappers: "{{ item.protocol_mappers | default(omit) }}"
+    state: present
+  loop: "{{ keycloak_scopes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags:
+    - keycloak-scopes

@@ -1,0 +1,95 @@
+---
+# Backup OpenBao — exécuté LOCALEMENT sur la VM OpenBao (.84).
+# Snapshot raft consistant vers /save + rétention. Auth via AppRole dédié
+# `openbao-backup` (creds dans un env-file 0600, pas dans le crontab).
+
+- name: OPENBAO | Backup subdir
+  ansible.builtin.file:
+    path: "{{ pomeguac_backup_root_dir }}/openbao"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Dossier /etc/pomeguac
+  ansible.builtin.file:
+    path: /etc/pomeguac
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Env-file des creds AppRole backup (0600)
+  ansible.builtin.copy:
+    dest: /etc/pomeguac/openbao-backup.env
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Creds AppRole 'openbao-backup' (policy: read sys/storage/raft/snapshot).
+      # Rendu par pomeguac_backup depuis secrets.yml. Ne pas commiter.
+      OPENBAO_ROLE_ID={{ pomeguac_openbao_backup_approle_role_id | default('') }}
+      OPENBAO_SECRET_ID={{ pomeguac_openbao_backup_approle_secret_id | default('') }}
+      OPENBAO_CONTAINER={{ pomeguac_openbao_container | default('openbao') }}
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  no_log: true
+  tags:
+    - backup
+
+- name: OPENBAO | Copy backup-openbao.sh
+  ansible.builtin.copy:
+    src: "{{ pomeguac_backup_scripts_src }}/backup-openbao.sh"
+    dest: "{{ pomeguac_backup_scripts_dest }}/backup-openbao.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Configure backup cron
+  ansible.builtin.cron:
+    name: pomeguac-backup-openbao
+    user: "{{ pomeguac_backup_cron_user }}"
+    job: >-
+      OPENBAO_BACKUP_DIR={{ pomeguac_backup_root_dir }}/openbao
+      OPENBAO_RETENTION_DAYS={{ pomeguac_backup_retention }}
+      {{ pomeguac_backup_scripts_dest }}/backup-openbao.sh
+      >> {{ pomeguac_backup_log_dir }}/openbao.log 2>&1
+    minute: "{{ pomeguac_backup_openbao_schedule.split(' ')[0] }}"
+    hour: "{{ pomeguac_backup_openbao_schedule.split(' ')[1] }}"
+    day: "{{ pomeguac_backup_openbao_schedule.split(' ')[2] }}"
+    month: "{{ pomeguac_backup_openbao_schedule.split(' ')[3] }}"
+    weekday: "{{ pomeguac_backup_openbao_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if pomeguac_backup_openbao_enabled | bool else 'absent' }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Nettoyer le cron orphelin 'guacamole-standalone-backup'
+  ansible.builtin.cron:
+    name: guacamole-standalone-backup
+    state: absent
+  tags:
+    - backup
+
+- name: OPENBAO | Run backup now — tags run_backup
+  ansible.builtin.command:
+    argv:
+      - "{{ pomeguac_backup_scripts_dest }}/backup-openbao.sh"
+  environment:
+    OPENBAO_BACKUP_DIR: "{{ pomeguac_backup_root_dir }}/openbao"
+    OPENBAO_RETENTION_DAYS: "{{ pomeguac_backup_retention }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  register: _pomeguac_backup_openbao_result
+  changed_when: _pomeguac_backup_openbao_result.rc == 0
+  tags:
+    - run_backup
+    - never

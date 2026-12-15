@@ -1,0 +1,77 @@
+{
+  "_comment": "Jeu de données RÉALISTE et DÉJÀ ANONYMISÉ pour caler le graphisme de PolicyEngine + RequestInspector. Calé sur le CONTRAT RÉEL que ces deux écrans consomment : window.PORTAL.{arch, objects, policies, simUsers} (clés et schémas vérifiés dans PolicyEngine.jsx / RequestInspector.jsx / data.js). Vraie structure + vrai volume de la prod, valeurs scrubbées par nous (domaines -> example.com, IPs -> 10.0.0.x, identités -> génériques). Claude Design ne généralise rien, ne nettoie rien, n'invente rien : il remplace le contenu de data.js par CECI. Vocabulaire de groupes GG-* conservé (vocabulaire ACL réel, non identifiant). NB : la matrice groupe->service et la liste des groupes ne sont PAS ici car ces deux écrans ne les lisent pas via window.PORTAL — elles arriveront par l'API (/api/config, /api/policy/manifest).",
+
+  "arch": {
+    "nodes": [
+      { "id": "client",             "x": 24,  "y": 232, "w": 168, "h": 70, "label": "Client",          "sub": "Navigateur · Internet",        "icon": "globe",        "tone": "neutral", "layer": "Entrée" },
+      { "id": "kemp",               "x": 24,  "y": 360, "w": 168, "h": 70, "label": "Kemp LoadMaster", "sub": "TLS L7 · X-Forwarded-*",       "icon": "shuffle",      "tone": "warning", "layer": "Entrée" },
+      { "id": "haproxy",            "x": 290, "y": 222, "w": 190, "h": 96, "label": "HAProxy",         "sub": "ft_https · auth-request + ACL", "icon": "shield-half",  "tone": "accent",  "layer": "Edge" },
+      { "id": "oauth2",             "x": 560, "y": 150, "w": 176, "h": 66, "label": "oauth2-proxy",    "sub": ":4180 · session",              "icon": "shield-check", "tone": "accent",  "layer": "Auth" },
+      { "id": "keycloak",           "x": 560, "y": 360, "w": 176, "h": 66, "label": "Keycloak",        "sub": "OIDC · groupes AD",            "icon": "key-round",    "tone": "warning", "layer": "Auth" },
+      { "id": "bk_portal_web",      "x": 900, "y": 24,  "w": 256, "h": 42, "label": "bk_portal_web",       "sub": "portal-web:80",        "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_portal_api",      "x": 900, "y": 74,  "w": 256, "h": 42, "label": "bk_portal_api",       "sub": "portal-api:3000",      "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_credentials_api", "x": 900, "y": 124, "w": 256, "h": 42, "label": "bk_credentials_api",  "sub": "credentials-api:5000", "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_guacamole",       "x": 900, "y": 174, "w": 256, "h": 42, "label": "bk_guacamole",        "sub": "10.0.0.86:8081",       "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_vaultwarden",     "x": 900, "y": 224, "w": 256, "h": 42, "label": "bk_vaultwarden",      "sub": "10.0.0.88:8222",       "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_linshare",        "x": 900, "y": 274, "w": 256, "h": 42, "label": "bk_linshare",         "sub": "10.0.0.87:8082",       "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_headscale",       "x": 900, "y": 324, "w": 256, "h": 42, "label": "bk_headscale",        "sub": "10.0.0.89:8085",       "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_intranet",        "x": 900, "y": 374, "w": 256, "h": 42, "label": "bk_intranet",         "sub": "intranet-proxy:80",    "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_anssi",           "x": 900, "y": 424, "w": 256, "h": 42, "label": "bk_anssi_frontend",   "sub": "anssi-frontend:80",    "icon": "box", "tone": "success", "layer": "Backends" },
+      { "id": "bk_pingvin",         "x": 900, "y": 474, "w": 256, "h": 42, "label": "bk_pingvin",          "sub": "10.0.0.87:3000",       "icon": "box", "tone": "success", "layer": "Backends" }
+    ],
+    "edges": [
+      { "from": "client", "to": "haproxy",  "kind": "flow" },
+      { "from": "kemp",   "to": "haproxy",  "kind": "flow" },
+      { "from": "haproxy","to": "oauth2",   "kind": "auth" },
+      { "from": "oauth2", "to": "keycloak", "kind": "auth" }
+    ],
+    "services": [
+      { "id": "portal",   "name": "Portail web",        "host": "portail.example.com",                "enforce": "oauth2-proxy auth-request",  "authz": "Authentifié",                        "backend": "bk_portal_web",  "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "guac",     "name": "Guacamole",          "host": "guacamole.example.com",              "enforce": "auth-request + deny groupe", "authz": "GG-*-GUACAMOLE / GG-ADMIN-PORTAIL",  "authzGroups": ["GG-USER-GUACAMOLE", "GG-ADMIN-GUACAMOLE", "GG-ADMIN-PORTAIL"], "backend": "bk_guacamole",   "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "vault",    "name": "Vaultwarden",        "host": "vault.example.com",                  "enforce": "auth-request + deny groupe", "authz": "GG-*-VAULTWARDEN / GG-ADMIN-PORTAIL","authzGroups": ["GG-USER-VAULTWARDEN", "GG-ADMIN-VAULTWARDEN", "GG-ADMIN-PORTAIL"], "backend": "bk_vaultwarden", "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "linshare", "name": "LinShare",           "host": "linshare.example.com",               "enforce": "OIDC natif (bypass)",        "authz": "Géré par l'app",                     "backend": "bk_linshare",    "dns": "externe", "status": "actif", "bypass": true,  "viaKemp": true },
+      { "id": "pingvin",  "name": "Pingvin",            "host": "pingvin.example.com",                "enforce": "OIDC natif (bypass)",        "authz": "Géré par l'app",                     "backend": "bk_pingvin",     "dns": "externe", "status": "actif", "bypass": true,  "viaKemp": true },
+      { "id": "tailnet",  "name": "Tailnet (Headscale)","host": "tailnet.example.com",                "enforce": "auth-request /admin",        "authz": "Authentifié",                        "backend": "bk_headscale",   "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "intranet", "name": "Intranet",           "host": "portail.example.com/intranetproxy/", "enforce": "auth-request (sous-path)",   "authz": "Authentifié",                        "backend": "bk_intranet",    "dns": "interne", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "mss",      "name": "MSS (ANSSI)",        "host": "portail.example.com/mss/",           "enforce": "oauth2-proxy auth-request",  "authz": "Authentifié",                        "backend": "bk_anssi",       "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true }
+    ]
+  },
+
+  "objects": [
+    { "id": "o1", "name": "host_portal",      "type": "fqdn", "value": "portail.example.com",   "note": "Portail (default_backend)" },
+    { "id": "o2", "name": "host_guacamole",   "type": "fqdn", "value": "guacamole.example.com", "note": "Bastion — force-portal" },
+    { "id": "o3", "name": "host_vaultwarden", "type": "fqdn", "value": "vault.example.com",     "note": "Vaultwarden — force-portal" },
+    { "id": "o4", "name": "host_linshare",    "type": "fqdn", "value": "linshare.example.com",  "note": "LinShare — OIDC natif" },
+    { "id": "o5", "name": "host_share",       "type": "fqdn",   "value": "share.example.com",     "note": "Partages guests externes" },
+    { "id": "o6", "name": "host_headscale",   "type": "fqdn",   "value": "tailnet.example.com",   "note": "Headscale / Headplane" },
+    { "id": "o7", "name": "no_auth_path",     "type": "url",    "value": "/oauth2/ /logout /api/user", "note": "Chemins exemptés d'auth-request" },
+    { "id": "o8", "name": "is_oidc_native",   "type": "alias",  "value": "host_guacamole OR host_vaultwarden OR host_linshare OR host_keycloak", "note": "Hôtes en OIDC natif (bypass auth-request)" },
+    { "id": "o9", "name": "auth_request_lua", "type": "lua",    "value": "auth-request.lua → bk_oauth2_auth /oauth2/auth", "note": "Subrequest de vérification session" },
+    { "id": "o10", "name": "hdr_groups",      "type": "header", "value": "X-Auth-Request-Groups", "note": "Groupes injectés après auth réussie" },
+    { "id": "o11", "name": "net_internal",    "type": "subnet", "value": "10.0.0.0/24",           "note": "VLAN interne (exemple, source rate-limit)" }
+  ],
+
+  "simUsers": [
+    { "id": "admin1", "name": "alice.martin", "email": "alice.martin@example.com", "groups": ["GG-ADMIN-PORTAIL", "GG-USER-VAULTWARDEN"], "authed": true },
+    { "id": "user1",  "name": "bob.durand",   "email": "bob.durand@example.com",   "groups": ["GG-USER-PORTAIL"],                          "authed": true },
+    { "id": "guac1",  "name": "carol.lopez",  "email": "carol.lopez@example.com",  "groups": ["GG-USER-GUACAMOLE"],                        "authed": true },
+    { "id": "anon",   "name": "Anonyme",      "email": "—",                        "groups": [],                                           "authed": false }
+  ],
+
+  "policies": [
+    { "type": "redirect",  "title": "Forcer HTTPS (ft_http)",                       "cond": "always",                                                       "action": "redirect scheme https code 301",                      "enabled": true },
+    { "type": "header",    "title": "Normaliser X-Forwarded (préserver Kemp)",      "cond": "!{ req.hdr(X-Forwarded-Proto) -m found }",                     "action": "set-header X-Forwarded-Proto https",                  "enabled": true },
+    { "type": "header",    "title": "Anti-spoof : purge identité entrante",         "cond": "always",                                                       "action": "del-header X-Forwarded-User / -Email / -Groups",      "enabled": true },
+    { "type": "route",     "title": "Health check Kemp",                            "cond": "is_healthcheck",                                               "action": "return 200 \"OK\"",                                   "enabled": true },
+    { "type": "ratelimit", "title": "Anti-bruteforce login",                        "cond": "is_oauth2_login is_post_login { sc_http_req_rate(0) gt 30 }",   "action": "deny 429",                                            "enabled": true },
+    { "type": "ratelimit", "title": "Quota API",                                    "cond": "is_rate_api { sc_http_req_rate(1) gt 30 }",                    "action": "deny 429",                                            "enabled": true },
+    { "type": "auth",      "title": "Vérification session (lua auth-request)",      "cond": "!is_oidc_native !host_headscale !no_auth_path",                 "action": "lua.auth-request bk_oauth2_auth /oauth2/auth",         "enabled": true },
+    { "type": "deny",      "title": "Auth échouée — XHR → 401 JSON",                "cond": "is_xhr_path !auth_response_successful",                        "action": "return 401 application/json",                         "enabled": true },
+    { "type": "redirect",  "title": "Auth échouée — navigateur → login SSO",        "cond": "!auth_response_successful",                                    "action": "redirect /oauth2/sign_in?rd=…",                       "enabled": true },
+    { "type": "header",    "title": "Injecter identité après auth",                 "cond": "auth_response_successful",                                     "action": "set-header X-Forwarded-User / -Email / -Groups",      "enabled": true },
+    { "type": "deny",      "title": "Autorisation groupe — Guacamole",              "cond": "host_guacamole !guacamole_authorized",                         "action": "deny 403",                                            "enabled": true },
+    { "type": "deny",      "title": "Autorisation groupe — Vaultwarden",            "cond": "host_vaultwarden !vaultwarden_authorized",                     "action": "deny 403",                                            "enabled": true },
+    { "type": "deny",      "title": "Cloisonnement LinShare externe",               "cond": "host_share !is_linshare_external",                             "action": "deny 404",                                            "enabled": true },
+    { "type": "route",     "title": "Routage host/path → backends",                 "cond": "use_backend (host + path)",                                    "action": "use_backend bk_*",                                    "enabled": true }
+  ]
+}

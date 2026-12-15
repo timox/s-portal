@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/manage-connections.sh

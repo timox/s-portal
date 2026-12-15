@@ -1,0 +1,84 @@
+# =============================================================================
+# v02-group-demotion-fixtures.yml — Compte de test pour V02 (audit P0-04)
+# =============================================================================
+#
+# Playbook AUTONOME et dédié aux tests : ne touche à aucun rôle de
+# production, calqué sur ansible/tests/p0-02-keycloak-fixtures.yml.
+#
+# Objectif du test V02 (AUDIT-P0-INITIAL-2026-09.md) : mesurer la fenêtre
+# réelle entre le retrait d'un utilisateur d'un groupe applicatif et la
+# perte effective d'accès, pour une app "enforced: true" côté HAProxy
+# (pomeguac_access_matrix). Cible choisie : Guacamole / GG-USER-GUACAMOLE —
+# seule groupe non-admin, gate HAProxy réelle (403 par requête sur
+# guacamole_authorized), pas de capacité destructive propre (une session
+# Guacamole exige en plus une connexion provisionnée côté PostgreSQL
+# Guacamole, absente pour ce compte).
+#
+# fixtures_membership contrôle l'appartenance : 'present' (par défaut) ajoute
+# le compte à GG-USER-GUACAMOLE ; 'demoted' le retire SANS supprimer le
+# compte (étape 2 du test, pendant qu'une session navigateur reste ouverte) ;
+# fixtures_state=absent supprime le compte entièrement (nettoyage final).
+#
+# Usage :
+#   ansible-playbook ansible/tests/v02-group-demotion-fixtures.yml
+#   ansible-playbook ansible/tests/v02-group-demotion-fixtures.yml -e "fixtures_membership=demoted"
+#   ansible-playbook ansible/tests/v02-group-demotion-fixtures.yml -e "fixtures_state=absent"
+# =============================================================================
+
+- name: "V02 — compte de test Keycloak (fixtures, dedie, demotion de groupe)"
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/all/secrets.yml"
+
+  vars:
+    fixtures_state: present
+    fixtures_membership: present
+
+    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+
+    fixtures_username: test-groupdemote-v02
+    fixtures_password: "{{ lookup('env', 'V02_TEST_PASSWORD') | mandatory }}"
+
+  pre_tasks:
+    - name: Valider que le mot de passe admin Keycloak est disponible
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_admin_password is defined
+          - pomeguac_keycloak_admin_password | length > 0
+        fail_msg: >
+          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/pomeguac/ansible.
+
+  tasks:
+    - name: "V02 fixtures | Compte de test ({{ fixtures_state }}), groupe {{ fixtures_membership }}"
+      community.general.keycloak_user:
+        auth_keycloak_url: "{{ fixtures_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ fixtures_admin_user }}"
+        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        validate_certs: false
+        connection_timeout: 60
+        realm: "{{ fixtures_realm }}"
+        username: "{{ fixtures_username }}"
+        email: "{{ fixtures_username }}@poc.local"
+        email_verified: true
+        enabled: true
+        first_name: Test
+        last_name: GroupDemote
+        credentials: "{{ [{'type': 'password', 'value': fixtures_password, 'temporary': false}] if fixtures_state == 'present' else omit }}"
+        groups: "{{ [{'name': 'GG-USER-GUACAMOLE', 'state': ('present' if fixtures_membership == 'present' else 'absent')}] if fixtures_state == 'present' else omit }}"
+        state: "{{ fixtures_state }}"
+      no_log: true
+
+    - name: "V02 fixtures | Recap"
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Cree' if fixtures_state == 'present' else 'Supprime' }} :
+          {{ fixtures_username }},
+          groupe GG-USER-GUACAMOLE = {{ fixtures_membership if fixtures_state == 'present' else 'sans objet (compte supprime)' }}.

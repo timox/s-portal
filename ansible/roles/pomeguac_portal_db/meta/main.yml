@@ -1,0 +1,10 @@
+---
+# Dependances meta minimales (cf. principe 4) : le playbook inclut explicitement
+# les roles necessaires. Ce role ne fait que deployer un conteneur Postgres.
+dependencies: []
+
+galaxy_info:
+  author: Portail Securise Team
+  description: Base PostgreSQL dediee aux donnees propres du portail (decouplage guacamole_db)
+  license: MIT
+  min_ansible_version: "2.12"

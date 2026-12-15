@@ -1,0 +1,83 @@
+---
+# =============================================================================
+# configure-keycloak.yml — Configuration des clients OIDC dans Keycloak
+# =============================================================================
+#
+# Playbook AUTONOME : ne deploie rien, ne touche pas aux containers,
+# ne regenere pas le .env. Configure uniquement les clients OIDC.
+#
+# Ce que fait ce playbook :
+#   - Cree ou met a jour les clients OIDC (oauth2-proxy, guacamole,
+#     linshare, pingvin-share, vaultwarden, headscale, headplane, sync-in,
+#     etherpad) dans le realm Keycloak
+#   - Configure les redirect URIs, web origins, scopes, protocol mappers
+#   - Supporte plusieurs domaines (multi-portails sur un meme realm)
+#
+# Variables heritees de group_vars/all/main.yml (pas besoin de les repasser) :
+#   pomeguac_domain                    → domaine principal (portail-test.example.com)
+#   pomeguac_keycloak_issuer           → URL issuer (https://kc.example.com/realms/POC)
+#   pomeguac_oidc_client_id            → client oauth2-proxy (defaut: oauth2-proxy)
+#   pomeguac_guacamole_oidc_client_id  → client guacamole (defaut: guacamole)
+#   pomeguac_linshare_oidc_client_id   → client linshare (defaut: linshare)
+#   pomeguac_pingvin_oidc_client_id    → client pingvin-share (defaut: pingvin-share)
+#   pomeguac_oidcwarden_client_id      → client vaultwarden (defaut: vaultwarden)
+#   pomeguac_headscale_oidc_client_id  → client headscale (defaut: headscale)
+#   pomeguac_syncin_oidc_client_id     → client sync-in (defaut: sync-in)
+#
+# Variable OBLIGATOIRE (a passer en extra var) :
+#   pomeguac_keycloak_admin_password   → mot de passe admin Keycloak
+#
+# Variables facultatives :
+#   pomeguac_keycloak_extra_domains    → domaines supplementaires (defaut: [portail.example.com])
+#   pomeguac_oidc_client_secret        → met a jour le secret si fourni
+#
+# Usage :
+#   ansible-playbook ansible/configure-keycloak.yml \
+#     -e "pomeguac_keycloak_admin_password=MOT_DE_PASSE"
+#
+# Depuis AWX : template "Portail - Configure Keycloak"
+# =============================================================================
+
+- name: Configure Keycloak OIDC clients
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  # Override du become global (ansible.cfg) : sur le controller pas de sudo,
+  # et on ne fait que des appels API Keycloak — aucun besoin d'escalade.
+  become: false
+
+  # AWX scm inventory ne charge pas group_vars/all/secrets.yml ; on l'inclut
+  # explicitement (le fichier est commite dans le repo prive).
+  vars_files:
+    - "{{ playbook_dir }}/inventory/group_vars/all/secrets.yml"
+
+  pre_tasks:
+    - name: Valider que le mot de passe admin est fourni
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_admin_password is defined
+          - pomeguac_keycloak_admin_password | length > 0
+        fail_msg: >
+          Variable pomeguac_keycloak_admin_password obligatoire.
+          Usage : -e "pomeguac_keycloak_admin_password=MOT_DE_PASSE"
+
+    - name: Valider que l'issuer Keycloak est defini (group_vars/all charges ?)
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_issuer is defined
+          - pomeguac_keycloak_issuer | length > 0
+          - pomeguac_keycloak_issuer is match('^https?://')
+        fail_msg: >
+          pomeguac_keycloak_issuer non defini ou invalide ('{{ pomeguac_keycloak_issuer | default('') }}').
+          L'inventaire pomeguac n'est probablement pas charge.
+          - CLI : lancer depuis /data/pomeguac/ansible/ ou ajouter '-i ansible/inventory/hosts.yml'
+          - AWX : selectionner l'inventaire 'pomeguac' sur le Job Template
+
+  tasks:
+    - name: Inclure la configuration des clients Keycloak
+      ansible.builtin.include_role:
+        name: pomeguac_keycloak
+        tasks_from: configure.yml
+        apply:
+          tags: always
+      tags: always

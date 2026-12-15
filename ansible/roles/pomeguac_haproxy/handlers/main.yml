@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# Handlers du rôle HAProxy
+# =============================================================================
+# Aucun. La recréation du conteneur est décidée dans tasks/deploy.yml, au
+# moment du démarrage, à partir de ce qui a réellement changé.
+#
+# L'ancien handler « reload haproxy » incluait tasks/reload.yml et s'exécutait
+# en fin de play, donc toujours APRÈS le `docker compose up` du déploiement :
+# le conteneur était créé puis immédiatement détruit et recréé, avec une
+# seconde validation de syntaxe et une troisième attente de santé.

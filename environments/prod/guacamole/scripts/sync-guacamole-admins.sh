@@ -1,0 +1,1 @@
+../../../../ansible/scripts/guacamole/sync-guacamole-admins.sh

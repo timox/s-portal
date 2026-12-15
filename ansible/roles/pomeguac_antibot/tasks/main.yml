@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# pomeguac_antibot — task router
+#
+# Deploiement conditionnel a pomeguac_deploy_antibot. Quand false, ce role est
+# un no-op, comme les autres roles de service optionnels du projet pomeguac.
+# =============================================================================
+
+- name: Skip anti-bot deployment (pomeguac_deploy_antibot is false)
+  ansible.builtin.debug:
+    msg: "anti-bot deployment is disabled — set pomeguac_deploy_antibot: true to enable"
+  when: not pomeguac_deploy_antibot | bool
+  tags:
+    - antibot
+
+- name: Create anti-bot data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: pomeguac_deploy_antibot | bool
+  tags:
+    - antibot
+
+- name: Ensure anti-bot secrets in OpenBao
+  ansible.builtin.include_tasks: secrets.yml
+  when: pomeguac_deploy_antibot | bool
+  tags:
+    - antibot
+    - antibot-secrets
+
+- name: Deploy anti-bot service
+  ansible.builtin.include_tasks: deploy.yml
+  when: pomeguac_deploy_antibot | bool
+  tags:
+    - antibot

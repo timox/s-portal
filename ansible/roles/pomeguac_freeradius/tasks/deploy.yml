@@ -1,0 +1,119 @@
+---
+# =============================================================================
+# Deploiement de FreeRADIUS
+# =============================================================================
+# Le compose et les deux fichiers de config sont RENDUS ici depuis les
+# gabarits du role : ils n'existent pas dans le depot. Meme lecon que
+# pomeguac_privacyidea et le defaut 16 (KNOWN-ISSUES.md) : un fichier a la
+# fois versionne et rendu est ecrase par le rsync puis re-rendu, et le
+# conteneur est recree a chaque deploiement.
+#
+# PIEGE BIND-MOUNT DE FICHIER (cf. memoire projet, incident deja vecu sur
+# HAProxy) : changer le contenu d'un fichier bind-monte ne change PAS
+# l'inode que le conteneur a deja ouvert. Un changement de clients.conf ou
+# rlm_perl.ini doit donc forcer un recreate, pas seulement le compose.
+# =============================================================================
+
+# Coffre ferme = echec explicite du deploiement, jamais un clients.conf sans
+# secret qui ferait demarrer un FreeRADIUS qui rejette tout le monde en
+# silence.
+- name: FreeRADIUS | Ouvrir une session OpenBao en lecture
+  ansible.builtin.uri:
+    url: "{{ pomeguac_freeradius_openbao_addr }}/v1/auth/approle/login"
+    method: POST
+    body_format: json
+    body:
+      role_id: "{{ pomeguac_openbao_approle_role_id }}"
+      secret_id: "{{ pomeguac_openbao_approle_secret_id }}"
+    validate_certs: false
+    status_code: 200
+  register: _fr_bao_read
+  no_log: true
+  delegate_to: localhost
+  become: false
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Lire les secrets dans le coffre
+  ansible.builtin.uri:
+    url: "{{ pomeguac_freeradius_openbao_addr }}/v1/secret/data/{{ pomeguac_freeradius_openbao_path }}"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ _fr_bao_read.json.auth.client_token }}"
+    validate_certs: false
+    status_code: 200
+  register: _fr_coffre
+  no_log: true
+  delegate_to: localhost
+  become: false
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Rendre rlm_perl.ini
+  ansible.builtin.template:
+    src: rlm_perl.ini.j2
+    dest: "{{ pomeguac_freeradius_config_dir }}/rlm_perl.ini"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _fr_rlm_ini
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Rendre clients.conf
+  ansible.builtin.template:
+    src: clients.conf.j2
+    dest: "{{ pomeguac_freeradius_config_dir }}/clients.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    _fr_secrets_lus: "{{ _fr_coffre.json.data.data }}"
+  register: _fr_clients_conf
+  no_log: true
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Rendre le docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ pomeguac_freeradius_data_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _fr_compose
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Deployer la pile
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_freeradius_data_dir }}"
+    project_name: freeradius
+    state: present
+    pull: missing
+    # Recreation si le compose OU l'un des deux fichiers montes a change —
+    # sinon le conteneur garde l'ancien inode (cf. en-tete de ce fichier).
+    recreate: >-
+      {{ 'always'
+         if (_fr_compose is changed or _fr_clients_conf is changed or _fr_rlm_ini is changed)
+         else pomeguac_freeradius_recreate }}
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Verifier que le conteneur tourne
+  community.docker.docker_container_info:
+    name: freeradius
+  register: _fr_info
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Echec si le conteneur n'est pas demarre
+  ansible.builtin.fail:
+    msg: >-
+      Le conteneur freeradius n'est pas 'running'
+      ({{ _fr_info.container.State.Status | default('absent') }}).
+      Voir `docker logs freeradius` sur {{ inventory_hostname }}.
+  when: not _fr_info.container.State.Running | default(false)
+  tags: [freeradius, freeradius-deploy]
+
+- name: FreeRADIUS | Etat du deploiement
+  ansible.builtin.debug:
+    msg: >-
+      FreeRADIUS {{ pomeguac_freeradius_image | regex_replace('^.*:', '') }}
+      en service — RADIUS auth {{ pomeguac_freeradius_auth_port }}/udp,
+      acct {{ pomeguac_freeradius_acct_port }}/udp,
+      {{ pomeguac_freeradius_clients | length }} client(s) autorise(s).
+  tags: [freeradius]

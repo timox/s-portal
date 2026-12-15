@@ -1,0 +1,69 @@
+---
+# Un seul declencheur : "reload tls consumers". Chaque handler ne vise qu'un
+# conteneur present sur l'hote (pomeguac_certs_running), dans l'ordre : derives
+# du cert d'abord, rechargement ensuite.
+
+- name: Rebuild haproxy.pem and reload haproxy
+  ansible.builtin.shell: |
+    set -e
+    tmp=$(mktemp)
+    cat {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }} \
+        {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }} > "$tmp"
+    mv "$tmp" {{ pomeguac_certs_dest_dir }}/haproxy.pem
+    chmod 644 {{ pomeguac_certs_dest_dir }}/haproxy.pem
+    # Signal DEPUIS le conteneur (cf. pomeguac_haproxy/tasks/deploy.yml) :
+    # `docker kill` desarmerait le restart policy. Les tunnels en cours survivent.
+    docker exec haproxy kill -USR2 1
+  listen: reload tls consumers
+  when: "'haproxy' in pomeguac_certs_running.stdout_lines"
+
+- name: Refresh openbao key copy
+  ansible.builtin.shell: |
+    set -e
+    # Proprietaire = celui du dossier tls, cree pour le uid du serveur par
+    # pomeguac_openbao (directories.yml) : pas de dependance a ses defaults.
+    uid=$(stat -c %u {{ pomeguac_certs_openbao_tls_dir }})
+    install -o "$uid" -g "$uid" -m 0400 \
+      {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }} \
+      {{ pomeguac_certs_openbao_tls_dir }}/cert.key
+  listen: reload tls consumers
+  when: "'openbao' in pomeguac_certs_running.stdout_lines"
+
+# cert.crt et cert.key sont montes comme FICHIERS : le depot remplace l'inode, le
+# conteneur garde l'ancien et un SIGHUP ne relit rien (constate le 07/10/2026).
+# Recreation obligatoire. Le coffre se rouvre seul (seal "static").
+- name: Recreate openbao to load the new certificate
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_project_dir }}/environments/prod/openbao"
+    project_name: openbao
+    env_files:
+      - "{{ pomeguac_project_dir }}/environments/prod/.env"
+    state: present
+    recreate: always
+  become: true
+  listen: reload tls consumers
+  when: "'openbao' in pomeguac_certs_running.stdout_lines"
+
+- name: Rebuild guacamole.p12 and restart guacamole-web
+  ansible.builtin.shell: |
+    set -e
+    openssl pkcs12 -export \
+      -in {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_cert_filename }} \
+      -inkey {{ pomeguac_certs_dest_dir }}/{{ pomeguac_certs_key_filename }} \
+      -out {{ pomeguac_certs_dest_dir }}/guacamole.p12 -name guacamole \
+      -password pass:{{ pomeguac_guacamole_keystore_password | default('changeit') }}
+    chmod 644 {{ pomeguac_certs_dest_dir }}/guacamole.p12
+    # Tomcat ne relit pas son keystore a chaud.
+    docker restart guacamole-web
+  listen: reload tls consumers
+  when: "'guacamole-web' in pomeguac_certs_running.stdout_lines"
+  no_log: true
+
+- name: rebuild ca bundle
+  community.docker.docker_compose_v2:
+    project_src: "{{ pomeguac_project_dir }}/environments/prod/haproxy"
+    project_name: haproxy
+    env_files:
+      - "{{ pomeguac_project_dir }}/environments/prod/.env"
+    state: restarted
+  become: true

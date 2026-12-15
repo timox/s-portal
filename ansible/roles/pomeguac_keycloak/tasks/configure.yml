@@ -1,0 +1,62 @@
+---
+# =============================================================================
+# Keycloak - Configuration complete
+# Orchestrateur : remplace setup-all.sh
+#
+# Ordre d'execution :
+#   1. Realm
+#   2. Scopes (avant les clients qui les utilisent)
+#   3. Clients OIDC (tous les services)
+#   4. Utilisateurs de test (optionnel, POC uniquement)
+#   Aucun groupe : ils viennent de l'AD, par la fédération LDAP.
+# =============================================================================
+
+- name: Include configure defaults
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/defaults/configure.yml"
+
+- name: "1/4 — Configure realm"
+  ansible.builtin.include_tasks: realm.yml
+  tags:
+    - keycloak-configure
+    - keycloak-realm
+
+- name: "2/4 — Configure scopes"
+  ansible.builtin.include_tasks: scopes.yml
+  when: keycloak_scopes | length > 0
+  tags:
+    - keycloak-configure
+    - keycloak-scopes
+
+- name: "3/4 — Configure federation LDAP"
+  ansible.builtin.include_tasks: ldap.yml
+  when: keycloak_configure_ldap | default(false) | bool
+  tags:
+    - keycloak-configure
+    - keycloak-ldap
+
+- name: "4/4 — Configure clients OIDC"
+  ansible.builtin.include_tasks: clients.yml
+  when: keycloak_clients | length > 0
+  tags:
+    - keycloak-configure
+    - keycloak-clients
+
+- name: "Bonus — Creer utilisateurs de test"
+  ansible.builtin.include_tasks: test_users.yml
+  when:
+    - keycloak_test_users is defined
+    - keycloak_test_users | length > 0
+    - keycloak_create_test_users | default(false) | bool
+  tags:
+    - keycloak-configure
+    - keycloak-test-users
+
+- name: "Bonus — Comptes de service (API)"
+  ansible.builtin.include_tasks: service_accounts.yml
+  when:
+    - keycloak_service_accounts is defined
+    - keycloak_service_accounts | length > 0
+  tags:
+    - keycloak-configure
+    - keycloak-service-accounts

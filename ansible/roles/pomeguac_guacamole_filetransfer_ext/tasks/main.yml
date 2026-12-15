@@ -1,0 +1,14 @@
+---
+# pomeguac_guacamole_filetransfer_ext — orchestration
+
+- name: Fetch File Transfer extension JAR (local dist or GitHub release)
+  ansible.builtin.import_tasks: build.yml
+  tags:
+    - filetransfer-ext
+    - build
+
+- name: Deploy JAR + restart guacamole-web on target
+  ansible.builtin.import_tasks: deploy.yml
+  tags:
+    - filetransfer-ext
+    - deploy

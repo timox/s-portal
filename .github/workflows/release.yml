@@ -1,0 +1,233 @@
+# =============================================================================
+# GitHub Actions - Release
+# =============================================================================
+# Un tag `vX.Y.Z` = une release = les 15 images du projet, construites et
+# publiees sous ce tag. C'est la SEULE etiquette d'image du projet.
+#
+# DECLENCHEUR : push d'un tag `v*`. Rien d'autre — un build a chaque commit
+# epuisait le quota GitHub Actions.
+#
+# TAGS PUBLIES : `vX.Y.Z` uniquement. Pas de `latest` (tag mouvant : c'est ce qui
+# a laisse la VM guacamole deriver en v3.9.0 sans que personne le voie), et pas
+# de `sha-<commit>`.
+#
+# DEPLOIEMENT : `git pull` sur le controleur (recupere le tag), puis lancer les
+# playbooks — pomeguac_release_version derive du dernier tag du checkout
+# (git describe), aucune saisie manuelle.
+# =============================================================================
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}/pomeguac
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: guacamole-web
+            context: environments/prod/guacamole
+            dockerfile: environments/prod/guacamole/Dockerfile.guacamole
+          - image: guacamole-daemon
+            context: environments/prod/guacamole
+            dockerfile: environments/prod/guacamole/Dockerfile.guacd
+          - image: guacamole-drive-scanner
+            context: environments/prod/guacamole
+            dockerfile: environments/prod/guacamole/Dockerfile.drive-scanner
+          - image: portal-web
+            context: environments/prod/portal
+            dockerfile: environments/prod/portal/Dockerfile.web
+          - image: credentials-api
+            context: environments/prod/credentials-api
+            dockerfile: environments/prod/credentials-api/Dockerfile
+          - image: api-v2
+            context: environments/prod/api-v2
+            dockerfile: environments/prod/api-v2/Dockerfile
+          - image: agent
+            context: environments/prod/agent
+            dockerfile: environments/prod/agent/Dockerfile
+          - image: intranet-proxy
+            context: environments/prod/intranet-proxy
+            dockerfile: environments/prod/intranet-proxy/Dockerfile
+          - image: bastion-kiosk
+            context: environments/prod/bastion-kiosk
+            dockerfile: environments/prod/bastion-kiosk/Dockerfile
+          - image: bastion-kiosk-chromium
+            context: environments/prod/bastion-kiosk-chromium
+            dockerfile: environments/prod/bastion-kiosk-chromium/Dockerfile
+          # FreeRADIUS + plugin privacyIDEA : le point RADIUS que NPS
+          # (passerelle RDS) et le FortiGate (VPN) interrogent. Le plugin est
+          # tire d'un commit epingle du depot officiel privacyidea/FreeRADIUS.
+          - image: freeradius-privacyidea
+            context: environments/prod/freeradius
+            dockerfile: environments/prod/freeradius/Dockerfile
+          - image: etherpad
+            context: environments/prod/etherpad
+            dockerfile: environments/prod/etherpad/Dockerfile
+          # Anti-bot du portail (coeur, interne a pomeguac-net) : tests
+          # psychotechniques imposes aux acces externes.
+          - image: antibot
+            context: environments/prod/anti-bot
+            dockerfile: environments/prod/anti-bot/Dockerfile
+          # Filestash tire d'un commit epingle du depot amont, avec le plugin de session
+          # du projet (plg_security_sessionkill) compile dans le binaire.
+          - image: filestash
+            context: environments/prod/filestash
+            dockerfile: environments/prod/filestash/Dockerfile
+          # Serveur ICAP de Fichiers (c-icap Debian), branche sur le clamd de
+          # l'image clamav/clamav officielle.
+          - image: drive-icap
+            context: environments/prod/drive-icap
+            dockerfile: environments/prod/drive-icap/Dockerfile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.image }}
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          # Le tag git, et lui seul.
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          # ignore-error : l'export du cache GHA echoue par intermittence sur les
+          # grosses images. Le cache n'est qu'une optimisation, il ne doit jamais
+          # faire echouer un push d'image valide (cf. release v3.4.6 cassee ainsi).
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }},ignore-error=true
+
+  # ---------------------------------------------------------------------------
+  # privacyIDEA — construit depuis l'AMONT, pas depuis notre depot
+  # ---------------------------------------------------------------------------
+  # privacyIDEA ne publie aucune image utilisable : l'officielle
+  # (privacyidea/otpserver) n'a pas bouge depuis le 11/10/2015, et la seule
+  # image vivante du marche est un projet personnel hors NetKnights. On
+  # construit donc depuis la source, avec le Dockerfile de l'editeur.
+  #
+  # Le deploiement Docker amont n'est PAS PUBLIE : les versions v3.13.x ne
+  # portent qu'un squelette dont l'entrypoint se resume a lancer gunicorn, avec
+  # un TODO. La pile complete est portee par la preversion v3.14dev4. On epingle
+  # donc ce TAG — la meme valeur que pomeguac_privacyidea_upstream_ref dans le
+  # role ; les deux doivent bouger ensemble.
+  #
+  # fetch-depth: 0 est necessaire : le Dockerfile amont utilise setuptools-scm,
+  # qui derive la version de l'historique git.
+  build-privacyidea:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      UPSTREAM_REF: v3.14dev4
+    steps:
+      - name: Checkout privacyIDEA upstream (pinned tag)
+        uses: actions/checkout@v4
+        with:
+          repository: privacyidea/privacyidea
+          ref: ${{ env.UPSTREAM_REF }}
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push privacyidea
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./deploy/docker/Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/privacyidea:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ env.UPSTREAM_REF }}
+            org.opencontainers.image.source=https://github.com/privacyidea/privacyidea
+          cache-from: type=gha,scope=privacyidea
+          cache-to: type=gha,mode=max,scope=privacyidea,ignore-error=true
+
+  release:
+    runs-on: ubuntu-latest
+    needs: [build-and-push, build-privacyidea]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release body
+        id: release-body
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          PREV_TAG=$(git tag --sort=-v:refname | grep -E '^v' | sed -n '2p')
+          {
+            echo "body<<RELEASE_EOF"
+            if [ -n "$PREV_TAG" ]; then
+              echo "## Changes since ${PREV_TAG}"
+              echo ""
+              git log "${PREV_TAG}..${TAG}" --pretty=format:"- %s (%h)" --no-merges
+            else
+              echo "## Initial Release"
+              echo ""
+              git log --pretty=format:"- %s (%h)" --no-merges -20
+            fi
+            echo ""
+            echo ""
+            echo "## Images"
+            echo ""
+            echo "Deployer : \`pomeguac_release_version: ${TAG}\` dans"
+            echo "\`ansible/inventory/group_vars/all/main.yml\`, puis les playbooks."
+            echo ""
+            echo '```'
+            for img in guacamole-web guacamole-daemon guacamole-drive-scanner \
+                       portal-web credentials-api api-v2 agent \
+                       intranet-proxy bastion-kiosk bastion-kiosk-chromium; do
+              echo "ghcr.io/${OWNER}/pomeguac/${img}:${TAG}"
+            done
+            echo '```'
+            echo "RELEASE_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: false
+          body: ${{ steps.release-body.outputs.body }}

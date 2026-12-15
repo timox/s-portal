@@ -1,0 +1,92 @@
+services:
+  # Proxysite INTRANET (cache + réécriture d'URLs + interception .rdp).
+  # Activé par le profil compose "intranet" (pomeguac_deploy_intranet_proxy).
+  intranet-proxy:
+    # Dockerfile custom : openresty/openresty:alpine-fat + lua-resty-http
+    # installe via luarocks. L'image alpine minimale n'embarque pas
+    # lua-resty-http, donc on build localement (pas d'image hebergee
+    # sur ghcr pour ce service).
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/intranet-proxy:${POMEGUAC_IMAGE_TAG}
+    container_name: intranet-proxy
+    restart: unless-stopped
+    profiles:
+      - intranet
+    environment:
+      # Secret partage entre intranet-proxy (Lua) et credentials-api pour
+      # authentifier l'appel interne /api/internal/rdp-import.
+      - INTRANET_PROXY_SHARED_SECRET=${INTRANET_PROXY_SHARED_SECRET:?INTRANET_PROXY_SHARED_SECRET not set - set in .env}
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-main.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - ./lua:/etc/nginx/lua:ro
+      # Convention : journaux dans /data/logs/<conteneur>, jamais dans les donnees.
+      - /data/logs/intranet-proxy:/var/log/nginx
+      # Bind mount conforme convention pomeguac (cf feedback_volumes_nomenclature
+      # + plan ok-binary-mochi). Cache nginx repeuplable.
+      - /data/intranet-proxy/cache:/var/cache/nginx/intranet
+    ulimits:
+      nofile:
+        soft: 8192
+        hard: 8192
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/local/openresty/bin/openresty -t 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Proxysite PHARMSAP — conteneur DEDIE (même image), séparé d'intranet le
+  # 2026-08-01 : un flag = un conteneur, on peut éteindre l'un sans l'autre.
+  # Pas de Lua, pas de cache, pas de secret : simple pass-through :80.
+  # Activé par le profil compose "pharmsap" (pomeguac_deploy_pharmsap).
+  pharmsap-proxy:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/intranet-proxy:${POMEGUAC_IMAGE_TAG}
+    container_name: pharmsap-proxy
+    restart: unless-stopped
+    profiles:
+      - pharmsap
+    volumes:
+      - ./nginx-pharmsap.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-main.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - /data/logs/pharmsap-proxy:/var/log/nginx
+    ulimits:
+      nofile:
+        soft: 8192
+        hard: 8192
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/local/openresty/bin/openresty -t 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Proxysite CRPlus — conteneur DEDIE (meme image), comme pharmsap-proxy.
+  # On ne mutualise pas : un site = un proxy, on peut en eteindre un sans
+  # toucher aux autres. Active par le profil compose "crplus".
+  crplus-proxy:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/intranet-proxy:${POMEGUAC_IMAGE_TAG}
+    container_name: crplus-proxy
+    restart: unless-stopped
+    profiles:
+      - crplus
+    volumes:
+      - ./nginx-crplus.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-main.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - /data/logs/crplus-proxy:/var/log/nginx
+    ulimits:
+      nofile:
+        soft: 8192
+        hard: 8192
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/local/openresty/bin/openresty -t 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

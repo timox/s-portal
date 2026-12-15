@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# deploy-guac-agent.yml — Deployment autonome du Guac Agent
+# =============================================================================
+#
+# Playbook AUTONOME : deploie guac-agent (HTTP API pour drive RDP)
+# sur la VM satellite Guacamole (10.0.1.86) sans toucher au core.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois (genere le .env)
+#   - pomeguac_guac_agent_token genere dans secrets.yml (inventaire)
+#
+# Variables heritees (group_vars/all/main.yml, group_vars/pomeguac_guacamole.yml) :
+#   pomeguac_guac_agent_port              HTTP port (default: 9098)
+#   pomeguac_guac_agent_listen_addr       bind address (default: 0.0.0.0)
+#   pomeguac_guac_agent_drive_path        data dir (default: /data/guacamole/drive)
+#   pomeguac_guac_agent_url                public URL for credentials-api
+#   pomeguac_guac_agent_token             auth token (from secrets.yml)
+#
+# Usage :
+#   ansible-playbook ansible/deploy-guac-agent.yml
+#   ansible-playbook ansible/satellite.yml --limit pomeguac_guacamole --tags guac-agent
+# =============================================================================
+
+- name: Deploy Guac Agent
+  hosts: pomeguac_guacamole
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_guac_agent: true
+    # Defense en profondeur : cible un satellite. On pose le flag ici (en plus
+    # du group_var pomeguac_guacamole.yml) pour que pomeguac_config ne deploie
+    # JAMAIS credentials-api ici.
+    pomeguac_config_satellite_mode: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source unique de verite) vers la cible +
+    # rendu du .env. Sans cette etape les modifs cote controleur
+    # ne se propagent pas -> drift.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_guac_agent
+      tags:
+        - guac-agent
+        - deploy
+

@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# pomeguac_filestash role defaults
+# =============================================================================
+# Filestash : acces web simple aux fichiers (NAS, entre autres), avec un sas antivirus des envois
+# (meme mecanique que le drive Guacamole). Image construite depuis l'amont avec le plugin
+# plg_security_sessionkill (environments/prod/filestash/). HTTP en clair sur la VM, joignable par
+# HAProxy seul (flux 82 de MATRICE-FLUX.md) : le TLS est termine par HAProxy.
+#
+# Les VALEURS de deploiement (port, identifiants, dossiers, delais, base de journal, connexions...)
+# sont dans l'INVENTAIRE : group_vars/all/main.yml (partagees avec le coeur : port, prefixe, duree
+# de session, agent) et group_vars/pomeguac_filestash.yml (propres a la VM). Le mot de passe de la
+# console d'administration est dans group_vars/all/secrets.yml. Ici : seulement le technique.
+# =============================================================================
+
+pomeguac_filestash_project_dir: "{{ pomeguac_project_dir }}"
+
+# Images. Par defaut celles de la release (le lot CI).
+pomeguac_filestash_image: "ghcr.io/{{ pomeguac_github_owner }}/pomeguac/filestash:{{ pomeguac_release_version }}"
+pomeguac_filestash_scanner_image: "ghcr.io/{{ pomeguac_github_owner }}/pomeguac/guacamole-drive-scanner:{{ pomeguac_release_version }}"
+
+# Essai local sans la CI : construit les images (Filestash, scanner) SUR LA CIBLE, a partir du projet
+# synchronise (tasks/build.yml). Jamais dans l'inventaire : -e pomeguac_filestash_build_local=true.
+pomeguac_filestash_build_local: false
+
+# Recreation forcee si un fichier a change ; sinon comportement par defaut de compose.
+pomeguac_filestash_recreate: "auto"

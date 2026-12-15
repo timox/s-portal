@@ -1,0 +1,36 @@
+diff --git a/public/assets/pages/filespage/ctrl_upload.js b/public/assets/pages/filespage/ctrl_upload.js
+index 15e1d36..b8e91de 100644
+--- a/public/assets/pages/filespage/ctrl_upload.js
++++ b/public/assets/pages/filespage/ctrl_upload.js
+@@ -281,7 +281,7 @@ function componentUploadQueue(render, { workers$ }) {
+             // step3: process the task through its entire lifecycle
+             const $task = qs($page, `[data-path="${task.path}"]`);
+             const exec = task.exec({
+-                progress: (progress) => updateDOMTaskProgress($task, formatPercent(progress)),
++                progress: (progress) => updateDOMTaskProgress($task, typeof progress === "string" ? progress : formatPercent(progress)),
+                 speed: (speed) => {
+                     updateDOMTaskSpeed($task, speed);
+                     updateDOMGlobalSpeed(nworker, speed);
+@@ -293,6 +293,7 @@ function componentUploadQueue(render, { workers$ }) {
+                 updateDOMWithStatus($task, { exec, status: "done", nworker });
+             } catch (err) {
+                 updateDOMWithStatus($task, { exec, status: "error", nworker });
++                if (err && err.message) updateDOMTaskProgress($task, err.message);
+             }
+             updateTotal.incrementCompleted();
+             task.done = true;
+@@ -561,10 +562,13 @@ function executeHttp(url, { method, headers, body, progress, speed }) {
+             }
+         };
+         xhr.upload.onabort = () => reject(ABORT_ERROR);
++        xhr.upload.onload = () => progress("Analyse antivirus en cours...");
+         xhr.onerror = (e) => reject(new AjaxError("failed", e, "FAILED"));
+         xhr.onload = () => {
+             if ([200, 201, 204].indexOf(xhr.status) === -1) {
+-                reject(new Error(xhr.statusText));
++                let reason = xhr.statusText;
++                try { reason = JSON.parse(xhr.responseText).message || reason; } catch (e) {}
++                reject(new Error(reason));
+                 return;
+             }
+             progress(100);

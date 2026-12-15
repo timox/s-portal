@@ -1,0 +1,11 @@
+services:
+  bastion-kiosk-xpra-poc:
+    build: .
+    image: pomeguac/bastion-kiosk-xpra:poc
+    container_name: bastion-kiosk-xpra-poc
+    ports:
+      - "9877:9877"
+    environment:
+      KIOSK_HOMEPAGE: "http://intranet.example.lan/"
+      KIOSK_ALLOWED_DOMAINS: "[]"
+    restart: "no"

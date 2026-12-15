@@ -1,0 +1,18 @@
+---
+# Redémarre un service via docker_compose_v2
+# Exemple : ansible-playbook ansible/manage.yml --tags "restart,haproxy"
+
+- name: Validate that a service tag is present for restart
+  ansible.builtin.fail:
+    msg: >
+      Aucun service spécifié. Usage : --tags "restart,<service>"
+  when: _manage_service | length == 0
+
+- name: "Restart service {{ _manage_service }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ _manage_compose.project_src }}"
+    project_name: "{{ _manage_compose.project_name }}"
+    env_files:
+      - "{{ pomeguac_manage_env_file }}"
+    state: restarted
+  become: true

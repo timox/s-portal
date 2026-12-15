@@ -1,0 +1,52 @@
+---
+# =============================================================================
+# deploy-intranet-proxy.yml — Deploiement autonome de l'intranet proxy
+# =============================================================================
+#
+# Playbook AUTONOME : deploie le reverse proxy vers l'intranet Example Org
+# sans regenerer le .env, sans toucher au core.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois
+#
+# Variables heritees (group_vars/all/main.yml) :
+#   pomeguac_intranet_proxy_backend_host       cible backend intranet
+#   pomeguac_intranet_proxy_backend_port       port backend intranet
+#   pomeguac_intranet_proxy_compose_dir        repertoire compose
+#
+# Usage :
+#   ansible-playbook ansible/deploy-intranet-proxy.yml
+#
+# Depuis AWX : template "Portail - Deploy Intranet Proxy"
+# =============================================================================
+
+# Les flags viennent de l'INVENTAIRE (pomeguac_deploy_intranet_proxy,
+# pomeguac_deploy_pharmsap) — plus d'override en vars de play : il forçait
+# intranet à true même désactivé dans l'inventaire.
+- name: Deploy proxysites (intranet / pharmsap)
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Rend le .env sur la cible (dont POMEGUAC_IMAGE_TAG = pomeguac_release_version).
+    # Sans lui, le compose lisait un .env perime et redeployait l'ANCIENNE image :
+    # intranet-proxy est reparti sur sha-d0bd20e alors que l'inventaire disait v3.12.1.
+    - role: pomeguac_config
+      tags:
+        - config
+        - deploy
+
+    - role: pomeguac_intranet_proxy
+      tags:
+        - intranet_proxy
+        - deploy
+

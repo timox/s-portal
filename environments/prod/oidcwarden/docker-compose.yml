@@ -1,0 +1,164 @@
+# =============================================================================
+# OIDCWARDEN - Gestionnaire de mots de passe avec SSO avance
+# =============================================================================
+# Fork de Vaultwarden par Timshel avec fonctionnalites SSO avancees :
+# - Role mapping depuis tokens Keycloak (admin/user)
+# - Organisation mapping depuis groupes Keycloak
+# - Auto-provisioning des organisations
+#
+# Documentation:
+# - https://github.com/Timshel/OIDCWarden
+# - https://github.com/Timshel/OIDCWarden/blob/main/SSO.md
+#
+# Pourquoi OIDCWarden vs Vaultwarden :
+# - Vaultwarden 1.35+ : OIDC basique (auth uniquement)
+# - OIDCWarden : OIDC avance (role mapping, org mapping, admin via token)
+#
+# Usage :
+#   cd environments/prod/vaultwarden
+#   docker compose up -d
+# =============================================================================
+
+services:
+  vaultwarden:
+    image: timshel/oidcwarden:${OIDCWARDEN_VERSION:-latest}
+    container_name: vaultwarden
+    restart: unless-stopped
+    ports:
+      - "${VAULTWARDEN_PORT:-8222}:80"
+    volumes:
+      # Bind mount conforme convention pomeguac /data/<service> : coffre persistant
+      # (cf feedback_volumes_nomenclature). Recovery 2026-07-24 : le conteneur
+      # tournait encore sur le volume Docker named ORPHELIN vaultwarden-data (base
+      # du 1er mai, SANS l'org) ; les donnees reelles ont ete consolidees ici.
+      - /data/vaultwarden:/data
+      # Bundle CA (rendu par Ansible : systeme + /data/certs/custom-ca/*.crt)
+      - /data/certs/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    environment:
+      # =================================
+      # Configuration generale
+      # =================================
+      DOMAIN: "https://vault.${DOMAIN}"
+      TZ: "Europe/Paris"
+
+      # =================================
+      # Administration
+      # =================================
+      # Token pour acceder a /admin (generer avec: openssl rand -base64 48)
+      ADMIN_TOKEN: "${OIDCWARDEN_ADMIN_TOKEN}"
+
+      # =================================
+      # Inscription et invitations
+      # =================================
+      # false = inscription fermee (invitation uniquement via SSO)
+      SIGNUPS_ALLOWED: "${VAULTWARDEN_SIGNUPS_ALLOWED:-false}"
+      INVITATIONS_ALLOWED: "${VAULTWARDEN_INVITATIONS_ALLOWED:-true}"
+
+      # Domaines email autorises pour inscription (vide = tous)
+      SIGNUPS_DOMAINS_WHITELIST: ""
+
+      # =================================
+      # SSO OIDC (Keycloak) - Configuration de base
+      # =================================
+      SSO_ENABLED: "true"
+      SSO_ONLY: "${OIDCWARDEN_SSO_ONLY:-false}"
+
+      # Configuration OIDC Keycloak
+      SSO_CLIENT_ID: "${OIDCWARDEN_CLIENT_ID:-vaultwarden}"
+      SSO_CLIENT_SECRET: "${OIDCWARDEN_CLIENT_SECRET}"
+      SSO_AUTHORITY: "${KEYCLOAK_ISSUER}"
+      SSO_SCOPES: "email profile groups"
+
+      # Frontend ameliore (redirection auto vers /sso)
+      SSO_FRONTEND: "override"
+
+      # Comportement SSO
+      SSO_SIGNUPS_MATCH_EMAIL: "true"
+      SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION: "true"
+
+      # =================================
+      # OIDCWarden - Role Mapping (admin/user)
+      # =================================
+      # Mapper les roles Keycloak vers roles Vaultwarden
+      # Roles attendus dans le token: "admin" ou "user"
+      SSO_ROLES_ENABLED: "${OIDCWARDEN_ROLES_ENABLED:-true}"
+      SSO_ROLES_DEFAULT_TO_USER: "true"
+      # Chemin dans le token ID pour lire les roles
+      # Keycloak: /resource_access/vaultwarden/roles ou /realm_access/roles
+      SSO_ROLES_TOKEN_PATH: "${OIDCWARDEN_ROLES_TOKEN_PATH:-/resource_access/vaultwarden/roles}"
+
+      # =================================
+      # OIDCWarden - Organisation Mapping (groupes Keycloak)
+      # =================================
+      # Mapper les groupes Keycloak vers organisations Vaultwarden
+      SSO_ORGANIZATIONS_ENABLED: "${OIDCWARDEN_ORGS_ENABLED:-true}"
+      # Revoquer l'appartenance si groupe retire dans Keycloak
+      SSO_ORGANIZATIONS_REVOCATION: "${OIDCWARDEN_ORGS_REVOCATION:-true}"
+      # Chemin dans le token ID pour lire les groupes
+      SSO_ORGANIZATIONS_TOKEN_PATH: "${OIDCWARDEN_ORGS_TOKEN_PATH:-/groups}"
+      # Acces en lecture a TOUTES les collections existantes de l'org sur invitation.
+      # true = tout membre voit tout ; false = acces FIN par les groupes d'org (ci-dessous)
+      # affectes aux collections. Passer a false pour un mapping groupe -> collection.
+      SSO_ORGANIZATIONS_ALL_COLLECTIONS: "${OIDCWARDEN_ORGS_ALL_COLLECTIONS:-true}"
+      # Auto-accepter les invitations
+      ORGANIZATION_INVITE_AUTO_ACCEPT: "true"
+
+      # Activer les groupes internes d'organisation (prerequis du sync groupes ci-dessous).
+      ORG_GROUPS_ENABLED: "true"
+      # Synchroniser les groupes OIDC vers les groupes INTERNES d'org : un groupe OIDC
+      # matche un groupe d'org par son ExternalId (ou par chemin org/groupe si full.path).
+      # Ce sont ces groupes d'org qu'on affecte aux collections -> acces fin. Panic si
+      # active alors qu'ORG_GROUPS_ENABLED est faux.
+      SSO_ORGANIZATIONS_GROUPS_ENABLED: "${OIDCWARDEN_ORGS_GROUPS_ENABLED:-true}"
+      # Restreint les groupes provider consideres pour le mapping ET la revocation.
+      # Vide = tous (les ~300 groupes AD). Recommande : la petite liste dediee vaultwarden.
+      SSO_PROVIDER_GROUPS_ALLOWLIST: "${OIDCWARDEN_GROUPS_ALLOWLIST:-}"
+
+      # =================================
+      # OIDCWarden - Synchronisation
+      # =================================
+      # Resynchroniser roles/orgs au refresh du token
+      SSO_SYNC_ON_REFRESH: "true"
+
+      # =================================
+      # WebSocket (synchronisation temps reel)
+      # =================================
+      WEBSOCKET_ENABLED: "true"
+
+      # =================================
+      # Securite
+      # =================================
+      ICON_SERVICE: "internal"
+      LOG_LEVEL: "info"
+      EXTENDED_LOGGING: "true"
+
+      # =================================
+      # SMTP (optionnel - pour invitations et 2FA)
+      # =================================
+      # SMTP_HOST: "${LINSHARE_SMTP_HOST:-}"
+      # SMTP_PORT: "${LINSHARE_SMTP_PORT:-587}"
+      # SMTP_SECURITY: "starttls"
+      # SMTP_USERNAME: "${LINSHARE_SMTP_USER:-}"
+      # SMTP_PASSWORD: "${LINSHARE_SMTP_PASSWORD:-}"
+      # SMTP_FROM: "vaultwarden@${DOMAIN}"
+      # SMTP_FROM_NAME: "OIDCWarden"
+
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/alive"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    # Logging override desactive : utilise daemon.json (syslog vers 1.85).
+    # Cf docs/05-securite/MATRICE-FLUX.md + commit 2d65c5f (syslog satellites).
+    # logging:
+    #   driver: "json-file"
+    #   options:
+    #     max-size: "10m"
+    #     max-file: "3"
+
+networks:
+  pomeguac-net:
+    external: true

@@ -1,0 +1,30 @@
+---
+# Lit un secret OpenBao (KV v2, moteur « secret ») par AppRole ansible-read et le
+# place dans _openbao_secret. Appels HTTP du module uri : aucune collection ni
+# bibliothèque Python supplémentaire. Coffre fermé ou chemin absent = échec.
+# Entrée : _openbao_kv_path (ex. apps/grist_vlan)
+- name: Ouvrir une session OpenBao (AppRole)
+  ansible.builtin.uri:
+    url: "{{ pomeguac_openbao_api_addr }}/v1/auth/approle/login"
+    method: POST
+    body_format: json
+    body:
+      role_id: "{{ pomeguac_openbao_approle_role_id }}"
+      secret_id: "{{ pomeguac_openbao_approle_secret_id }}"
+    validate_certs: false
+  register: _openbao_login
+  no_log: true
+
+- name: "Lire {{ _openbao_kv_path }}"
+  ansible.builtin.uri:
+    url: "{{ pomeguac_openbao_api_addr }}/v1/secret/data/{{ _openbao_kv_path }}"
+    headers:
+      X-Vault-Token: "{{ _openbao_login.json.auth.client_token }}"
+    validate_certs: false
+  register: _openbao_read
+  no_log: true
+
+- name: Retenir le secret
+  ansible.builtin.set_fact:
+    _openbao_secret: "{{ _openbao_read.json.data.data }}"
+  no_log: true

@@ -1,0 +1,6 @@
+---
+pomeguac_intranet_proxy_compose_dir: "{{ pomeguac_project_dir }}/environments/prod/intranet-proxy"
+pomeguac_intranet_proxy_env_file: "{{ pomeguac_project_dir }}/environments/prod/.env"
+pomeguac_intranet_proxy_backend_host: "{{ pomeguac_intranet_backend_host }}"
+pomeguac_intranet_proxy_backend_port: "{{ pomeguac_intranet_backend_port | default(80) }}"
+pomeguac_intranet_proxy_public_hostname: "{{ pomeguac_intranet_hostname }}"

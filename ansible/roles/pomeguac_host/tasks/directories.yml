@@ -1,0 +1,51 @@
+---
+# =============================================================================
+# Arborescence des volumes persistants — IDENTIQUE SUR TOUS LES NOEUDS
+# =============================================================================
+# Le deploiement cree TOUTE l'arborescence, sur chaque noeud, que le service y
+# tourne ou non. Ce n'est pas grave qu'un service soit absent : un conteneur peut
+# etre deplace d'une VM a l'autre sans que le deploiement ait a inventer un
+# repertoire, et la structure se lit de la meme facon partout.
+#
+# Une seule convention :
+#
+#   /data/<conteneur>        donnees persistantes, ISOLEES par conteneur
+#   /data/logs/<conteneur>   journaux, SEPARES des donnees
+#   /data/certs              certificats (+ custom-ca)
+#
+# Les sous-repertoires SPECIFIQUES (guacamole/postgres, drive, record...) restent
+# la responsabilite du role du service, qui seul sait ce dont il a besoin.
+# =============================================================================
+
+- name: Create base directories (/data, /data/certs, /data/logs)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+  loop: "{{ pomeguac_host_base_dirs }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Create one persistent data directory per container
+  ansible.builtin.file:
+    path: "{{ pomeguac_host_data_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+  loop: "{{ pomeguac_host_services }}"
+  loop_control:
+    label: "{{ pomeguac_host_data_root }}/{{ item }}"
+
+- name: Create one log directory per container
+  ansible.builtin.file:
+    path: "{{ pomeguac_host_log_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+  loop: "{{ pomeguac_host_services }}"
+  loop_control:
+    label: "{{ pomeguac_host_log_root }}/{{ item }}"

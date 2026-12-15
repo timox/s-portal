@@ -1,0 +1,71 @@
+# =============================================================================
+# p0-02-keycloak-fixtures.yml — Compte de test pour P0-02
+# =============================================================================
+#
+# Playbook AUTONOME et dédié aux tests : ne touche à aucun rôle de
+# production. Crée (ou supprime) le compte Keycloak LOCAL (aucun lien AD,
+# aucun privilège d'administration, aucun groupe) nécessaire à la fiche de
+# test "P0-02/T3-T4 — inactivité et prolongation de session" décrite dans
+# ../../environments/prod/docs/05-securite/PROTOCOLE-TESTS-AGENT.md.
+#
+# Le test porte sur le portail lui-même (verrou d'inactivité, propagation
+# de la borne absolue Keycloak) : aucune appartenance de groupe n'est
+# nécessaire pour se connecter et observer /api/users/me/sessions.
+#
+# Usage :
+#   ansible-playbook ansible/tests/p0-02-keycloak-fixtures.yml
+#   ansible-playbook ansible/tests/p0-02-keycloak-fixtures.yml -e "fixtures_state=absent"
+# =============================================================================
+
+- name: "P0-02 — compte de test Keycloak (fixtures, dedie)"
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/all/secrets.yml"
+
+  vars:
+    fixtures_state: present
+
+    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+
+    fixtures_username: test-idle-p002
+    fixtures_password: "{{ lookup('env', 'P0_02_TEST_PASSWORD') | default('T4qXn8wRkLpVdYc3', true) }}"
+
+  pre_tasks:
+    - name: Valider que le mot de passe admin Keycloak est disponible
+      ansible.builtin.assert:
+        that:
+          - pomeguac_keycloak_admin_password is defined
+          - pomeguac_keycloak_admin_password | length > 0
+        fail_msg: >
+          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/pomeguac/ansible.
+
+  tasks:
+    - name: "P0-02 fixtures | Compte de test ({{ fixtures_state }}), sans groupe, sans privilege"
+      community.general.keycloak_user:
+        auth_keycloak_url: "{{ fixtures_auth_url }}"
+        auth_realm: master
+        auth_username: "{{ fixtures_admin_user }}"
+        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        validate_certs: false
+        realm: "{{ fixtures_realm }}"
+        username: "{{ fixtures_username }}"
+        email: "{{ fixtures_username }}@poc.local"
+        email_verified: true
+        enabled: true
+        first_name: Test
+        last_name: Idle
+        credentials: "{{ [{'type': 'password', 'value': fixtures_password, 'temporary': false}] if fixtures_state == 'present' else omit }}"
+        state: "{{ fixtures_state }}"
+      no_log: true
+
+    - name: "P0-02 fixtures | Recap"
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Cree' if fixtures_state == 'present' else 'Supprime' }} : {{ fixtures_username }} (sans groupe).

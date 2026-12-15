@@ -1,0 +1,17 @@
+[Unit]
+Description=Pomeguac Agent (host capability bastion) — VM Guacamole
+After=docker.service
+Wants=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 {{ pomeguac_bastion_agent_script_path }}
+Environment=AGENT_PORT={{ pomeguac_bastion_agent_port }}
+Environment=AGENT_ALLOWLIST={{ pomeguac_bastion_agent_allowlist }}
+Environment=BASTION_SCRIPT={{ pomeguac_bastion_agent_path }}
+Environment=BASTION_TARGETS={{ pomeguac_bastion_targets_file }}
+Environment=PORTAL_ADMIN_GROUP={{ pomeguac_portal_admin_group }}
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,67 @@
+# =============================================================================
+# GitHub Actions - Build Guacamole Secure File Transfer Extension
+# =============================================================================
+# Build le JAR de l'extension custom Guacamole "Secure File Transfer" et le
+# publie sur une release rolling `guacamole-filetransfer-ext-latest`. Ansible
+# fetch le JAR depuis cette release, donc pas besoin de Maven/JDK sur le
+# controleur Ansible ni dans l'EE AWX.
+#
+# DECLENCHEURS:
+#   - Push sur main quand contributions/guacamole-filetransfer-extension/** change
+#   - Manuel (workflow_dispatch) pour rebuild sans change source
+# =============================================================================
+
+name: Build File Transfer Extension
+
+on:
+  # ---- triggers auto desactives (billing GHA) - workflow_dispatch uniquement ----
+  # push:
+    # branches: [main, master]
+    # paths:
+      # - 'contributions/guacamole-filetransfer-extension/**'
+      # - '.github/workflows/build-filetransfer-extension.yml'
+  # workflow_dispatch:
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: maven:3.9-eclipse-temurin-17
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build JAR
+        working-directory: contributions/guacamole-filetransfer-extension
+        run: mvn -B -q package -DskipTests
+
+      - name: Locate built JAR
+        id: jar
+        working-directory: contributions/guacamole-filetransfer-extension
+        run: |
+          JAR_PATH=$(ls target/guacamole-filetransfer*.jar | grep -v original | head -1)
+          # finalName=guacamole-filetransfer -> le jar s'appelle deja
+          # guacamole-filetransfer.jar : on ne copie que si source != dest.
+          if [ "${JAR_PATH}" != "target/guacamole-filetransfer.jar" ]; then
+            cp "${JAR_PATH}" "target/guacamole-filetransfer.jar"
+          fi
+          echo "path=contributions/guacamole-filetransfer-extension/target/guacamole-filetransfer.jar" >> "$GITHUB_OUTPUT"
+          echo "name=guacamole-filetransfer.jar" >> "$GITHUB_OUTPUT"
+
+      - name: Publish rolling release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: guacamole-filetransfer-ext-latest
+          name: "Guacamole Secure File Transfer Extension (rolling)"
+          body: |
+            Build automatique du JAR de l'extension Guacamole "Secure File Transfer".
+            Source : `contributions/guacamole-filetransfer-extension/`.
+            Consommé par le rôle Ansible `pomeguac_guacamole_filetransfer_ext`.
+            Commit : `${{ github.sha }}`
+          files: ${{ steps.jar.outputs.path }}
+          prerelease: false
+          make_latest: false

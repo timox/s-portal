@@ -1,0 +1,76 @@
+---
+# =============================================================================
+# manage.yml — Operations lifecycle sur les services pomeguac
+#
+# Ce playbook orchestre les operations de gestion des services via
+# community.docker.docker_compose_v2. L'action ET le service cible sont
+# deduits des tags passes en CLI.
+#
+# USAGE :
+#   ansible-playbook ansible/manage.yml --tags "<action>[,<service>]"
+#
+# ACTIONS DISPONIBLES :
+#
+#   stop        Arrete un service (tag de service requis)
+#   restart     Redemarre un service (tag de service requis)
+#   clean       Supprime et redeploie un service (tag de service requis)
+#   destroy     Detruit un service (volumes et donnees supprimes)
+#   destroy_all Detruit TOUS les services (pause d'avertissement avant)
+#   info        Affiche l'etat des services et reseaux Docker
+#   status      Affiche les containers actifs
+#   prune       Purge les images/volumes Docker inutilises
+#   logs        Affiche les logs d'un service (tag de service requis)
+#
+# SERVICES VALIDES :
+#   haproxy, oauth2_proxy, credentials_api,
+#   guacamole, oidcwarden, intranet_proxy, keycloak, antibot
+#   (syslog absent : rsyslog natif, lifecycle systemctl ou deploy-syslog.yml)
+#
+# Note : les underscores dans les tags de service sont convertis en tirets
+#         (oauth2_proxy → oauth2-proxy)
+#
+# EXEMPLES :
+#
+#   # Arrêter Guacamole
+#   ansible-playbook ansible/manage.yml --tags "stop,guacamole"
+#
+#   # Redémarrer HAProxy
+#   ansible-playbook ansible/manage.yml --tags "restart,haproxy"
+#
+#   # Clean (détruire + redéployer) Guacamole
+#   ansible-playbook ansible/manage.yml --tags "clean,guacamole"
+#
+#   # Détruire le service OIDCWarden (données supprimées)
+#   ansible-playbook ansible/manage.yml --tags "destroy,oidcwarden"
+#
+#   # Détruire TOUS les services (avec pause d'avertissement)
+#   ansible-playbook ansible/manage.yml --tags "destroy_all"
+#
+#   # Afficher l'état global
+#   ansible-playbook ansible/manage.yml --tags "info"
+#
+#   # Afficher les containers actifs
+#   ansible-playbook ansible/manage.yml --tags "status"
+#
+#   # Purger les ressources Docker inutilisées
+#   ansible-playbook ansible/manage.yml --tags "prune"
+#
+#   # Afficher les logs de Vaultwarden
+#   ansible-playbook ansible/manage.yml --tags "logs,oidcwarden"
+#
+#   # Redémarrer oauth2-proxy (noter l'underscore dans le tag)
+#   ansible-playbook ansible/manage.yml --tags "restart,oauth2_proxy"
+#
+# PREREQUIS :
+#   - .env valide dans {{ pomeguac_project_dir }}/environments/prod/
+#     (genere par deploy-core.yml)
+# =============================================================================
+
+- name: Manage pomeguac services lifecycle
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: pomeguac_manage
+      tags: always

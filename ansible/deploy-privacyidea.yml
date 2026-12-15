@@ -1,0 +1,58 @@
+---
+# =============================================================================
+# deploy-privacyidea.yml — Deploiement autonome de privacyIDEA (INSTALL DE BASE)
+# =============================================================================
+#
+# Playbook AUTONOME : deploie le serveur MFA privacyIDEA (app + MariaDB)
+# sans regenerer le .env de force, sans toucher au core.
+#
+# PERIMETRE : install de base uniquement (backend de seconds facteurs).
+#   HORS PERIMETRE : token Push (FCM/APNs), plugin SPI Keycloak, resolver AD.
+#
+# Prerequis :
+#   - deploy-core.yml a ete execute au moins une fois (.env present)
+#   - secrets generes : PRIVACYIDEA_DB_PASSWORD / SECRET_KEY / PEPPER
+#     (cf. roles/pomeguac_privacyidea/README.md, section "Cablage restant")
+#   - premier deploy : bootstrap `pi-manage` (README, section "Bootstrap")
+#
+# Variables heritees (group_vars/all/main.yml) :
+#   pomeguac_domain                  domaine principal
+#   pomeguac_privacyidea_version     version du container
+#   pomeguac_privacyidea_port        port backend HAProxy
+#
+# Usage :
+#   ansible-playbook ansible/deploy-privacyidea.yml
+# =============================================================================
+
+- name: Deploy privacyIDEA MFA server (base install)
+  hosts: pomeguac_privacyidea
+  become: true
+  gather_facts: false
+
+  vars:
+    pomeguac_deploy_privacyidea: true
+    # Defense en profondeur : ce playbook cible un satellite. On pose le flag
+    # ici pour que pomeguac_config ne deploie JAMAIS credentials-api
+    # sur cet hote (meme logique que deploy-oidcwarden.yml).
+    pomeguac_config_satellite_mode: true
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    # Sync du projet (controleur = source de verite) vers la cible satellite.
+    - role: pomeguac_config
+      tags:
+        - always
+        - config
+
+    - role: pomeguac_privacyidea
+      tags:
+        - privacyidea
+        - deploy
+

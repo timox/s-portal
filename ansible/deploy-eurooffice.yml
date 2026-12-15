@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# deploy-eurooffice.yml — Deploiement autonome d'Euro-Office Document Server
+# =============================================================================
+#
+# Playbook AUTONOME : deploie Euro-Office (editeur bureautique en ligne, WOPI) sur la VM
+# satellite du groupe pomeguac_eurooffice, sans toucher au core.
+#
+# Prerequis :
+#   - secret JWT dans OpenBao :
+#       bao kv put secret/apps/eurooffice jwt_secret="$(openssl rand -hex 32)"
+#   - eof.<domaine> declare cote Kemp (URL autorisee) et dans le DNS public
+#   - flux 99 a 101 de MATRICE-FLUX.md ouverts
+#
+# Puis, pour le lien avec Filestash et la publication :
+#   ansible-playbook deploy-filestash.yml -e pomeguac_filestash_build_local=true
+#                                                   # features.office + garde WOPI du plugin (sas)
+#   ansible-playbook deploy-core.yml --tags haproxy # route eof.<domaine>
+#
+# Usage :
+#   ansible-playbook deploy-eurooffice.yml --check --diff
+#   ansible-playbook deploy-eurooffice.yml
+# =============================================================================
+
+- name: Deploy Euro-Office Document Server
+  hosts: pomeguac_eurooffice
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: pomeguac_common
+      tags: [always]
+
+    - role: pomeguac_eurooffice
+      tags: [eurooffice, deploy]

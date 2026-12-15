@@ -1,0 +1,31 @@
+
+# Artifacts de merge git
+# Configuration backup (contient credentials)
+deploy_BACKUP_*.sh
+deploy_BASE_*.sh
+deploy_LOCAL_*.sh
+deploy_REMOTE_*.sh
+.env
+.env.*
+!.env.example
+environments/prod/.env.guac16
+# Fichier de config POC avec secrets locaux (non versionné)
+# Fichiers de configuration generés par deploy.sh (envsubst < *.template)
+# Fichiers .env (contiennent secrets)
+guacamole/guacamole.properties
+headscale/acls.yaml
+headscale/Caddyfile
+headscale/config.yaml
+headscale/headplane.yaml
+# Les templates (.template) sont versionnés, les fichiers générés non
+linshare/config/config-admin.js
+linshare/config/config.js
+linshare/config/linshare.properties
+*.log
+# Logs
+oauth2-proxy/nginx/apps.conf
+oauth2-proxy/oauth2-proxy.cfg
+oauth2-proxy/oauth2-proxy.poc.cfg
+portal/www/config.json
+scripts/backup-keycloak.conf
+sync-in/config/environment.yaml

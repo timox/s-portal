@@ -1,0 +1,4 @@
+{
+  "intranet": "http://intranet.example.lan/",
+  "autre-app": "https://autre-app.example.lan/"
+}

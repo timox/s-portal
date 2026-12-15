@@ -1,0 +1,192 @@
+---
+# =============================================================================
+# satellite.yml — Deploy services on dedicated satellite VMs
+#
+# Purpose:
+#   Each satellite VM hosts exactly one optional service (Headscale, LinShare,
+#   OIDCWarden, Sync-in, Guacamole). This playbook provisions and deploys the
+#   relevant service on each satellite group.
+#
+# Usage — single satellite:
+#   ansible-playbook ansible/satellite.yml -i ansible/inventory/hosts.yml \
+#     --limit portal-sat4.example.lan
+#
+# Usage — all satellites at once:
+#   ansible-playbook ansible/satellite.yml -i ansible/inventory/hosts.yml
+#
+# Usage — specific stage with tags:
+#   --tags provision   OS packages, Docker, sysctl, directories
+#   --tags certs       TLS certificate deployment
+#   --tags common      Docker networks, CA bundle
+#   --tags pingvin     pingvin-share-x (VM .87)
+#   --tags oidcwarden  OIDCWarden service only
+#   --tags guacamole   Guacamole service only
+#   --tags guac-agent   Guac Agent API (RDP drive management) on Guacamole VM
+#
+# Group membership drives which service role runs:
+#   group_vars/pomeguac_oidcwarden.yml → pomeguac_deploy_oidcwarden: true
+#   group_vars/pomeguac_guacamole.yml  → pomeguac_deploy_guacamole: true
+#
+# HAProxy on the main VM must point to satellite IPs via *_BACKEND_HOST vars.
+# Set these in host_vars/portal-core.example.lan.yml (see host_vars/portal-core.example.lan.yml.example).
+# =============================================================================
+
+- name: Provision satellite VM (common)
+  # META-GROUPE, pas une liste ecrite a la main : `pomeguac_satellites` est
+  # defini dans hosts.yml et contient les sept groupes satellites. L'enumeration
+  # manuelle qui etait ici avait derive — elle oubliait pomeguac_bastion_guac
+  # (.90) et pomeguac_openbao (.84), qui ne recevaient donc JAMAIS les releases
+  # (constate le 2026-08-06 : bastion-guac-web reste en v3.21.15 alors que le
+  # parc est en v3.21.24). Une seule liste de satellites, dans l'inventaire.
+  hosts: pomeguac_satellites
+  become: true
+  gather_facts: true
+
+  vars:
+    # Satellites ne deploient PAS credentials-api : le handler
+    # 'recreate services consuming .env' du role pomeguac_config est skippe.
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  roles:
+    - role: pomeguac_host
+      tags: [provision]
+    - role: pomeguac_certs
+      tags: [certs]
+    - role: pomeguac_common
+      tags: [common]
+
+  post_tasks:
+    # Le satellite consomme les secrets generes UNE SEULE FOIS sur le core
+    # (par deploy-core.yml via pomeguac_config/secrets.yml). Il ne regenere
+    # rien et ne persiste rien localement : source unique = .generated_secrets
+    # de la VM principale, lu a chaque run via delegate_to.
+    - name: Checkout portail repo on satellite
+      ansible.builtin.import_role:
+        name: pomeguac_config
+        tasks_from: checkout.yml
+      tags: [config]
+
+    - name: Slurp core .generated_secrets
+      ansible.builtin.slurp:
+        src: "{{ pomeguac_project_dir }}/environments/prod/.generated_secrets"
+      register: _core_secrets_raw
+      # Le COEUR, designe par son adresse (pomeguac_core_ip), pas par le premier
+      # hote du groupe. NB : une IP n'est pas un nom d'inventaire, donc les
+      # host_vars de connexion de l'hote coeur ne suivent pas. Sans objet
+      # aujourd'hui (il ne declare que ansible_user: root, et le controleur tourne
+      # en root) ; a redeclarer ici s'il gagne un port ou une cle dedies.
+      delegate_to: "{{ pomeguac_core_ip }}"
+      tags: [config]
+
+    - name: Apply core secrets as pomeguac_* vars on satellite
+      ansible.builtin.set_fact:
+        pomeguac_cookie_secret: "{{ _secrets.cookie_secret | default('') }}"
+        pomeguac_redis_password: "{{ _secrets.redis_password | default('') }}"
+        pomeguac_guacamole_db_password: "{{ _secrets.guacamole_db_password | default('') }}"
+        pomeguac_guacamole_admin_password: "{{ _secrets.guacamole_admin_password | default('') }}"
+        pomeguac_credentials_encryption_key: "{{ _secrets.credentials_encryption_key | default('') }}"
+        pomeguac_json_secret_key: "{{ _secrets.json_secret_key | default('') }}"
+        pomeguac_keycloak_admin_password: "{{ _secrets.keycloak_admin_password | default('') }}"
+        pomeguac_keycloak_db_password: "{{ _secrets.keycloak_db_password | default('') }}"
+      vars:
+        _secrets: "{{ _core_secrets_raw.content | b64decode | from_yaml }}"
+      tags: [config]
+
+    - name: Render .env on satellite
+      ansible.builtin.import_role:
+        name: pomeguac_config
+        tasks_from: env.yml
+      tags: [config]
+
+- name: Deploy Pingvin satellite
+  hosts: pomeguac_pingvin
+  become: true
+  gather_facts: false
+  vars:
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+
+  roles:
+    # No-op si pomeguac_deploy_pingvin: false.
+    - role: pomeguac_pingvin
+      tags: [pingvin]
+
+- name: Deploy OIDCWarden satellite
+  hosts: pomeguac_oidcwarden
+  become: true
+  gather_facts: false
+  vars:
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+
+  roles:
+    - role: pomeguac_oidcwarden
+      tags: [oidcwarden]
+
+- name: Deploy Guacamole satellite
+  hosts: pomeguac_guacamole
+  become: true
+  gather_facts: false
+  vars:
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+
+  roles:
+    - role: pomeguac_guacamole
+      tags: [guacamole]
+    # Sas antivirus du drive (ClamAV + scanner temps réel).
+    # No-op si pomeguac_deploy_guacamole_drive_scan: false.
+    - role: pomeguac_guacamole_drive_scan
+      tags: [drive-scan]
+    # Guac Agent API (HTTP port 9098) pour gestion des drives RDP.
+    # credentials-api l'appelle pour lister/purger les drives.
+    # No-op si pomeguac_deploy_guac_agent: false.
+    - role: pomeguac_guac_agent
+      tags: [guac-agent]
+
+# Les deux plays ci-dessous manquaient : leurs hotes (.84 openbao, .90 bastion)
+# n'etaient couverts QUE par leurs playbooks dedies, jamais par un run satellite.
+# Resultat constate le 2026-08-06 : bastion-guac-web fige en v3.21.15 pendant que
+# le reste du parc passait en v3.21.24. Les playbooks dedies restent valables
+# pour agir sur un seul service ; ici on garantit qu'un run satellite n'oublie
+# personne. Chaque role est un no-op si son flag pomeguac_deploy_* est false.
+
+- name: Deploy OpenBao satellite
+  hosts: pomeguac_openbao
+  become: true
+  gather_facts: false
+  vars:
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  roles:
+    - role: pomeguac_openbao
+      tags: [openbao]
+
+- name: Deploy ephemeral bastion Guacamole satellite
+  hosts: pomeguac_bastion_guac
+  become: true
+  gather_facts: false
+  vars:
+    pomeguac_config_satellite_mode: true
+
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  roles:
+    - role: pomeguac_bastion_guac
+      tags: [bastion_guac]

@@ -1,0 +1,74 @@
+---
+# Rechargement a chaud de HAProxy, partage par deploy.yml et par
+# renew-haproxy-certs.yml. L'appelant pose haproxy_reload_needed.
+# Etat AVANT signal : le PID de l'ouvrier. C'est LA preuve qu'un rechargement a
+# eu lieu, et elle ne depend d'aucun journal — le pilote de journalisation du
+# coeur est `syslog`, et `docker logs` n'y fonctionne que par le cache local de
+# Docker, qui peut tourner.
+#
+# Le PLUS GRAND PID parmi les enfants du maitre, et non le premier venu : apres
+# un rechargement, l'ancien ouvrier RESTE VIVANT le temps de finir ses
+# connexions etablies — c'est tout l'interet du procede. Les deux coexistent
+# donc, et prendre le premier renvoie l'ancien, inchange.
+#
+# L'ouvrier est le seul processus haproxy dont le pere est le maitre (PID 1).
+# On ne peut PAS le reperer sur « haproxy -W » : apres un rechargement il est
+# lance en « haproxy -sf <ancien> -x sockpair@N -W ... », et le motif ne colle
+# plus.
+- name: "HAProxy | PID de l'ouvrier avant rechargement"
+  ansible.builtin.shell: |
+    docker exec haproxy ps -o pid,ppid,args | awk '$2 == 1 && /haproxy/ {print $1}' | sort -n | tail -1
+  register: _haproxy_ouvrier_avant
+  changed_when: false
+  check_mode: false
+  when: haproxy_reload_needed | bool
+  tags: [haproxy, haproxy-deploy]
+
+# RECHARGEMENT A CHAUD. Le maitre relit la configuration et forke un ouvrier
+# neuf ; l'ancien passe en arret doux et FINIT de servir les connexions
+# etablies. Les tunnels Guacamole en cours survivent donc au deploiement.
+#
+# Inutile si le conteneur vient d'etre recree : il porte deja la nouvelle
+# configuration. La validation de syntaxe a deja eu lieu plus haut, sur un
+# conteneur jetable — un fichier fautif n'arrive jamais jusqu'ici, et si le
+# maitre refusait malgre tout la nouvelle configuration, il conserverait
+# l'ancien ouvrier plutot que de tomber.
+- name: "HAProxy | Rechargement à chaud (SIGUSR2 au maître)"
+  ansible.builtin.command:
+    # Le signal part DE L'INTERIEUR du conteneur, et non par `docker kill`.
+    #
+    # `docker kill --signal=...` pose HasBeenManuallyStopped=true QUEL QUE SOIT
+    # le signal, meme un signal de rechargement qui n'arrete rien
+    # (moby daemon/kill.go:95-96). Avec `restart: unless-stopped`, Docker ne
+    # relance alors plus le conteneur au demarrage de la machine.
+    #
+    # C'est arrive : rechargement introduit le 24/08/2026, VM du coeur eteinte
+    # le 14/09/2026 a 12:04, rallumee a 16:54 — dix conteneurs revenus, HAProxy
+    # non, portail a 503 pour tous. Verifie sur Docker 28.5.1 : drapeau False
+    # avant `docker kill --signal=USR2`, True apres, conteneur toujours en
+    # marche. Avec `docker exec ... kill -USR2 1`, drapeau inchange et signal
+    # bien recu par le PID 1 (le maitre HAProxy).
+    argv: [docker, exec, haproxy, kill, -USR2, "1"]
+  register: _haproxy_signal
+  changed_when: _haproxy_signal.rc == 0
+  when: haproxy_reload_needed | bool
+  tags: [haproxy, haproxy-deploy]
+
+# Un ouvrier NEUF a pris la main : son PID differe. L'ancien n'est pas tue — il
+# passe en arret doux et finit de servir ses connexions etablies, tunnels
+# WebSocket compris. Verifie le 24/08/2026 : l'ouvrier de remplacement est
+# lance avec `-x sockpair@N`, c'est-a-dire qu'il RECUPERE les sockets d'ecoute
+# de son predecesseur — aucune connexion entrante n'est perdue.
+- name: "HAProxy | Vérification que le rechargement a bien eu lieu"
+  ansible.builtin.shell: |
+    docker exec haproxy ps -o pid,ppid,args | awk '$2 == 1 && /haproxy/ {print $1}' | sort -n | tail -1
+  register: _haproxy_ouvrier_apres
+  until: (_haproxy_ouvrier_apres.stdout | trim) != (_haproxy_ouvrier_avant.stdout | trim)
+  retries: 10
+  delay: 2
+  changed_when: false
+  check_mode: false
+  when:
+    - _haproxy_signal is defined
+    - _haproxy_signal is not skipped
+  tags: [haproxy, haproxy-deploy]

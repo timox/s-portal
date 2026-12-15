@@ -1,0 +1,113 @@
+# RENDU PAR ANSIBLE (role pomeguac_agent) — NE PAS EDITER SUR LA CIBLE.
+# Le rsync du projet est une AMORCE, pas un mecanisme de deploiement : ce fichier
+# est rendu directement sur la VM depuis l'inventaire, comme le .env.
+# Les ${VAR} sont resolues par docker compose depuis le .env (pomeguac_config).
+# Agent générique pomeguac — MÊME IMAGE SUR TOUTES LES VMs (cœur et satellites).
+#
+# L'agent ne décide rien : il constate ce que le déploiement a posé sur la VM et
+# déclare les capabilities correspondantes (agent.py) —
+#   connectivity, properties : toujours
+#   haproxy-runtime          : si le socket stats HAProxy répond
+#   bastion                  : si BASTION_SCRIPT pointe un script exécutable
+#   app:<id>                 : selon APP_PROXY, rendu depuis l'inventaire
+# Ajouter une VM = l'ajouter à un groupe pomeguac_<service> ; api-v2 la découvre
+# via API_V2_AGENTS, dérivé de l'inventaire (pomeguac_config/dot_env.j2).
+#
+# RESEAU : sur un SATELLITE, l'agent tourne en `network_mode: host`. Le bridge
+# `pomeguac-net` ne segmente rien (reseau plat ou tous les conteneurs se voient) —
+# la segmentation, ce sont les VLANs et le firewall. Il n'apportait ici qu'une
+# surcouche : docker-proxy + bridge devant un processus qui ne fait que lire le
+# socket Docker local. En host, l'agent ecoute directement sur l'hote, comme le
+# faisait le service systemd, et 127.0.0.1 y designe bien la boucle de l'HOTE
+# (d'ou AGENT_APP_PROXY=monapp=http://127.0.0.1:8089, qui redevient correct).
+#
+# Sur le COEUR, l'agent reste sur pomeguac-net : HAProxy le resout par le DNS
+# Docker (`server agent agent:9099`) et api-v2 l'appelle par http://agent:9099.
+# Basculer le coeur en host impose de reecrire ces deux points.
+#
+# Barriere d'acces : AGENT_ALLOWLIST (IP exactes). Sur le coeur elle est vide, et
+# le port n'est pas expose ; api-v2 appelle depuis une IP de conteneur (172.20.0.x)
+# qui change a chaque recreate, donc elle ne peut pas y etre renseignee.
+
+services:
+  agent:
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/agent:${POMEGUAC_IMAGE_TAG}
+    container_name: agent
+    restart: unless-stopped
+    environment:
+      - AGENT_ALLOWLIST=${AGENT_ALLOWLIST:-}
+      - AGENT_VERSION=1.0
+      - APP_PROXY=${AGENT_APP_PROXY:-}
+      # Capability `bastion` : declaree si ce script est present ET executable DANS
+      # le conteneur. Vide => capability absente, l'agent le dit, rien ne casse.
+      - BASTION_SCRIPT=${AGENT_BASTION_SCRIPT:-}
+      - BASTION_TARGETS=${AGENT_BASTION_TARGETS:-}
+      # Capability `acme` : declaree si ce script est present ET executable DANS
+      # le conteneur (rendu uniquement sur portal-sat0.example.lan). Vide => capability
+      # absente, comme BASTION_SCRIPT.
+      - ACME_SCRIPT=${AGENT_ACME_SCRIPT:-}
+      - ACME_EMAIL=${AGENT_ACME_EMAIL:-}
+      - ACME_ALLOWED_DOMAINS=${AGENT_ACME_ALLOWED_DOMAINS:-}
+      # Capability `dns` : declaree si le fichier AppRole existe DANS le conteneur
+      # (/data est monte) ET si toute la configuration est renseignee.
+      - DNS_APPROLE_FILE=${AGENT_DNS_APPROLE_FILE:-}
+      - DNS_ZONE=${AGENT_DNS_ZONE:-}
+      - DNS_DOH_URL=${AGENT_DNS_DOH_URL:-}
+      - DNS_EXPECTED_PUBLIC=${AGENT_DNS_EXPECTED_PUBLIC:-}
+      - DNS_EXPECTED_INTERNAL=${AGENT_DNS_EXPECTED_INTERNAL:-}
+      - DNS_INTERNAL_RESOLVER=${AGENT_DNS_INTERNAL_RESOLVER:-}
+      # Identite de la VM : fournie explicitement par Ansible (commande `hostname`
+      # sur l'hote, cf. tasks/main.yml), PARTOUT -- jamais deduite d'un effet de
+      # bord reseau Docker (ni resolution DNS bridge, ni UTS partage via
+      # network_mode: host, qui ne "marche par accident" que sur les satellites).
+      - AGENT_HOSTNAME={{ pomeguac_agent_real_hostname }}
+{% if pomeguac_is_core %}
+    ports:
+      # Coeur : port non expose au LAN, api-v2 passe par le reseau Docker.
+      - "127.0.0.1:9099:9099"
+{% else %}
+    # Satellite : pas de reseau Docker, pas de docker-proxy. L'agent ecoute
+    # directement sur l'hote (0.0.0.0:9099), protege par AGENT_ALLOWLIST.
+    network_mode: host
+{% endif %}
+    volumes:
+      # Socket Runtime HAProxy (capability haproxy-runtime) — absent des satellites,
+      # l'agent ne declare alors pas la capability.
+      - /data/haproxy/run:/var/run/haproxy:ro
+      # Socket Docker. L'agent (root) lit les conteneurs ET, s'il a le script bastion,
+      # en CREE. Pas de flag ro/rw : `:ro` sur une socket ne rend pas l'API Docker en
+      # lecture seule (leurre), root cree des conteneurs quoi qu'il arrive.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Login ghcr.io de l'hote (pomeguac_common). Le script bastion lance `docker run`
+      # DEPUIS le conteneur : le CLI pull cote client, avec ses propres identifiants.
+      # Sans ce montage, une image absente de l'hote echoue en `unauthorized`.
+      # Repertoire (pas le fichier) : `docker login` reecrit config.json, un
+      # bind-mount de fichier resterait fige sur l'ancien inode.
+      - /root/.docker:/root/.docker:ro
+      # Partition /data (volumes persistants) : montée en RO pour que `df` la voie
+      # depuis le conteneur (sinon l'agent ne reporte aucun disque hôte).
+      - /data:/data:ro
+      # Exception RW : l'agent ECRIT les signets bastion (targets.json) ici. Ce
+      # sous-chemin surcharge le /data:ro ci-dessus. Absent -> pas de signets.
+      - /data/bastion-kiosk:/data/bastion-kiosk:rw
+      # Exception RW : capability acme — stockage lego (certs/etat) ET l'AppRole
+      # letsencrypt-subdomains (hors /root, injoignable depuis ce conteneur ;
+      # /data/openbao n'est de toute facon jamais synchronise par pomeguac_config,
+      # c'est le volume persistant du service openbao, pas le depot git). Absent
+      # -> pas de capability acme.
+      - /data/openbao:/data/openbao:rw
+{% if pomeguac_is_core %}
+    networks:
+      - pomeguac-net
+{% endif %}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9099/api/applications/haproxy/api/healthz').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+{% if pomeguac_is_core %}
+networks:
+  pomeguac-net:
+    external: true
+{% endif %}

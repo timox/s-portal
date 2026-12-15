@@ -1,0 +1,35 @@
+# Inventaire Ansible
+
+L'inventaire est la **source de vérité** du déploiement : tout ce qui est propre à
+un site (domaine, adresses, groupes, applications publiées) se règle ici, jamais
+dans les rôles ni sur les VM.
+
+Les fichiers livrés sont un **exemple cohérent** (`example.com`, `example.lan`,
+`10.0.x.x`, groupes `GG-*`) à adapter. Mode d'emploi complet :
+[`docs/INSTALLATION.md`](../../docs/INSTALLATION.md) et
+[`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md).
+
+| Fichier | Contenu | Versionné |
+|---|---|---|
+| `hosts.yml` | VM du cœur (groupe `pomeguac`) et des satellites (`pomeguac_<service>`) | oui (exemple) |
+| `group_vars/all/main.yml` | Valeurs non sensibles : domaine, Keycloak, groupes, catalogue, drapeaux `pomeguac_deploy_<service>`, adresses des backends | oui (exemple) |
+| `group_vars/all/secrets.yml` | Secrets ; créé à partir de `secrets.yml.example` | **non** (`.gitignore`) |
+| `group_vars/pomeguac_<groupe>.yml` | Valeurs qui diffèrent pour un groupe d'hôtes | oui |
+| `host_vars/<cœur>.yml` | Routes HAProxy en sous-chemin (`haproxy_path_backends`) | oui (exemple) |
+
+Le fichier `host_vars/portal-core.example.lan.yml` doit porter le nom d'inventaire
+du cœur : le renommer si `hosts.yml` change ce nom.
+
+## Hiérarchie des variables
+
+Du plus prioritaire au moins prioritaire : extra-vars (à réserver au dépannage),
+`host_vars`, `group_vars/<groupe>`, `group_vars/all`, defaults des rôles. Une valeur
+d'exploitation vit dans l'inventaire et se trace par `git log` ; une surcharge en
+extra-vars est invisible et dérive.
+
+## Démarrer
+
+```bash
+cp ansible/inventory/secrets.yml.example ansible/inventory/group_vars/all/secrets.yml
+$EDITOR ansible/inventory/hosts.yml ansible/inventory/group_vars/all/main.yml
+```

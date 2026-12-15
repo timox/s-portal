@@ -1,0 +1,108 @@
+# Docker Compose - Guacamole Bastion Éphémère
+# Stack LEAN pour navigateur jetable : json-auth UNIQUEMENT
+# Auth = tokens JSON signés par credentials-api (cœur .85)
+# Contexte : /ephnav (distinct du Guacamole prod /guacamole)
+
+services:
+  bastion-guac-daemon:
+    # Réutilise l'image guacd du lot (WITH_GSSAPI pour Kerberos)
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-daemon:${POMEGUAC_IMAGE_TAG}
+    container_name: bastion-guac-daemon
+    # network_mode: host permet à guacd d'accéder au réseau local pour RDP/SSH/VNC
+    network_mode: host
+    environment:
+      GUACD_LOG_LEVEL: ${GUACD_LOG_LEVEL:-info}
+      # Kerberos : requis pour les comptes "Protected Users" (NTLM interdit -> NLA
+      # Kerberos obligatoire). L'entrypoint génère /etc/krb5.conf depuis ces vars.
+      KRB5_REALM: ${KRB5_REALM:-}
+      KRB5_KDCS: ${KRB5_KDCS:-}
+    volumes:
+      # LE partage utilisateur Guacamole (//<guacamole>/drive monte en CIFS sur la
+      # VM), le MEME que le broker bind-monte dans le kiosque en /home/kiosk/Drive.
+      # C'est ce qui fait que le panneau de fichiers de la session montre ce que le
+      # navigateur telecharge. Un dossier local a la VM afficherait un partage vide.
+      - /data/guacamole/drive:/drive:rw
+      - ./guacd.conf:/etc/guacamole/guacd.conf:ro
+      - ./guacd-entrypoint.sh:/opt/guacamole/bin/guacd-entrypoint.sh:ro
+      # Certificats CA pour RDS Gateway
+      - /data/bastion-guac/ca-certs:/usr/local/share/ca-certificates/custom:ro
+      - /data/logs/bastion-guac:/var/log/guacd
+    restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      # NE PAS faire de probe TCP nu sur 4822 : guacd part en boucle CPU
+      # si une connexion ferme en plein handshake
+      test: ["CMD-SHELL", "kill -0 $(cat /run/guacd/guacd.pid 2>/dev/null) 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  bastion-guac-web:
+    # Réutilise l'image guacamole-web (inclut json-auth dans defaults/extensions)
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-web:${POMEGUAC_IMAGE_TAG}
+    container_name: bastion-guac-web
+    ports:
+      # Port 8080 sur l'hôte (HTTP non-chiffré, HAProxy du cœur .85 tape ici)
+      - "8080:8080"
+    # guacd en mode host: utiliser l'IP gateway Docker pour l'atteindre
+    extra_hosts:
+      - "bastion-guac-daemon:host-gateway"
+    environment:
+      # Contexte Guacamole : renommé en ephnav par l'entrypoint
+      # (le WAR guacamole.war est copié en ephnav.war avant Tomcat le voir)
+      GUACAMOLE_CONTEXT: ephnav
+
+      # guacd
+      GUACD_HOSTNAME: bastion-guac-daemon
+      GUACD_PORT: 4822
+      # json-secret-key : PAS ici. Elle vit dans guacamole.properties, rendue par
+      # le rôle depuis l'inventaire (pomeguac_json_secret_key) et montée ro.
+
+      # Logging
+      GUACAMOLE_LOG_LEVEL: info
+    volumes:
+      # Extensions : json-auth est inclus dans defaults/extensions de l'image
+      - /data/bastion-guac/extensions:/opt/guacamole/extensions-extra:ro
+      # Transfert sécurisé (extension filetransfer) : partages CIFS de la VM du
+      # drive (.86), mêmes droits que sur le Guacamole principal. drive en rw :
+      # l'extension n'y dépose jamais (upload -> staging seul), mais doit pouvoir
+      # supprimer un fichier livré depuis le panneau.
+      - /data/guacamole/staging:/staging:rw
+      - /data/guacamole/drive:/drive:rw
+      - /data/guacamole/quarantine:/quarantine:ro
+      # Configuration : guacamole.properties (json-auth only, pas de postgresql)
+      - /data/bastion-guac/guacamole.properties:/opt/guacamole/guacamole.properties:ro
+      # PAS de montage de lecteur ici : Tomcat (guacamole-web) ne lit aucun drive,
+      # seul guacd le fait — et il monte le vrai partage (/data/guacamole/drive).
+      # L'ancien montage /data/bastion-guac/drive ne servait a rien et laissait un
+      # dossier fantome local sur la VM.
+      - /data/logs/bastion-guac:/var/log/guacamole
+      # Entrée personnalisée pour renommer le contexte guacamole → ephnav
+      - ./bastion-guac-entrypoint.sh:/opt/guacamole-entrypoint.sh:ro
+      # Fichiers statiques ROOT
+      - ./ROOT:/usr/local/tomcat/webapps/ROOT:ro
+      # Certificats
+      - /data/certs:/certs:ro
+    restart: unless-stopped
+    networks:
+      - pomeguac-net
+    depends_on:
+      bastion-guac-daemon:
+        condition: service_healthy
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

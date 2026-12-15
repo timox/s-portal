@@ -1,0 +1,120 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: 43a2fb186c594c78b030735e16221876
+      name: 'Templates/Applications'
+  templates:
+    - uuid: 18c28948430544a8896f82669ed0f706
+      template: 'Portail Securise oauth2-proxy by HTTP'
+      name: 'Portail sécurisé oauth2-proxy by HTTP (Prometheus)'
+      description: |
+        Template Zabbix pour oauth2-proxy via son endpoint /metrics natif.
+        Scrape http://{HOST.CONN}:{$OAUTH2.METRICS.PORT}/metrics
+
+        Metriques collectees :
+        - Go runtime (goroutines, heap, GC)
+        - Process (CPU, FDs)
+        - oauth2_proxy_requests_total (par status code / method / path)
+        - oauth2_proxy_response_duration_seconds (percentiles)
+        - oauth2_proxy_upstream_responses_total
+      groups:
+        - name: 'Templates/Applications'
+      items:
+        - uuid: 2cf00da0d2e549c8a8f04b2c3197e135
+          name: 'oauth2-proxy: Get metrics'
+          type: HTTP_AGENT
+          key: oauth2proxy.get
+          delay: 1m
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          url: 'http://{HOST.CONN}:{$OAUTH2.METRICS.PORT}/metrics'
+          request_method: GET
+          retrieve_mode: BODY
+          timeout: 10s
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 91c685b7132e4b5789e8cc176546eaa0
+          name: 'oauth2-proxy: Goroutines'
+          type: DEPENDENT
+          key: oauth2proxy.goroutines
+          value_type: FLOAT
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters: ['go_goroutines', value, '']
+          master_item:
+            key: oauth2proxy.get
+        - uuid: 55a3efb9af1e4b01891c932fe1214a7f
+          name: 'oauth2-proxy: Heap alloc bytes'
+          type: DEPENDENT
+          key: oauth2proxy.heap_alloc
+          value_type: FLOAT
+          units: B
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters: ['go_memstats_alloc_bytes', value, '']
+          master_item:
+            key: oauth2proxy.get
+        - uuid: 2aadbf4d5e52448988b15fdcd101cd85
+          name: 'oauth2-proxy: Process resident memory'
+          type: DEPENDENT
+          key: oauth2proxy.process_resident_memory
+          value_type: FLOAT
+          units: B
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters: ['process_resident_memory_bytes', value, '']
+          master_item:
+            key: oauth2proxy.get
+        - uuid: 2e2019d9c58b4db5b02685134e07839e
+          name: 'oauth2-proxy: Open file descriptors'
+          type: DEPENDENT
+          key: oauth2proxy.open_fds
+          value_type: FLOAT
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters: ['process_open_fds', value, '']
+          master_item:
+            key: oauth2proxy.get
+      discovery_rules:
+        - uuid: 55288ad9804c45d3b3cddb82e8f6ddfa
+          name: 'Requests by status code discovery'
+          type: DEPENDENT
+          key: oauth2proxy.requests.discovery
+          delay: '0'
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters: ['oauth2_proxy_requests_total']
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  var seen = {};
+                  var out = [];
+                  data.forEach(function(m){
+                    var s = m.labels && m.labels.status_code;
+                    if (s && !seen[s]) { seen[s]=1; out.push({"{#STATUS}": s}); }
+                  });
+                  return JSON.stringify(out);
+          master_item:
+            key: oauth2proxy.get
+          item_prototypes:
+            - uuid: 451e729ac69340c9a4f5c3b6f679446f
+              name: 'oauth2-proxy: Requests [{#STATUS}]/s'
+              type: DEPENDENT
+              key: 'oauth2proxy.requests.rate[{#STATUS}]'
+              delay: '0'
+              value_type: FLOAT
+              preprocessing:
+                - type: PROMETHEUS_PATTERN
+                  parameters:
+                    - 'oauth2_proxy_requests_total{status_code="{#STATUS}"}'
+                    - value
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: oauth2proxy.get
+      macros:
+        - macro: '{$OAUTH2.METRICS.PORT}'
+          value: '9090'
+          description: 'Port Prometheus metrics oauth2-proxy.'

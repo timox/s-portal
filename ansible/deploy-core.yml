@@ -1,0 +1,121 @@
+---
+# =============================================================================
+# deploy-core.yml — Deploie le coeur du portail
+# =============================================================================
+#
+# Ce playbook est LE playbook du core. C'est le SEUL qui genere le .env :
+# les playbooks deploy-<service>.yml dependent de son execution prealable.
+#
+# Ce qu'il fait :
+#   - infrastructure commune (reseau Docker pomeguac-net, CA bundle)
+#   - checkout git du projet portail-securise
+#   - generation des secrets manquants (persistes dans .generated_secrets)
+#   - generation du .env depuis les variables pomeguac_*
+#   - deploiement HAProxy (reverse proxy TLS)
+#   - deploiement oauth2-proxy + Redis (auth OIDC)
+#   - deploiement portal + credentials-api (inclus dans pomeguac_config)
+#
+# Les services optionnels (guacamole, openbao, pingvin, etc.) ont leur
+# propre playbook deploy-<service>.yml. Utiliser manage.yml pour les
+# operations lifecycle (stop/restart/destroy/info).
+#
+# Variables requises (dans group_vars/all/main.yml ou extra vars) :
+#   pomeguac_domain                  domaine principal
+#   pomeguac_keycloak_issuer         URL issuer OIDC
+#   pomeguac_oidc_client_secret      secret client oauth2-proxy
+#   pomeguac_tls_cert_src_path       chemin source certificat TLS
+#   pomeguac_tls_key_src_path        chemin source cle privee TLS
+#   pomeguac_config_git_token        token GitHub pour clone
+#
+# Les autres secrets (cookie, redis, guacamole_db, etc.) sont auto-generes
+# et persistes dans environments/prod/.generated_secrets.
+#
+# PREREQUIS CERTIFICATS (non gere par ce playbook) :
+#   Les certs wildcard TLS doivent exister sur le CONTROLEUR aux chemins
+#   definis dans host_vars/<host>.yml (pomeguac_tls_cert_src_path / _key_).
+#   Par defaut : /data/certs/wildcard.{domain}.{crt,key}.
+#   Sur AWX : /data/certs est monte dans awx-task, les placer une fois sur
+#   l'hote AWX suffit.
+#
+# Usage :
+#   ansible-playbook ansible/deploy-core.yml
+#   ansible-playbook ansible/deploy-core.yml --tags config      # .env uniquement
+#   ansible-playbook ansible/deploy-core.yml --tags haproxy     # HAProxy uniquement
+#   ansible-playbook ansible/deploy-core.yml --tags oauth2_proxy
+# =============================================================================
+
+- name: Deploy core services (HAProxy + oauth2-proxy + portal + credentials-api)
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+
+  # AWX scm inventory ne charge pas group_vars/all/secrets.yml ; on l'inclut
+  # explicitement (le fichier est commite dans le repo prive).
+  vars_files:
+    - inventory/group_vars/all/secrets.yml
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - always
+
+    - role: pomeguac_config
+      tags:
+        - config
+        - deploy
+
+    - role: pomeguac_certs
+      tags:
+        - certs
+        - deploy
+
+    - role: pomeguac_haproxy
+      tags:
+        - haproxy
+        - deploy
+
+    - role: pomeguac_oauth2_proxy
+      tags:
+        - oauth2_proxy
+        - deploy
+
+    # Base PORTAIL dediee (pomeguac-postgres) : donnees propres du portail,
+    # decouplees de guacamole_db. Deployee AVANT credentials-api (sa connexion
+    # par defaut pointe desormais ici).
+    - role: pomeguac_portal_db
+      vars:
+        prod_dir: "{{ pomeguac_project_dir }}/environments/prod"
+        env_file: "{{ pomeguac_project_dir }}/environments/prod/.env"
+      tags:
+        - portal_db
+        - deploy
+
+    # credentials-api : role canonique. Sorti de pomeguac_config par f4120d9 mais
+    # rebranche nulle part -> credentials-api etait devenu indeployable via
+    # Ansible. Reintegre ici dans le core. Vars courtes (prod_dir/env_file)
+    # mappees depuis les vars pomeguac_*.
+    - role: pomeguac_credentials_api
+      vars:
+        credentials_api_state: present
+        deploy_credentials_api: true   # sinon le role skippe le deploiement (defaut false)
+        # Init schema desactivee : bootstrap_schema() (db.py) cree les tables
+        # portail sur la BASE PORTAIL au boot. L'ancien schema.sql visait
+        # guacamole_db (le squat qu'on supprime) -> ne plus l'executer.
+        credentials_api_init_schema: false
+        prod_dir: "{{ pomeguac_project_dir }}/environments/prod"
+        env_file: "{{ pomeguac_project_dir }}/environments/prod/.env"
+      tags:
+        - credentials_api
+        - deploy
+
+    # Agent générique (host/haproxy/bastion) + agrégateur api-v2 sur le cœur.
+    # Sert /api/agent/host|haproxy/* et /api/agent/agents|capabilities|logs.
+    # Build local. Promu depuis l'ex-stack de test.
+    - role: pomeguac_agent
+      tags:
+        - agent
+        - deploy
+

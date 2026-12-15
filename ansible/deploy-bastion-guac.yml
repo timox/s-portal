@@ -1,0 +1,47 @@
+---
+# =============================================================================
+# Playbook: Deploy Guacamole Bastion (Éphnav)
+#
+# Lean Guacamole stack for ephemeral bastion (navigateur jetable)
+# - json-auth ONLY (tokens signed by credentials-api on core)
+# - NO PostgreSQL, NO JDBC, NO schema
+# - Deployed on satellite VM .90 (group pomeguac_bastion_guac)
+# - Context /ephnav (distinct from production /guacamole on .86)
+#
+# Usage:
+#   ansible-playbook ansible/deploy-bastion-guac.yml
+#   ansible-playbook ansible/deploy-bastion-guac.yml --limit portal-sat5.example.lan
+#
+# Gated by: pomeguac_deploy_bastion_guac (group_vars or host_vars)
+# =============================================================================
+
+- name: Deploy Guacamole Bastion Ephemeral
+  hosts: pomeguac_bastion_guac
+  become: false
+  tags:
+    - bastion_guac
+
+  pre_tasks:
+    - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
+      tags:
+        - bastion_guac
+        - always
+
+  roles:
+    - role: pomeguac_common
+      tags:
+        - bastion_guac
+        - common
+
+    - role: pomeguac_config
+      vars:
+        # Satellite mode: rsync project + render .env from controleur
+        pomeguac_config_satellite_mode: true
+        pomeguac_config_satellite_limit: "{{ inventory_hostname }}"
+      tags:
+        - bastion_guac
+        - config
+
+    - role: pomeguac_bastion_guac
+      tags:
+        - bastion_guac

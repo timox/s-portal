@@ -1,0 +1,1 @@
+../../../ansible/scripts/common/test-external.sh

@@ -1,0 +1,73 @@
+---
+# =============================================================================
+# Role pomeguac_keycloak - Valeurs par defaut
+# =============================================================================
+# Variables configurables pour le deploiement de Keycloak
+
+# Etat du service Keycloak
+keycloak_state: present  # present ou absent
+
+# Timeout pour attendre la disponibilite de Keycloak (secondes)
+keycloak_readiness_timeout: 300
+
+# Intervalle entre les tentatives de verification (secondes)
+keycloak_readiness_delay: 10
+
+# Retries pour la verification de readiness
+keycloak_readiness_retries: 30
+
+# Keycloak OIDC issuer (doit etre defini dans group_vars)
+pomeguac_keycloak_issuer: ""
+
+# Chemin du fichier secrets.yml (cote controleur) dans lequel les secrets
+# OIDC generes par Keycloak sont persistes automatiquement apres creation
+# des clients via community.general.keycloak_client.
+# Le fichier est gere par blockinfile (marker ANSIBLE MANAGED) et reste
+# gitignored (cf .gitignore pomeguac).
+pomeguac_keycloak_secrets_file: "{{ playbook_dir }}/inventory/group_vars/all/secrets.yml"
+
+# Keycloak backend URL - utilise par les appels API admin (creation clients,
+# realm, etc.) et les checks de sante.
+# Par defaut, auto-derive depuis pomeguac_keycloak_issuer :
+#   https://kc.example.com/realms/portal -> https://kc.example.com
+# Surcharger uniquement si le Keycloak est deploye localement (auquel cas
+# pomeguac_keycloak_host_backend_url = http://localhost:8080).
+pomeguac_keycloak_backend_url: >-
+  {%- if pomeguac_keycloak_host_backend_url | default('') | length > 0 -%}
+  {{ pomeguac_keycloak_host_backend_url }}
+  {%- elif pomeguac_keycloak_issuer | length > 0 -%}
+  {{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}
+  {%- else -%}
+  http://localhost:8080
+  {%- endif -%}
+
+# Keycloak front-end URL (publique, HTTPS). Auto-derivee depuis l'issuer :
+#   https://kc.example.com/realms/portal -> https://kc.example.com
+pomeguac_keycloak_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+
+# Hostname Keycloak (sans schema). Auto-derive depuis l'issuer.
+pomeguac_keycloak_host: "{{ pomeguac_keycloak_issuer | urlsplit('hostname') }}"
+
+# Realm Keycloak. Auto-derive depuis l'issuer.
+#   https://kc.example.com/realms/portal -> portal
+pomeguac_keycloak_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+
+# Defaut explicite pour host_backend_url (surcharge si KC local).
+pomeguac_keycloak_host_backend_url: ""
+
+# Ports Keycloak
+pomeguac_keycloak_http_port: 8080
+pomeguac_keycloak_https_port: 8443
+
+# Chemins Docker Compose
+keycloak_compose_project_src: "{{ pomeguac_project_dir }}/environments/prod/keycloak"
+keycloak_compose_file: docker-compose.yml
+keycloak_compose_env_file: "{{ pomeguac_project_dir }}/environments/prod/.env"
+
+# Variables d'environnement pour Docker Compose
+keycloak_compose_env:
+  KEYCLOAK_ADMIN: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+  KEYCLOAK_ADMIN_PASSWORD: "{{ pomeguac_keycloak_admin_password }}"
+  KEYCLOAK_DB_PASSWORD: "{{ pomeguac_keycloak_db_password }}"
+  DOMAIN: "{{ pomeguac_domain }}"
+  DATA_DIR: "/data"

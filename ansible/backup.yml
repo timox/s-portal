@@ -1,0 +1,82 @@
+---
+# =============================================================================
+# backup.yml — Configure les cron jobs de sauvegarde sur chaque VM.
+#
+# Principe (refacto 2026-05-13) : chaque VM execute LOCALEMENT le backup
+# du/des service(s) qu'elle heberge. Le role pomeguac_backup dispatche par
+# scope. Cf roles/pomeguac_backup/tasks/main.yml.
+#
+# Repartition :
+#   pomeguac           (1.85) → core   : configs, keycloak
+#   pomeguac_guacamole (1.86) → guacamole-postgres + drive
+#   pomeguac_pingvin   (1.87) → Pingvin, Etherpad
+#   pomeguac_oidcwarden(1.88) → vaultwarden SQLite + attachments
+#
+# Usage :
+#   ansible-playbook ansible/backup.yml             # tous les hosts
+#   ansible-playbook ansible/backup.yml --limit pomeguac_oidcwarden
+#   ansible-playbook ansible/backup.yml --tags run_backup  # execute now
+#
+# Pre-requis : /save monte sur la VM cible (tout est skip avec warning si
+# absent) ET pomeguac_config deja passe (scripts rsync dans le repo).
+# =============================================================================
+
+- name: Configure pomeguac backup cron jobs — CORE (1.85)
+  hosts: pomeguac
+  become: true
+  gather_facts: false
+  tags:
+    - backup
+
+  roles:
+    - role: pomeguac_backup
+      vars:
+        pomeguac_backup_scope: core
+
+- name: Configure pomeguac backup cron jobs — GUACAMOLE (1.86)
+  hosts: pomeguac_guacamole
+  become: true
+  gather_facts: false
+  tags:
+    - backup
+
+  roles:
+    - role: pomeguac_backup
+      vars:
+        pomeguac_backup_scope: guacamole
+
+- name: Configure pomeguac backup cron jobs — PINGVIN (1.87)
+  hosts: pomeguac_pingvin
+  become: true
+  gather_facts: false
+  tags:
+    - backup
+
+  roles:
+    - role: pomeguac_backup
+      vars:
+        pomeguac_backup_scope: pingvin
+
+- name: Configure pomeguac backup cron jobs — OIDCWARDEN (1.88)
+  hosts: pomeguac_oidcwarden
+  become: true
+  gather_facts: false
+  tags:
+    - backup
+
+  roles:
+    - role: pomeguac_backup
+      vars:
+        pomeguac_backup_scope: oidcwarden
+
+- name: Configure pomeguac backup cron jobs — OPENBAO (1.84)
+  hosts: pomeguac_openbao
+  become: true
+  gather_facts: false
+  tags:
+    - backup
+
+  roles:
+    - role: pomeguac_backup
+      vars:
+        pomeguac_backup_scope: openbao

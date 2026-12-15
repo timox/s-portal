@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <title>Déconnexion…</title>
+</head>
+<body>
+    <p>Déconnexion en cours…</p>
+    <script>
+    /* DÉCONNEXION COMPLÈTE (Single Logout), en TROIS étapes ordonnées :
+
+       0) CASCADE serveur : DELETE /api/users/me/sessions tant que la session oauth2
+          existe encore (après sign_out, HAProxy refuse l'appel en 401 et rien n'est
+          coupé). Elle tue les sessions Keycloak, ferme les tunnels Guacamole et révoque
+          la session Filestash (un cookie Filestash copié reste sinon valable 30 min).
+          Même appel que forceLogout (IdleWarning.jsx) ; sign_out attend sa réponse.
+
+       1) SLO applicatif portail -> Guacamole.
+          Guacamole 1.6 n'implémente PAS le logout OIDC (GUACAMOLE-519) : tuer la
+          session SSO Keycloak ne ferme pas la session LOCALE Guacamole (son token
+          survit jusqu'à expiration). On charge donc guacamole.<domain>/guacamole/
+          ?slo=1 dans une iframe CACHÉE ; l'extension logout-redirect y tue le
+          token Guacamole puis rebondit l'iframe vers cette page. portail.<domain>
+          et guacamole.<domain> partagent le même site (<domain>) -> pas de
+          partitionnement de stockage : le token est bien accessible dans l'iframe.
+
+       2) SLO SSO — entièrement délégué à oauth2-proxy via /oauth2/sign_out, qui :
+            a. efface le cookie _oauth2_proxy côté SERVEUR (Set-Cookie expiré ;
+               marche même HttpOnly — le JS ne peut PAS le supprimer) ;
+            b. supprime la session Redis ;
+            c. appelle backend_logout_url = end_session Keycloak AVEC id_token_hint
+               (v7.15.2) -> tue le SSO, plus de ré-auth silencieuse ;
+            d. redirige vers rd (l'hôte courant) -> prochaine requête = login KC.
+          NE PAS reconstruire l'URL end_session à la main : sans id_token_hint,
+          Keycloak (>=18) ne termine pas la session (page de confirmation) -> SSO
+          résiduel qui contaminait l'utilisateur suivant. rd reste sur .<domain>
+          (whitelist_domains oauth2-proxy).
+
+       FALLBACKS — le logout ne doit JAMAIS rester bloqué :
+         - iframe rebondie (2e onload = APRÈS kill du token) -> on enchaîne le
+           sign_out immédiatement (cas nominal, token OU pas de token) ;
+         - Guacamole injoignable / framing bloqué (ex: Kemp X-Frame-Options) /
+           lent -> un timeout de sécurité (4 s) enchaîne quand même le sign_out ;
+         - cette page rechargée DANS l'iframe (rebond) -> window.top !== self :
+           on n'orchestre RIEN (anti-boucle infinie) ; c'est le top-level qui
+           fait le sign_out ;
+         - hôte Guacamole non déductible -> sign_out direct. */
+    (function () {
+        // Anti-boucle : dans l'iframe SLO (rebond depuis guacamole/?slo=1), ne
+        // rien faire. Le token Guacamole est déjà tué ; le top-level orchestre.
+        if (window.top !== window.self) return;
+
+        // Trace best-effort : début de la séquence de déconnexion. sendBeacon car
+        // la navigation part juste après (un fetch serait annulé). N'interrompt
+        // JAMAIS la séquence de logout si l'appel échoue.
+        try {
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon(
+                    "/api/session-events",
+                    // NB: la clé est `event` (liste blanche serveur), PAS `type` —
+                    // sinon POST /api/session-events -> 400 et l'event est perdu.
+                    new Blob([JSON.stringify({ event: "logout_initiated", detail: {} })],
+                             { type: "application/json" })
+                );
+                // Fermer le navigateur jetable AVANT de partir : sinon, sur un poste
+                // partage, le suivant retombe sur la session laissee ouverte
+                // (usurpation). sendBeacon garantit l'envoi meme si la page se ferme
+                // juste apres ; le serveur detruit le conteneur. L'utilisateur est
+                // encore authentifie ici (sign_out pas encore fait), donc
+                // oauth2-proxy pose bien X-Forwarded-User.
+                navigator.sendBeacon(
+                    "/api/applications/bastion/self-close",
+                    new Blob([JSON.stringify({})], { type: "application/json" })
+                );
+            }
+        } catch (e) { /* jamais bloquant */ }
+
+        var rd = window.location.origin + "/";
+        var signOut = "/oauth2/sign_out?rd=" + encodeURIComponent(rd);
+
+        // Cascade AVANT sign_out : une fois la session oauth2 détruite, l'appel serait refusé.
+        // Jamais bloquant : en cas d'échec ou de lenteur (4 s), on enchaîne quand même.
+        var cascade = Promise.race([
+            fetch("/api/users/me/sessions", { method: "DELETE", credentials: "same-origin", keepalive: true })
+                .catch(function () {}),
+            new Promise(function (resolve) { setTimeout(resolve, 4000); })
+        ]);
+
+        var done = false;
+        function proceed() {
+            cascade.then(function () {
+                if (done) return;
+                done = true;
+                window.location.replace(signOut);
+            });
+        }
+
+        // guacamole.<domain> déduit de l'hôte courant (portail.<domain>).
+        var parts = window.location.hostname.split('.');
+        var base = parts.length >= 2 ? parts.slice(-2).join('.') : null;
+        if (!base) { proceed(); return; }
+        var guacSlo = "https://guacamole." + base + "/guacamole/?slo=1";
+
+        var iframe = document.createElement('iframe');
+        iframe.setAttribute('aria-hidden', 'true');
+        iframe.style.display = 'none';
+        var loads = 0;
+        iframe.onload = function () {
+            // 1er load = page guacamole/?slo=1 (avant kill) ; 2e load = rebond
+            // vers portail/logout APRÈS kill du token -> on enchaîne le sign_out.
+            if (++loads >= 2) proceed();
+        };
+        iframe.src = guacSlo;
+        document.body.appendChild(iframe);
+
+        // Filet de sécurité : Guacamole down / framing bloqué / lent.
+        setTimeout(proceed, 4000);
+    })();
+    </script>
+</body>
+</html>

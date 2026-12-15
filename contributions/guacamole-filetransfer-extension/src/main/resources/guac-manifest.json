@@ -1,0 +1,29 @@
+{
+
+    "guacamoleVersion" : "1.6.0",
+
+    "name"      : "Secure File Transfer",
+    "namespace" : "filetransfer",
+
+    "authProviders" : [
+        "org.apache.guacamole.filetransfer.FileTransferAuthProvider"
+    ],
+
+    "js" : [
+        "js/filetransfer-module.js",
+        "js/services/filetransferService.js",
+        "js/controllers/filetransferController.js",
+        "js/directives/filetransferPanel.js",
+        "js/directives/filetransferDragDrop.js"
+    ],
+
+    "css" : [
+        "css/filetransfer.css"
+    ],
+
+    "translations" : [
+        "translations/en.json",
+        "translations/fr.json"
+    ]
+
+}

@@ -1,0 +1,8 @@
+{
+    "guacamoleVersion": "1.6.0",
+    "name": "Logout Redirect to Portal",
+    "namespace": "logout-redirect",
+    "js": [
+        "js/logout-redirect.js"
+    ]
+}

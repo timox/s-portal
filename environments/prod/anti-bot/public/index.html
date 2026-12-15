@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anti-Bot Test Interface</title>
+    <link rel="stylesheet" href="/css/antibot.css">
+</head>
+<body>
+    <div id="app" class="container">
+        <div class="header">
+            <h1>🤖 Anti-Bot Verification</h1>
+            <p id="message" class="message"></p>
+        </div>
+
+        <!-- Loading state -->
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Loading test...</p>
+        </div>
+
+        <!-- Test container -->
+        <div id="test-container" class="test-container" style="display: none;">
+            <!-- Plugin will render here -->
+        </div>
+
+        <!-- Error state -->
+        <div id="error" class="error" style="display: none;">
+            <h2>Verification Failed</h2>
+            <p id="error-message"></p>
+            <button onclick="location.reload()">Try Again</button>
+        </div>
+
+        <!-- Success state -->
+        <div id="success" class="success" style="display: none;">
+            <h2>✓ Verification Successful</h2>
+            <p>You can now continue.</p>
+            <p id="redirect-message"></p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/js/api-client.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

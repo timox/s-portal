@@ -1,0 +1,9 @@
+# Contexte de build de portal-web (Dockerfile.web). On ne veut QUE :
+#   nginx.conf, www/, api-preparation/openapi-global.yaml
+api/
+node_modules/
+__pycache__/
+*.pyc
+docker-compose*.yml
+README.md
+ARCHITECTURE.md

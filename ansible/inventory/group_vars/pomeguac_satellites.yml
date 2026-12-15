@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# Variables communes a TOUTES les VMs satellites (.86, .87, .88, .89, etc.)
+# Le meta-groupe pomeguac_satellites est defini dans inventory/hosts.yml.
+# =============================================================================
+
+# Le rôle pomeguac_syslog ne s'execute QUE sur le core (10.0.1.85).
+# Sur les satellites, le receiver n'a pas lieu d'etre — ils emettent
+# uniquement via le log-driver Docker.
+pomeguac_deploy_syslog: false
+

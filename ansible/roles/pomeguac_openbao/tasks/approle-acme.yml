@@ -1,0 +1,106 @@
+---
+# =============================================================================
+# AppRole 'acme-eab' : droit de créer une liaison de compte ACME (EAB), rien d'autre.
+# Consommé par pomeguac_acme_client pour inscrire chaque client ACME sans jeton
+# d'administration.
+#
+# Jeton privilégié : variable d'environnement BAO_TOKEN du contrôleur (cf. approle-dns.yml).
+#
+#   BAO_TOKEN=<jeton admin> ansible-playbook deploy-openbao.yml --tags openbao_acme
+#
+# Idempotent : policy et rôle réécrits à l'identique ; le secret_id n'est généré que si
+# le fichier est absent. Rotation = supprimer le fichier, rejouer.
+# =============================================================================
+
+- name: Require the OpenBao admin token in the controller environment
+  ansible.builtin.assert:
+    that: lookup('env', 'BAO_TOKEN') | length > 0
+    fail_msg: "BAO_TOKEN absent de l'environnement du contrôleur (jeton OpenBao d'administration)."
+  delegate_to: localhost
+  become: false
+  run_once: true
+  tags: [openbao_acme]
+
+- name: Write the acme-eab policy
+  ansible.builtin.command:
+    argv: [docker, exec, -i, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
+           "{{ _openbao_dns_container }}", bao, policy, write, acme-eab, "-"]
+    stdin: "{{ lookup('file', 'policies/acme-eab.hcl') }}"
+  environment:
+    BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
+  no_log: true
+  changed_when: true
+  tags: [openbao_acme]
+
+- name: Write the acme-eab AppRole
+  ansible.builtin.command:
+    argv: [docker, exec, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
+           "{{ _openbao_dns_container }}", bao, write, auth/approle/role/acme-eab,
+           token_policies=acme-eab, token_ttl=5m, token_max_ttl=15m, secret_id_ttl=0]
+  environment:
+    BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
+  no_log: true
+  changed_when: true
+  tags: [openbao_acme]
+
+- name: Look for the AppRole credentials file
+  ansible.builtin.stat:
+    path: "{{ pomeguac_openbao_acme_approle_file }}"
+  register: _openbao_acme_file
+  tags: [openbao_acme]
+
+- name: Read the role_id
+  ansible.builtin.command:
+    argv: [docker, exec, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
+           "{{ _openbao_dns_container }}", bao, read, -field=role_id, auth/approle/role/acme-eab/role-id]
+  environment:
+    BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
+  no_log: true
+  changed_when: false
+  register: _openbao_acme_role_id
+  when: not _openbao_acme_file.stat.exists
+  tags: [openbao_acme]
+
+- name: Generate a secret_id
+  ansible.builtin.command:
+    argv: [docker, exec, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
+           "{{ _openbao_dns_container }}", bao, write, -f, -field=secret_id, auth/approle/role/acme-eab/secret-id]
+  environment:
+    BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
+  no_log: true
+  changed_when: true
+  register: _openbao_acme_secret_id
+  when: not _openbao_acme_file.stat.exists
+  tags: [openbao_acme]
+
+- name: Write the AppRole credentials file
+  ansible.builtin.copy:
+    dest: "{{ pomeguac_openbao_acme_approle_file }}"
+    content: |
+      {{ _openbao_acme_role_id.stdout }}
+      {{ _openbao_acme_secret_id.stdout }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: not _openbao_acme_file.stat.exists
+  tags: [openbao_acme]
+
+# Configuration ACME du montage pki, depuis l'inventaire (seul écrivain : bootstrap-openbao.sh
+# ne l'écrit plus). `bao write` remplace tous les champs : la liste ci-dessous est complète.
+# dns_resolver : le validateur DNS-01 lit le TXT sur le DC qui reçoit les écritures,
+# sans attendre la réplication vers l'autre DC.
+- name: Write the ACME configuration of the pki mount
+  ansible.builtin.command:
+    argv: [docker, exec, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
+           "{{ _openbao_dns_container }}", bao, write, pki/config/acme,
+           enabled=true,
+           "default_directory_policy=role:{{ pomeguac_openbao_pki_role }}",
+           "allowed_roles={{ pomeguac_openbao_pki_role }}",
+           eab_policy=always-required,
+           "dns_resolver={{ pomeguac_openbao_acme_dns_resolver }}"]
+  environment:
+    BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
+  no_log: true
+  changed_when: true
+  tags: [openbao_acme]

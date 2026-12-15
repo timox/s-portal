@@ -1,0 +1,1 @@
+../../../ansible/scripts/misc/prepare-system.sh

@@ -1,0 +1,153 @@
+services:
+  credentials-api:
+    # BUILD LOCAL sur le coeur (bascule test->prod : on déploie le code courant du
+    # checkout, plus de dépendance à une release ghcr). L'image est taguée
+    # localement sous ce nom mais n'est jamais tirée (rôle: pull=never, build=always).
+    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/credentials-api:${POMEGUAC_IMAGE_TAG}
+    container_name: credentials-api
+    restart: unless-stopped
+    # Tout le .env (le "store" rendu par Ansible) : /api/applications/portail-ui/
+    # capabilities en derive dynamiquement les caracteristiques des applis
+    # (flags DEPLOY_*, *_HOSTNAME, *_URL...). Les secrets ne sont JAMAIS exposes
+    # (filtre cote endpoint). Les entrees `environment:` ci-dessous PRIMENT sur
+    # le env_file (les mappings existants restent inchanges).
+    env_file:
+      - ../.env
+    environment:
+      # Base PORTAIL = connexion PAR DEFAUT (donnees propres du portail). Instance
+      # dediee pomeguac-postgres, decouplee de Guacamole.
+      - DB_HOST=${PORTAL_DB_HOST:-pomeguac-postgres}
+      - DB_PORT=${PORTAL_DB_PORT:-5432}
+      - DB_NAME=${PORTAL_DB_NAME:-pomeguac_portal}
+      - DB_USER=${PORTAL_DB_USER:-pomeguac}
+      - DB_PASS=${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD not set - set in .env}
+      # Guacamole = SOURCE externe (tables guacamole_*), atteinte via
+      # get_guacamole_connection(), jamais via le defaut.
+      - GUACAMOLE_DB_HOST=${GUACAMOLE_DB_HOST:-guacamole-postgres}
+      - GUACAMOLE_DB_PORT=${GUACAMOLE_DB_PORT:-5432}
+      - GUACAMOLE_DB_NAME=${GUACAMOLE_DB_NAME:-guacamole_db}
+      - GUACAMOLE_DB_USER=${GUACAMOLE_DB_USER:-guacamole_user}
+      - GUACAMOLE_DB_PASSWORD=${GUACAMOLE_DB_PASSWORD:?GUACAMOLE_DB_PASSWORD not set - set in .env}
+      - GUACAMOLE_EXTRA_DBS=${GUACAMOLE_EXTRA_DBS:-}
+      - ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:?CREDENTIALS_ENCRYPTION_KEY not set - set in .env}
+      - CREDENTIALS_EXPIRY_HOURS=${CREDENTIALS_EXPIRY_HOURS:-8}
+      # OpenBao = coffre des creds utilisateur (login+password). AppRole DÉDIÉ
+      # credentials-api (policy users-rw, moindre privilège). OpenBao chiffre au
+      # repos -> plus d'AES-GCM applicatif pour ces secrets. OPENBAO_ROLE_ID du
+      # conteneur = CREDENTIALS_OPENBAO_ROLE_ID du .env (approle distinct d'api-v2).
+      - OPENBAO_ADDR=${OPENBAO_ADDR:-}
+      - OPENBAO_ROLE_ID=${CREDENTIALS_OPENBAO_ROLE_ID:-}
+      - OPENBAO_SECRET_ID=${CREDENTIALS_OPENBAO_SECRET_ID:-}
+      - OPENBAO_MOUNT=${OPENBAO_MOUNT:-secret}
+      - OPENBAO_USERS_PREFIX=${OPENBAO_USERS_PREFIX:-users}
+      - CORS_ORIGINS=https://${DOMAIN}
+      # JSON Auth - generation de tokens pour lancement direct Guacamole
+      - JSON_SECRET_KEY=${JSON_SECRET_KEY:-}
+      - GUACAMOLE_INTERNAL_URL=${GUACAMOLE_INTERNAL_URL:-http://guacamole-web:8080}
+      - GUACAMOLE_INSTANCE_URLS=${GUACAMOLE_INSTANCE_URLS:-}
+      # Compte de service admin Guacamole (lecture activeConnections). Mot de passe
+      # rendu dans .env depuis OpenBao (pomeguac_config). Vide -> vue tunnels indispo.
+      - GUAC_ADMIN_USERNAME=${GUAC_ADMIN_USERNAME:-}
+      - GUAC_ADMIN_PASSWORD=${GUAC_ADMIN_PASSWORD:-}
+      - GUAC_DATASOURCE=${GUAC_DATASOURCE:-postgresql}
+      - DOMAIN=${DOMAIN}
+      # Keycloak API pour liste des apps
+      - KEYCLOAK_URL=${KEYCLOAK_URL:-}
+      - KEYCLOAK_AUTH_REALM=${KEYCLOAK_AUTH_REALM:-master}
+      - KEYCLOAK_REALMS=${KEYCLOAK_REALMS:-oidc}
+      - KEYCLOAK_SERVICE_CLIENT_ID=${KEYCLOAK_SERVICE_CLIENT_ID:-portal-api}
+      - KEYCLOAK_SERVICE_CLIENT_SECRET=${KEYCLOAK_SERVICE_CLIENT_SECRET:-}
+      # Guacamole - groupe parent des dossiers utilisateurs (vide = ROOT)
+      - GUAC_USERS_PARENT_GROUP=${GUAC_USERS_PARENT_GROUP:-}
+      # RDWeb - Synchronisation RemoteApp
+      - RDWEB_URL=${RDWEB_URL:-}
+      - RDWEB_DOMAIN=${RDWEB_DOMAIN:-}
+      - RDWEB_REALM_DNS=${RDWEB_REALM_DNS:-}
+      - RDWEB_GATEWAY_HOST=${RDWEB_GATEWAY_HOST:-}
+      - RDWEB_GATEWAY_PORT=${RDWEB_GATEWAY_PORT:-443}
+      - RDWEB_CLIENT_NAME=${RDWEB_CLIENT_NAME:-GUAC83}
+      - RDWEB_CACHE_TTL=${RDWEB_CACHE_TTL:-300}
+      # Compte de service RDWeb (énumération catalogue, vue « Synchro RDWeb »)
+      - RDWEB_SA_USER=${RDWEB_SA_USER:-}
+      - RDWEB_SA_PASSWORD=${RDWEB_SA_PASSWORD:-}
+      # Intranet-proxy RDP intercept : secret partage pour /api/internal/rdp-import
+      - INTRANET_PROXY_SHARED_SECRET=${INTRANET_PROXY_SHARED_SECRET:-}
+      # Bastion ephemere : broker (agent privilegie) sur la VM Guacamole
+      - BASTION_BROKER_URL=${BASTION_BROKER_URL:-}
+      - BASTION_GUAC_TOKEN_URL=${BASTION_GUAC_TOKEN_URL:-}
+      - BASTION_GUAC_PUBLIC_URL=${BASTION_GUAC_PUBLIC_URL:-}
+      # Certificats : emission LE par sous-domaine (agent OpenBao, capability
+      # acme) + lecture des certs emis + PKI interne. AppRoles DEDIES, moindre
+      # privilege, distincts de CREDENTIALS_OPENBAO_* (users/*).
+      - ACME_AGENT_URL=${ACME_AGENT_URL:-}
+      - FILESTASH_AGENT_URL=${FILESTASH_AGENT_URL:-}
+      - FILESTASH_BASE_PATH=${FILESTASH_BASE_PATH:-/filestash}
+      - FILESTASH_COOKIE_MINUTES=${FILESTASH_COOKIE_MINUTES:-30}
+      - OPENBAO_CERTS_ROLE_ID=${CERTS_SUBDOMAINS_READER_ROLE_ID:-}
+      - OPENBAO_CERTS_SECRET_ID=${CERTS_SUBDOMAINS_READER_SECRET_ID:-}
+      - OPENBAO_PKI_ROLE_ID=${PKI_ISSUER_ROLE_ID:-}
+      - OPENBAO_PKI_SECRET_ID=${PKI_ISSUER_SECRET_ID:-}
+      - PKI_ROLE_NAME=${PKI_ROLE_NAME:-internal}
+      # Affichage seul (page admin Certificats) : d'ou vient le compte ACME qui
+      # emet. Meme variable .env que l'agent (AGENT_ACME_EMAIL) -- valeur unique,
+      # configuree dans l'inventaire, jamais saisie par l'admin (cf routes/certs.py).
+      - ACME_EMAIL=${AGENT_ACME_EMAIL:-}
+      # Agent hote-Guacamole (drives RDP) : proxy /api/admin/filetransfer/drives
+      - GUAC_AGENT_URL=${GUAC_AGENT_URL:-}
+      - FICHIERS_URL=${FICHIERS_URL:-}
+      - FICHIERS_HOSTNAME=${FICHIERS_HOSTNAME:-}
+      - GUAC_AGENT_TOKEN=${GUAC_AGENT_TOKEN:-}
+      # Plafond upload drive (octets) — MÊME source que l'agent guac (inventaire).
+      # Valide le Content-Length AVANT stream (413 propre) + expose au front.
+      - DRIVE_MAX_UPLOAD_BYTES=${DRIVE_MAX_UPLOAD_BYTES:-524288000}
+      # Chemin du manifeste DANS le répertoire monté (cf volumes). Env (pas le
+      # défaut baké) pour pointer le sous-dossier sans rebuild d'image.
+      - POLICY_MANIFEST_PATH=/app/policy/policy-manifest.json
+      # Trace des évènements de session : émise comme LIGNE DE LOG vers le rsyslog
+      # du CŒUR (SESSION_TRACE_SYSLOG_TARGET), qui la stocke (/data/syslog/logs, lu
+      # par GET /api/logs?category=session) ET la forwarde vers Loki en préservant
+      # le HOSTNAME dédié. Plus de journal JSONL local. Vide -> pas d'émission.
+      - SESSION_TRACE_SYSLOG_TARGET=${SESSION_TRACE_SYSLOG_TARGET:-}
+      - SESSION_TRACE_SYSLOG_HOSTNAME=${SESSION_TRACE_SYSLOG_HOSTNAME:-portail-session-trace}
+      # --- Routes absorbees de portal-api (routes/portal_apps.py) ---
+      # Groupes portail : gate admin + config/groups exposes par portail-ui.
+      - PORTAL_ADMIN_GROUP=${PORTAL_ADMIN_GROUP:?PORTAL_ADMIN_GROUP absent du .env (rendu par pomeguac_config)}
+      - PORTAL_USER_GROUP=${PORTAL_USER_GROUP:-GG-USER-PORTAIL}
+      # Niveau 1 : publie les connexions aupres des groupes, voit qui est connecte.
+      - PORTAL_CORRESPONDANTS_GROUP=${PORTAL_CORRESPONDANTS_GROUP:?PORTAL_CORRESPONDANTS_GROUP absent du .env (rendu par pomeguac_config)}
+      # Roles de portail a perimetre (JSON, rendu depuis pomeguac_portal_roles).
+      - PORTAL_ROLES=${PORTAL_ROLES:?PORTAL_ROLES absent du .env (rendu par pomeguac_config)}
+      - PORTAL_VIEW_AUDIENCES=${PORTAL_VIEW_AUDIENCES:-}
+      # api-v2 : agregateur de flotte, relais de /api/applications/{id}/state.
+      - API_V2_URL=${API_V2_URL:-http://api-v2:9100}
+      - CORE_AGENT_NAME=${CORE_AGENT_NAME:-portail-ansible}
+    volumes:
+      # Manifeste de politique généré par Ansible (rôle pomeguac_credentials_api),
+      # servi en lecture seule par GET /api/policy/manifest.
+      # On monte le RÉPERTOIRE (pas le fichier) : Ansible réécrit le manifeste de
+      # façon atomique (temp + rename = nouvel inode) ; un bind-mount de fichier
+      # unique resterait figé sur l'ancien inode -> le conteneur ne verrait jamais
+      # les re-render. Monter le dossier rend les remplacements visibles sans recreate.
+      - /data/credentials-api:/app/policy:ro
+      # Donnees portail (catalogue applications.json + portal-apps-config.js
+      # rendus par pomeguac_config). EN ECRITURE : POST /api/applications et
+      # POST portail-ui/categories persistent dans applications.json (contrat
+      # portal-api conserve).
+      - ${DATA_DIR:-/data}/portal:/app/portal-data
+      # haproxy.cfg RENDU du coeur, lu par GET /api/applications/haproxy/config
+      # (remplace le `docker exec haproxy cat` du Node). NB bind-mount de
+      # FICHIER : un re-render Ansible (rename atomique = nouvel inode) ne sera
+      # visible qu'apres recreate du conteneur.
+      # (chemin relatif au compose = <checkout>/environments/prod/haproxy/)
+      - ../haproxy/haproxy.cfg:/app/haproxy/haproxy.cfg:ro
+    networks:
+      - pomeguac-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  pomeguac-net:
+    external: true

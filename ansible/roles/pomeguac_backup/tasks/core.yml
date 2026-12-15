@@ -1,0 +1,110 @@
+---
+# Backups configures sur le core (VM principale 1.85) :
+#   - configs (toujours)
+#   - mss / anssi (si pomeguac_deploy_mss)
+#   - keycloak (toujours, peut etre IdP externe)
+#
+# Les services satellites (guacamole, linshare, oidcwarden, headscale) ne
+# sont PAS configures ici — ils ont leur propre play dans backup.yml qui
+# cible leur groupe d'inventaire dedie.
+
+- name: CORE | Backup root subdirs (configs, mss)
+  ansible.builtin.file:
+    path: "{{ pomeguac_backup_root_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - configs
+    - mss
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: CORE | Copy backup-configs.sh
+  ansible.builtin.copy:
+    src: "{{ pomeguac_backup_scripts_src }}/backup-configs.sh"
+    dest: "{{ pomeguac_backup_scripts_dest }}/backup-configs.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: CORE | Configure configs backup cron
+  ansible.builtin.cron:
+    name: pomeguac-backup-configs
+    user: "{{ pomeguac_backup_cron_user }}"
+    job: >-
+      CONFIG_BACKUP_DIR={{ pomeguac_backup_root_dir }}/configs
+      PROJECT_DIR={{ pomeguac_project_dir }}
+      CONFIG_RETENTION_DAYS={{ pomeguac_backup_retention }}
+      {{ pomeguac_backup_scripts_dest }}/backup-configs.sh
+      >> {{ pomeguac_backup_log_dir }}/configs.log 2>&1
+    minute: "{{ pomeguac_backup_configs_schedule.split(' ')[0] }}"
+    hour: "{{ pomeguac_backup_configs_schedule.split(' ')[1] }}"
+    day: "{{ pomeguac_backup_configs_schedule.split(' ')[2] }}"
+    month: "{{ pomeguac_backup_configs_schedule.split(' ')[3] }}"
+    weekday: "{{ pomeguac_backup_configs_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if pomeguac_backup_configs_enabled | bool else 'absent' }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: CORE | Ensure keycloak cron is absent (Keycloak EXTERNE, ne pas backup)
+  ansible.builtin.cron:
+    name: pomeguac-backup-keycloak
+    user: "{{ pomeguac_backup_cron_user }}"
+    state: absent
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: CORE | Copy backup-mss.sh
+  ansible.builtin.copy:
+    src: "{{ pomeguac_backup_scripts_src }}/backup-mss.sh"
+    dest: "{{ pomeguac_backup_scripts_dest }}/backup-mss.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when:
+    - _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+    - pomeguac_backup_mss_enabled | bool
+  tags:
+    - backup
+
+- name: CORE | Configure MSS backup cron
+  ansible.builtin.cron:
+    name: pomeguac-backup-mss
+    user: "{{ pomeguac_backup_cron_user }}"
+    job: >-
+      MSS_BACKUP_DIR={{ pomeguac_backup_root_dir }}/mss
+      MSS_RETENTION_DAYS={{ pomeguac_backup_retention }}
+      {{ pomeguac_backup_scripts_dest }}/backup-mss.sh
+      >> {{ pomeguac_backup_log_dir }}/mss.log 2>&1
+    minute: "{{ pomeguac_backup_mss_schedule.split(' ')[0] }}"
+    hour: "{{ pomeguac_backup_mss_schedule.split(' ')[1] }}"
+    day: "{{ pomeguac_backup_mss_schedule.split(' ')[2] }}"
+    month: "{{ pomeguac_backup_mss_schedule.split(' ')[3] }}"
+    weekday: "{{ pomeguac_backup_mss_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if pomeguac_backup_mss_enabled | bool else 'absent' }}"
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup
+
+# Le cron guacamole vivait historiquement sur le core (CASSE depuis avril
+# car le container est sur 1.86). On supprime ici la trace pour eviter
+# que le log /var/log/pomeguac-backups/guacamole.log continue a se remplir
+# d'erreurs "container non trouve" sur 1.85.
+- name: CORE | Remove legacy guacamole cron (now handled on satellite)
+  ansible.builtin.cron:
+    name: pomeguac-backup-guacamole
+    user: "{{ pomeguac_backup_cron_user }}"
+    state: absent
+  when: _pomeguac_save_stat.stat.exists and _pomeguac_save_stat.stat.isdir
+  tags:
+    - backup

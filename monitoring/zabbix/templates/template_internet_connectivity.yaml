@@ -1,0 +1,556 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: ab8a217e2dd646df85f704a784190a2b
+      name: 'Templates/Network'
+  templates:
+    - uuid: 833ab7627c2e4b1da5b8ba5eb7de0e82
+      template: 'Template Internet Connectivity'
+      name: 'Template Internet Connectivity'
+      description: |
+        Template pour vérifier la connectivité Internet sans ICMP/ping.
+        Utilise des requêtes HTTP/HTTPS vers des endpoints publics fiables.
+
+        Endpoints testés:
+        - Cloudflare CDN (https://www.cloudflare.com/cdn-cgi/trace)
+        - Google DNS API (https://dns.google/resolve?name=google.com&type=A)
+        - Cloudflare DNS (https://1.1.1.1)
+        - Firefox Captive Portal Detection (http://detectportal.firefox.com/success.txt)
+
+        États possibles:
+        - 1.0 = Connectivité OK (au moins 2 endpoints accessibles)
+        - 0.5 = Connectivité partielle (DNS OK mais pas HTTP)
+        - 0.0 = Pas de connectivité Internet
+
+        Prérequis:
+        - Script check-internet-connectivity.sh installé dans /usr/local/bin/
+        - curl installé sur le système
+        - UserParameter configuré dans Zabbix agent
+
+        Version: 1.0
+        Auteur: Pomeguac Project
+        Date: 2025-11-21
+      vendor:
+        name: 'Pomeguac'
+        version: '1.0'
+      groups:
+        - name: 'Templates/Network'
+      items:
+        - uuid: eb1a1ca9243e4f749fcd2844a66016b4
+          name: 'Internet Connectivity Status'
+          key: 'internet.connectivity.check'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: FLOAT
+          description: |
+            Vérifie la connectivité Internet via HTTP/HTTPS sans utiliser ICMP/ping.
+
+            Le script teste plusieurs endpoints publics fiables et retourne:
+            - 1.0 = Connectivité OK (au moins 2 endpoints HTTP/HTTPS accessibles)
+            - 0.5 = Connectivité partielle (DNS fonctionne mais pas HTTP)
+            - 0.0 = Pas de connectivité Internet (ni HTTP ni DNS)
+
+            Le script requiert au moins 2 succès parmi 4 endpoints pour considérer
+            la connectivité comme OK, ce qui évite les faux positifs en cas de
+            problème temporaire sur un endpoint spécifique.
+
+            Timeout par défaut: 5 secondes par endpoint
+            Script: /usr/local/bin/check-internet-connectivity.sh
+          valuemap:
+            name: 'Internet Connectivity Status Map'
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: Connectivity
+          triggers:
+            - uuid: d1d8cb63d3244292a648d91d670ae224
+              expression: 'last(/Template Internet Connectivity/internet.connectivity.check)=0'
+              name: 'Internet Connectivity: LOST'
+              priority: HIGH
+              description: |
+                La connectivité Internet est totalement perdue.
+
+                Symptômes:
+                - Aucun endpoint HTTP/HTTPS n'est accessible
+                - La résolution DNS ne fonctionne pas
+                - Valeur retournée: 0.0
+
+                Impact:
+                - Applications nécessitant Internet sont indisponibles
+                - Impossible d'accéder aux services cloud
+                - Mises à jour et synchronisations bloquées
+
+                Actions à vérifier:
+                1. Vérifier le lien WAN/Internet (câble, fibre, liaison)
+                2. Vérifier la configuration réseau du serveur:
+                   - ip addr (interfaces réseau)
+                   - ip route (table de routage)
+                   - Passerelle par défaut présente et accessible
+                3. Vérifier les règles firewall sortantes
+                4. Vérifier l'état du routeur/gateway
+                5. Contacter le fournisseur d'accès si nécessaire
+
+                Commandes de diagnostic:
+                - ping <gateway>
+                - traceroute 8.8.8.8
+                - ip route show
+                - iptables -L -n -v (si applicable)
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: availability
+
+            - uuid: e97a10b9fe0049849c6d3238b7a6e245
+              expression: 'last(/Template Internet Connectivity/internet.connectivity.check)<1 and last(/Template Internet Connectivity/internet.connectivity.check)>0'
+              name: 'Internet Connectivity: DEGRADED'
+              priority: WARNING
+              description: |
+                La connectivité Internet est dégradée.
+
+                Symptômes:
+                - Moins de 2 endpoints HTTP/HTTPS sont accessibles
+                - OU seul le DNS fonctionne (valeur = 0.5)
+                - Service Internet partiel ou instable
+
+                Impact:
+                - Certaines applications peuvent fonctionner, d'autres non
+                - Performance dégradée
+                - Accès intermittent aux services externes
+
+                Causes possibles:
+                1. Filtrage HTTP/HTTPS sortant trop restrictif
+                2. Problème de proxy si configuré
+                3. Dégradation de la bande passante
+                4. Problèmes intermittents du lien WAN
+                5. QoS mal configurée
+                6. Surcharge du lien Internet
+
+                Actions recommandées:
+                - Vérifier les règles firewall sortantes (ports 80, 443)
+                - Analyser les logs firewall pour blocages
+                - Tester manuellement: curl -v https://www.cloudflare.com/cdn-cgi/trace
+                - Vérifier la configuration proxy si utilisée
+                - Analyser la charge du lien (iftop, nethogs)
+                - Vérifier les métriques de performance réseau
+
+                Si la valeur est exactement 0.5:
+                - DNS fonctionne mais pas HTTP/HTTPS
+                - Vérifier spécifiquement les ports 80/443 sortants
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: performance
+
+            - uuid: edbb944ee5214dcd8d9b032431d54bdc
+              expression: 'nodata(/Template Internet Connectivity/internet.connectivity.check,5m)=1'
+              name: 'Internet Connectivity Check: No Data'
+              priority: WARNING
+              description: |
+                Aucune donnée reçue depuis 5 minutes pour la vérification de connectivité.
+
+                Causes possibles:
+                1. Zabbix agent arrêté ou dysfonctionnel
+                   - Vérifier: systemctl status zabbix-agent
+                   - Logs: journalctl -u zabbix-agent -n 50
+
+                2. Script de vérification manquant ou non exécutable
+                   - Vérifier: ls -l /usr/local/bin/check-internet-connectivity.sh
+                   - Doit être exécutable (chmod +x)
+
+                3. Permissions insuffisantes
+                   - Tester: sudo -u zabbix /usr/local/bin/check-internet-connectivity.sh
+                   - curl doit être accessible par l'utilisateur zabbix
+
+                4. UserParameter non configuré ou mal configuré
+                   - Vérifier: grep internet.connectivity /etc/zabbix/zabbix_agentd.d/*
+                   - Redémarrer agent après modification
+
+                5. Serveur/agent hors ligne
+                   - Vérifier connectivité réseau Zabbix server <-> agent
+
+                6. Timeout du script trop long
+                   - Le script doit retourner une valeur en < 30 secondes
+
+                Actions de diagnostic:
+                - zabbix_get -s <IP_AGENT> -k internet.connectivity.check
+                - tail -f /var/log/zabbix/zabbix_agentd.log
+                - zabbix_agentd -t internet.connectivity.check
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: monitoring
+
+            - uuid: 4d99677f99ac45e4ad0f321c724222e1
+              expression: 'change(/Template Internet Connectivity/internet.connectivity.check)<0'
+              name: 'Internet Connectivity: Status Degradation Detected'
+              priority: INFO
+              description: |
+                L'état de la connectivité Internet s'est dégradé.
+
+                Transitions détectées:
+                - OK (1.0) → DEGRADED (0.5)
+                - OK (1.0) → LOST (0.0)
+                - DEGRADED (0.5) → LOST (0.0)
+
+                Ce trigger permet de détecter rapidement les changements d'état
+                négatifs, même si les seuils de triggers HIGH ou WARNING ne sont
+                pas encore atteints.
+
+                Utilité:
+                - Alerte précoce de dégradation
+                - Permet une intervention proactive
+                - Utile pour le debugging (horodatage des changements)
+                - Aide à corréler avec d'autres événements système
+
+                Actions suggérées:
+                - Consulter les graphiques pour voir l'évolution
+                - Vérifier les logs système au moment du changement
+                - Corréler avec d'autres alertes Zabbix
+                - Documenter pour analyse des patterns
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: notification
+
+        - uuid: 9c8624f44d594c8491d4da9a88ac7e7f
+          name: 'Internet Connectivity - Response Time (Cloudflare)'
+          type: SIMPLE
+          key: 'net.tcp.service.perf[http,www.cloudflare.com,80]'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: FLOAT
+          units: s
+          description: |
+            Mesure le temps de réponse de la connexion HTTP vers Cloudflare.
+
+            Cette métrique permet de détecter les dégradations de performance
+            même si la connectivité est considérée comme OK.
+
+            Valeurs typiques:
+            - < 0.5s : Excellent
+            - 0.5-1s : Bon
+            - 1-2s : Acceptable
+            - > 2s : Dégradé (trigger WARNING)
+
+            Un temps de réponse élevé peut indiquer:
+            - Congestion du lien Internet
+            - Latence élevée du provider
+            - Problème de routage
+            - Saturation de la bande passante
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: Performance
+          triggers:
+            - uuid: fdfeca7c64a047898e4c708f682c7679
+              expression: 'avg(/Template Internet Connectivity/net.tcp.service.perf[http,www.cloudflare.com,80],5m)>2'
+              name: 'Internet Response Time: HIGH'
+              priority: WARNING
+              description: |
+                Le temps de réponse Internet est élevé (moyenne > 2s sur 5 minutes).
+
+                Impact:
+                - Navigation web ralentie
+                - Applications cloud lentes
+                - Timeout possibles sur certaines requêtes
+                - Expérience utilisateur dégradée
+
+                Causes possibles:
+                1. Congestion du lien Internet
+                   - Vérifier utilisation bande passante
+                   - Identifier gros consommateurs
+
+                2. Latence élevée du provider
+                   - Tester: ping -c 10 <gateway_isp>
+                   - Vérifier avec le fournisseur d'accès
+
+                3. Problème de routage
+                   - traceroute 8.8.8.8
+                   - mtr www.cloudflare.com
+
+                4. Saturation de la bande passante
+                   - iftop -i <interface>
+                   - nethogs
+                   - Analyser top talkers
+
+                5. QoS mal configurée ou désactivée
+
+                Actions recommandées:
+                - Analyser le trafic réseau sortant
+                - Vérifier les téléchargements/synchronisations en cours
+                - Vérifier la qualité de la ligne (erreurs, CRC)
+                - Tester depuis plusieurs points pour isoler le problème
+                - Vérifier les métriques du routeur/firewall
+                - Contacter le provider si latence persistante
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: performance
+
+        - uuid: e1ede34813ac4357a7bdc7ea939dd962
+          name: 'DNS Resolution Test (Google DNS)'
+          type: SIMPLE
+          key: 'net.dns.record[8.8.8.8,google.com,A,2,5]'
+          delay: 2m
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: |
+            Teste la résolution DNS via Google DNS (8.8.8.8).
+
+            Paramètres:
+            - Serveur DNS: 8.8.8.8
+            - Domaine: google.com
+            - Type: A (IPv4)
+            - Tentatives: 2
+            - Timeout: 5 secondes
+
+            Cette vérification permet de déterminer si les requêtes DNS
+            fonctionnent même si les connexions HTTP échouent.
+
+            Cas d'usage:
+            - Différencier problème DNS vs problème HTTP/firewall
+            - Détecter blocage DNS spécifique
+            - Valider configuration réseau de base
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: DNS
+
+        - uuid: 224536cd2ec04394b645455675ba98d6
+          name: 'Internet - DNS Response Time'
+          key: 'internet.dns.response_time[8.8.8.8,google.com]'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: FLOAT
+          units: ms
+          description: |
+            Mesure le temps de réponse DNS en millisecondes.
+
+            Serveur DNS testé: 8.8.8.8 (Google Public DNS)
+            Domaine testé: google.com
+
+            Valeurs typiques:
+            - < 50ms : Excellent
+            - 50-100ms : Bon
+            - 100-200ms : Acceptable
+            - > 200ms : Dégradé
+
+            Une valeur de -1 indique une erreur (timeout ou échec résolution).
+
+            Cette métrique permet de détecter:
+            - Problèmes de résolution DNS
+            - Latence réseau élevée
+            - Filtrage DNS
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: DNS
+            - tag: Metric
+              value: ResponseTime
+          triggers:
+            - uuid: f3bc88fb60884d33aa77c4ac6cc2a7c8
+              expression: 'avg(/Template Internet Connectivity/internet.dns.response_time[8.8.8.8,google.com],5m)>200'
+              name: 'Internet DNS Response Time: HIGH'
+              priority: WARNING
+              description: |
+                Le temps de réponse DNS est élevé (moyenne > 200ms sur 5 minutes).
+
+                Impact:
+                - Ralentissement de la résolution de noms
+                - Applications dépendantes du DNS ralenties
+                - Possibles timeouts DNS
+
+                Actions recommandées:
+                - Vérifier latence réseau: ping 8.8.8.8
+                - Tester autre serveur DNS
+                - Vérifier firewall sur port 53 UDP
+                - Analyser logs DNS
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: performance
+
+        - uuid: ab1931b441bf4181af657bcefa7021df
+          name: 'Internet - HTTP Response Time (Cloudflare CDN)'
+          key: 'internet.http.response_time[https://www.cloudflare.com/cdn-cgi/trace,5]'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: FLOAT
+          units: ms
+          description: |
+            Mesure le temps de réponse HTTP vers Cloudflare CDN en millisecondes.
+
+            Endpoint testé: https://www.cloudflare.com/cdn-cgi/trace
+            Timeout: 5 secondes
+
+            Valeurs typiques:
+            - < 100ms : Excellent
+            - 100-300ms : Bon
+            - 300-500ms : Acceptable
+            - > 500ms : Dégradé
+
+            Une valeur de -1 indique une erreur (timeout ou échec connexion).
+
+            Cette métrique permet de détecter:
+            - Dégradation de la bande passante
+            - Latence réseau élevée
+            - Problèmes de routage Internet
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: HTTP
+            - tag: Metric
+              value: ResponseTime
+          triggers:
+            - uuid: ffc29760d45d421cac353556f1ac7453
+              expression: 'avg(/Template Internet Connectivity/internet.http.response_time[https://www.cloudflare.com/cdn-cgi/trace,5],5m)>500'
+              name: 'Internet HTTP Response Time: HIGH'
+              priority: WARNING
+              description: |
+                Le temps de réponse HTTP est élevé (moyenne > 500ms sur 5 minutes).
+
+                Impact:
+                - Navigation web ralentie
+                - Applications cloud lentes
+                - Expérience utilisateur dégradée
+
+                Actions recommandées:
+                - Vérifier utilisation bande passante
+                - Analyser latence réseau (traceroute)
+                - Vérifier QoS/priorités
+                - Tester depuis plusieurs points
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: performance
+
+        - uuid: 5a30a7d431354f038c6210566848d558
+          name: 'Internet - Endpoints Successful Count'
+          key: 'internet.endpoints.successful'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: UNSIGNED
+          description: |
+            Nombre d'endpoints HTTP/HTTPS accessibles parmi les 4 testés.
+
+            Endpoints testés:
+            1. Cloudflare CDN
+            2. Google DNS API
+            3. Cloudflare DNS (1.1.1.1)
+            4. Firefox Portal Detection
+
+            Valeurs:
+            - 4 : Tous les endpoints accessibles (excellent)
+            - 3 : Un endpoint en échec (bon)
+            - 2 : Deux endpoints en échec (dégradé)
+            - 0-1 : Connectivité critique
+
+            Cette métrique complète l'item principal de connectivité.
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: Availability
+            - tag: Metric
+              value: Count
+
+        - uuid: 01d3f305beda4188a0baafaed6ef8bd8
+          name: 'Internet - Endpoints Failed Count'
+          key: 'internet.endpoints.failed'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: UNSIGNED
+          description: |
+            Nombre d'endpoints HTTP/HTTPS en échec parmi les 4 testés.
+
+            Valeurs:
+            - 0 : Aucun échec (excellent)
+            - 1 : Un endpoint en échec (acceptable)
+            - 2 : Deux endpoints en échec (dégradé)
+            - 3-4 : Connectivité critique
+
+            Cette métrique permet de suivre les dégradations progressives.
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: Availability
+            - tag: Metric
+              value: Count
+
+        - uuid: d19d93b7a6204cbaa5ba70fdfd83446e
+          name: 'Internet - Endpoints Success Rate'
+          key: 'internet.endpoints.success_rate'
+          delay: 1m
+          history: 7d
+          trends: 90d
+          value_type: FLOAT
+          units: '%'
+          description: |
+            Pourcentage d'endpoints accessibles parmi les 4 testés.
+
+            Valeurs:
+            - 100% : Tous les endpoints accessibles
+            - 75% : Un endpoint en échec
+            - 50% : Deux endpoints en échec
+            - 25% : Trois endpoints en échec
+            - 0% : Aucun endpoint accessible
+
+            Cette métrique fournit une vue rapide de la qualité de la connectivité.
+          tags:
+            - tag: Application
+              value: Internet
+            - tag: Component
+              value: Availability
+            - tag: Metric
+              value: Percentage
+          triggers:
+            - uuid: ecde4d7e36b24812ae65b867545bf9dd
+              expression: 'last(/Template Internet Connectivity/internet.endpoints.success_rate)<50'
+              name: 'Internet Endpoints Success Rate: LOW'
+              priority: WARNING
+              description: |
+                Le taux de succès des endpoints est inférieur à 50%.
+
+                Cela signifie que plus de la moitié des endpoints testés sont inaccessibles.
+
+                Actions recommandées:
+                - Vérifier logs: journalctl -u zabbix-agent2 -n 50
+                - Tester manuellement: VERBOSE=1 /usr/local/bin/check-internet-connectivity.sh
+                - Vérifier firewall sortant (ports 80, 443)
+                - Vérifier résolution DNS
+              manual_close: 'YES'
+              tags:
+                - tag: Scope
+                  value: availability
+
+      valuemaps:
+        - uuid: 4c30040eaf1c4d4aae44152446d6b7ba
+          name: 'Internet Connectivity Status Map'
+          mappings:
+            - value: '1'
+              newvalue: 'OK - Full Connectivity'
+            - value: '0.5'
+              newvalue: 'DEGRADED - DNS Only'
+            - value: '0'
+              newvalue: 'LOST - No Connectivity'
+
+      tags:
+        - tag: class
+          value: network
+        - tag: target
+          value: internet
+        - tag: monitoring
+          value: connectivity

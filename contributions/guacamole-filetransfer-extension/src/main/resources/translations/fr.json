@@ -1,0 +1,34 @@
+{
+    "FILETRANSFER": {
+        "TITLE": "Transfert de fichiers securise",
+
+        "UPLOAD_BUTTON": "Envoyer un fichier",
+        "DROP_HINT": "ou glissez-deposez ici",
+        "REFRESH": "Actualiser",
+        "LOADING": "Chargement...",
+
+        "NO_FILES": "Aucun fichier",
+
+        "STATUS_PENDING": "Analyse (antivirus) en cours...",
+        "STATUS_CLEAN": "Sain — pret au telechargement",
+        "STATUS_INFECTED": "Infecte — mis en quarantaine",
+        "STATUS_GONE": "Indisponible",
+
+        "ACTION_DOWNLOAD": "Telecharger",
+        "ACTION_DELETE": "Supprimer",
+
+        "UPLOAD_ERROR": "Erreur lors de l'envoi du fichier",
+
+        "DELETE_TITLE": "Confirmer la suppression",
+        "DELETE_CONFIRM": "Voulez-vous vraiment supprimer ce fichier ? Cette action est irreversible.",
+        "DELETE_BUTTON": "Supprimer",
+        "DELETE_ERROR": "Erreur lors de la suppression",
+
+        "CANCEL": "Annuler",
+
+        "QUARANTINE_WARNING_ONE": "Un fichier que vous avez envoye a ete detecte comme infecte et place en quarantaine : il n'est pas disponible.",
+        "QUARANTINE_WARNING_MANY": "fichiers que vous avez envoyes ont ete detectes comme infectes et places en quarantaine : ils ne sont pas disponibles.",
+
+        "ERROR_LOAD": "Impossible de charger les fichiers"
+    }
+}
