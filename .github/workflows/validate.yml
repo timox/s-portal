@@ -118,31 +118,31 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run Hadolint
-        uses: hadolint/hadolint-action@v3.4.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: "environments/prod/guacamole/Dockerfile.guacamole"
           failure-threshold: error
 
       - name: Run Hadolint on guacd
-        uses: hadolint/hadolint-action@v3.4.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: "environments/prod/guacamole/Dockerfile.guacd"
           failure-threshold: error
 
       - name: Run Hadolint on guacd-usb
-        uses: hadolint/hadolint-action@v3.4.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: "environments/prod/guacamole/Dockerfile.guacd-usb"
           failure-threshold: error
 
       - name: Run Hadolint on portal-web
-        uses: hadolint/hadolint-action@v3.4.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: "environments/prod/portal/Dockerfile.web"
           failure-threshold: error
 
       - name: Run Hadolint on credentials-api
-        uses: hadolint/hadolint-action@v3.4.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: "environments/prod/credentials-api/Dockerfile"
           failure-threshold: error
