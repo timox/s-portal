@@ -27,7 +27,7 @@ Idempotent. Auth par variables d'environnement (aucun secret en dur) :
   # ou : export KC_ADMIN_CLIENT_ID=... KC_ADMIN_CLIENT_SECRET=...   # client_credentials
   python3 setup-portal-apps.py
 
-Groupes = SOURCE DE VÉRITÉ pomeguac_access_matrix (main.yml). À garder synchro.
+Groupes = SOURCE DE VÉRITÉ sportal_access_matrix (main.yml). À garder synchro.
 NB: créer/configurer des clients exige manage-clients ; assigner view-clients au
 service account portal-api exige realm-admin (sinon le faire en UI).
 """

@@ -236,6 +236,6 @@ En cas d'alerte, consulter dans l'ordre :
 
 ---
 
-**Auteur:** Pomeguac Project
+**Auteur:** Sportal Project
 **License:** MIT
 **Support:** Voir monitoring/zabbix/README.md

@@ -13,7 +13,7 @@
 #   PAS via ce compose ni le .env (OIDC-via-YAML capricieux en amont ; l'UI est
 #   plus fiable). HAProxy bypass l'auth-request pour ce hostname
 #   (oidc_native: true dans haproxy_extra_backends, host_vars/portal-core.example.lan.yml).
-# - Variables (PINGVIN_*) rendues dans environments/prod/.env par pomeguac_config.
+# - Variables (PINGVIN_*) rendues dans environments/prod/.env par sportal_config.
 #
 # Image : ghcr.io/smp46/pingvin-share-x
 # Doc   : https://stonith404.github.io/pingvin-share/  (config heritee par le fork)
@@ -26,7 +26,7 @@ services:
     container_name: pingvin-share-x
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     ports:
       # Expose a HAProxy (sur le core 1.85) via l'IP de la VM satellite.
       # Bind 0.0.0.0 en cross-VM (cf PINGVIN_BIND dans .env).
@@ -58,7 +58,7 @@ services:
     container_name: pingvin-clamav
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     volumes:
       # Persiste la base de signatures (~250 Mo) entre recreations -> evite un
       # re-telechargement freshclam complet a chaque deploy.
@@ -71,5 +71,5 @@ services:
       start_period: 120s
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

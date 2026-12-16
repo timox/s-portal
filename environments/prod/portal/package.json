@@ -1,5 +1,5 @@
 {
-  "name": "pomeguac-portal-front",
+  "name": "sportal-portal-front",
   "private": true,
   "description": "Front du portail (scripts globaux window.X). package.json = outillage dev uniquement (lint code mort). Le build image = Dockerfile.web + build-front.js.",
   "scripts": {

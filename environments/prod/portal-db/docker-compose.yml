@@ -1,28 +1,28 @@
 # Base PORTAIL — instance PostgreSQL DEDIEE aux donnees propres du portail
-# (pomeguac_settings, credentials v3, ownership, scan-log). Decouple credentials-api
-# de la base Guacamole : plus aucune table pomeguac_* dans guacamole_db.
+# (sportal_settings, credentials v3, ownership, scan-log). Decouple credentials-api
+# de la base Guacamole : plus aucune table sportal_* dans guacamole_db.
 #
-# Autonome : port NON publie sur l'hote (joignable uniquement via pomeguac-net,
-# nom DNS `pomeguac-postgres`). Volume dedie /data/pomeguac-postgres.
+# Autonome : port NON publie sur l'hote (joignable uniquement via sportal-net,
+# nom DNS `sportal-postgres`). Volume dedie /data/sportal-postgres.
 services:
-  pomeguac-postgres:
+  sportal-postgres:
     image: ${PORTAL_DB_IMAGE:-postgres:16-alpine}
-    container_name: pomeguac-postgres
+    container_name: sportal-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${PORTAL_DB_NAME:-pomeguac_portal}
-      POSTGRES_USER: ${PORTAL_DB_USER:-pomeguac}
+      POSTGRES_DB: ${PORTAL_DB_NAME:-sportal_portal}
+      POSTGRES_USER: ${PORTAL_DB_USER:-sportal}
       POSTGRES_PASSWORD: ${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD not set - set in .env}
     volumes:
-      - /data/pomeguac-postgres:/var/lib/postgresql/data
+      - /data/sportal-postgres:/var/lib/postgresql/data
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PORTAL_DB_USER:-pomeguac} -d ${PORTAL_DB_NAME:-pomeguac_portal}"]
+      test: ["CMD-SHELL", "pg_isready -U ${PORTAL_DB_USER:-sportal} -d ${PORTAL_DB_NAME:-sportal_portal}"]
       interval: 30s
       timeout: 5s
       retries: 5
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

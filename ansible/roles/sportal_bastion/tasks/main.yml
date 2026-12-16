@@ -1,0 +1,26 @@
+---
+# =============================================================================
+# sportal_bastion — task router
+#
+# Deployment gated by sportal_deploy_bastion feature flag.
+# When false, this role is a no-op (like other optional service roles).
+# =============================================================================
+
+- name: Skip bastion deployment (sportal_deploy_bastion is false)
+  ansible.builtin.debug:
+    msg: "Bastion ephemeral deployment is disabled — set sportal_deploy_bastion: true to enable"
+  when: not sportal_deploy_bastion | bool
+  tags:
+    - bastion
+
+- name: Create bastion data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_bastion | bool
+  tags:
+    - bastion
+
+- name: Deploy bastion (image build + broker)
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_bastion | bool
+  tags:
+    - bastion

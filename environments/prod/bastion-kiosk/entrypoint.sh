@@ -57,9 +57,9 @@ echo "$POLICIES" > /etc/firefox-esr/policies/policies.json
 # Ajouter d'autres signets : item.2, item.3, ...
 cat > /usr/lib/firefox-esr/distribution/distribution.ini <<DISTEOF
 [Global]
-id=pomeguac-bastion
+id=sportal-bastion
 version=1.0
-about=Pomeguac Bastion
+about=Sportal Bastion
 
 [BookmarksToolbar]
 item.1.title=Intranet

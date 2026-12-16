@@ -13,7 +13,7 @@
 # l'extension Guacamole "filetransfer" (Phase 2).
 #
 # Backend de scan : clamd (local). Bascule ICAP/ESET possible plus tard via
-# pomeguac_guacamole_scan_backend (sans réécrire le sas).
+# sportal_guacamole_scan_backend (sans réécrire le sas).
 #
 # Prérequis : deploy-core.yml exécuté (génère .env) ; drive Guacamole en place.
 #
@@ -22,13 +22,13 @@
 # =============================================================================
 
 - name: Deploy Guacamole drive antivirus airlock
-  hosts: pomeguac_guacamole
+  hosts: sportal_guacamole
   become: true
   gather_facts: false
 
   vars:
-    pomeguac_deploy_guacamole_drive_scan: true
-    pomeguac_config_satellite_mode: true
+    sportal_deploy_guacamole_drive_scan: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
@@ -37,18 +37,18 @@
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (contrôleur = source de vérité) vers la cible : pousse
     # le compose, le Dockerfile et le script du scanner sur la VM.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_guacamole_drive_scan
+    - role: sportal_guacamole_drive_scan
       tags:
         - drive-scan
         - deploy

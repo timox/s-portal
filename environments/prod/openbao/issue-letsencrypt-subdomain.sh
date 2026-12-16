@@ -22,7 +22,7 @@
 # Certificats — jamais lancé à la main en usage normal, mais reste exécutable
 # directement pour debug :
 #   ssh root@10.0.1.84
-#   EMAIL=admin@example.com /data/pomeguac/environments/prod/openbao/issue-letsencrypt-subdomain.sh <fqdn>
+#   EMAIL=admin@example.com /data/sportal/environments/prod/openbao/issue-letsencrypt-subdomain.sh <fqdn>
 #
 # Pré-requis :
 #   - Docker (déjà présent). lego tourne en conteneur éphémère `goacme/lego`,
@@ -31,14 +31,14 @@
 #     (section 5bis), ses role_id/secret_id collés dans
 #     /data/openbao/.approle-letsencrypt-subdomains (0600). PAS /root : ce
 #     script tourne DANS le conteneur agent (capability acme), qui ne monte
-#     que /data (cf. pomeguac_agent/templates/docker-compose.yml.j2).
+#     que /data (cf. sportal_agent/templates/docker-compose.yml.j2).
 #   - AppRole 'dns-reader' (fichier DNS_APPROLE_FILE, posé par Ansible :
 #     deploy-openbao.yml --tags openbao_dns), lecture seule de la clé d'API DNS.
 #
 # Garde-fous avant tout appel réseau à Let's Encrypt :
 #   - fqdn doit être un sous-domaine STRICT de ACME_ALLOWED_DOMAINS (défaut :
 #     example.com — cf.
-#     pomeguac_acme_allowed_domains dans l'inventaire).
+#     sportal_acme_allowed_domains dans l'inventaire).
 # =============================================================================
 set -euo pipefail
 

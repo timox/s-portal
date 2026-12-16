@@ -28,7 +28,7 @@ function GrafanaTile() {
   }, []);
   if (list === null) return <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Chargement…</div>;
   if (err) return <div style={{ color: 'var(--danger,#e5484d)', fontSize: 14 }}>{err}</div>;
-  if (!list.length) return <div style={{ color: 'var(--text-faint)', fontSize: 14 }}>Aucun dashboard déclaré (pomeguac_grafana_dashboards).</div>;
+  if (!list.length) return <div style={{ color: 'var(--text-faint)', fontSize: 14 }}>Aucun dashboard déclaré (sportal_grafana_dashboards).</div>;
   const cur = list.find(d => d.id === sel) || list[0];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: 'calc(100vh - 260px)', minHeight: 420 }}>

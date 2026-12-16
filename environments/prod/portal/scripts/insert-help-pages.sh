@@ -28,7 +28,7 @@ from pathlib import Path
 
 API_URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5000"
 ADMIN_USER = sys.argv[2] if len(sys.argv) > 2 else "admin@example.com"
-SEED_FILE = sys.argv[3] if len(sys.argv) > 3 else "/data/pomeguac/environments/prod/portal/api-preparation/help-pages-seed.json"
+SEED_FILE = sys.argv[3] if len(sys.argv) > 3 else "/data/sportal/environments/prod/portal/api-preparation/help-pages-seed.json"
 
 with open(SEED_FILE, 'r') as f:
     seed_data = json.load(f)

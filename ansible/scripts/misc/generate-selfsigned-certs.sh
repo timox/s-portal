@@ -55,7 +55,7 @@ distinguished_name = dn
 C = FR
 ST = Local
 L = Local
-O = Pomeguac Runner
+O = Sportal Runner
 OU = Lab
 CN = *.${DOMAIN}
 

@@ -1,0 +1,86 @@
+---
+# sportal_backup role defaults
+
+# Scope par defaut (override par chaque play dans backup.yml).
+# core | guacamole | pingvin | oidcwarden | headscale | syncin
+sportal_backup_scope: core
+
+# Root backup directory on host
+sportal_backup_root_dir: "{{ sportal_backup_dir }}"
+
+# Retention period in days
+sportal_backup_retention: "{{ sportal_backup_retention_days }}"
+
+# Path to the project scripts directory (source of backup scripts).
+# Sync sur la VM cible via sportal_config (rsync).
+sportal_backup_scripts_src: "{{ sportal_project_dir }}/environments/prod/scripts"
+
+# Destination directory for backup scripts on host
+sportal_backup_scripts_dest: /usr/local/bin
+
+# Cron job schedules (depuis group_vars/all/main.yml)
+sportal_backup_guacamole_schedule: "{{ sportal_backup_guacamole_cron }}"
+sportal_backup_oidcwarden_schedule: "{{ sportal_backup_oidcwarden_cron }}"
+sportal_backup_headscale_schedule: "{{ sportal_backup_headscale_cron }}"
+sportal_backup_keycloak_schedule: "{{ sportal_backup_keycloak_cron }}"
+sportal_backup_linshare_schedule: "{{ sportal_backup_linshare_cron }}"
+sportal_backup_akvorado_schedule: "{{ sportal_backup_akvorado_cron }}"
+sportal_backup_pingvin_schedule: "{{ sportal_backup_pingvin_cron }}"
+sportal_backup_etherpad_schedule: "{{ sportal_backup_etherpad_cron }}"
+sportal_backup_arbtvlan_schedule: "{{ sportal_backup_arbtvlan_cron }}"
+sportal_backup_portal_db_schedule: "{{ sportal_backup_portal_db_cron }}"
+
+# Cron job user
+sportal_backup_cron_user: root
+
+# Log file for cron output
+sportal_backup_log_dir: /var/log/sportal-backups
+
+# Enable each backup cron job independently. Le rôle ne pose le cron
+# qu'a partir du moment ou sportal_backup_scope correspond ET que le
+# flag <service>_enabled est vrai. Tous actifs par défaut : si le scope
+# est present sur la VM, c'est qu'il faut backup.
+sportal_backup_guacamole_enabled: true
+sportal_backup_oidcwarden_enabled: true
+sportal_backup_headscale_enabled: "{{ sportal_deploy_headscale | bool }}"
+# Keycloak est EXTERNE : sportal ne gere ni l'IdP ni sa DB. Le cron de
+# backup-keycloak.sh tentait de dump une DB Postgres distante via creds
+# locaux et echouait toujours (config absente). Disable par defaut.
+sportal_backup_keycloak_enabled: false
+# Suit le drapeau de deploiement, comme headscale. Cable en dur a `true`, ce cron
+# a continue de s'executer apres la desactivation de LinShare (19/08/2026) : il
+# echouait chaque nuit sur « linshare-postgres n'est pas en cours d'execution »,
+# et surtout son echec interrompait la suite du scope — donc la sauvegarde de
+# Pingvin, le service reellement en usage sur cette VM, n'etait jamais atteinte.
+# Une sauvegarde qui echoue est un probleme ; une sauvegarde qui en empeche une
+# autre en est un plus grave.
+sportal_backup_linshare_enabled: "{{ sportal_deploy_linshare | default(false) | bool }}"
+# Akvorado partage la VM 1.89 avec Headscale : le scope y est "headscale",
+# donc ce cron est pose par tasks/headscale.yml via un include.
+sportal_backup_akvorado_enabled: "{{ sportal_deploy_akvorado | default(false) | bool }}"
+# Pingvin : scope "pingvin" de la VM 1.87. Arbitrage VLAN tourne sur le coeur.
+sportal_backup_pingvin_enabled: "{{ sportal_deploy_pingvin | default(false) | bool }}"
+# Etherpad partage la VM 1.87 avec Pingvin : meme scope "pingvin".
+sportal_backup_etherpad_enabled: "{{ sportal_deploy_etherpad | default(false) | bool }}"
+sportal_backup_arbtvlan_enabled: "{{ sportal_deploy_arbtvlan | default(false) | bool }}"
+# La base du portail : toujours active sur le coeur, elle n'est pas optionnelle.
+sportal_backup_portal_db_enabled: true
+
+# Path to linshare backup script (lives in linshare/ subdir, not scripts/)
+sportal_backup_linshare_script_src: "{{ sportal_project_dir }}/environments/prod/linshare/backup-linshare.sh"
+
+# Configs backup (toujours actif sur core)
+sportal_backup_configs_enabled: true
+sportal_backup_configs_schedule: "0 2 * * *"
+
+# MSS backup (sur core, si sportal_deploy_mss)
+sportal_backup_mss_enabled: "{{ sportal_deploy_mss | bool }}"
+sportal_backup_mss_schedule: "30 2 * * *"
+
+# Sync-in backup (satellite, si sportal_deploy_syncin)
+sportal_backup_syncin_enabled: "{{ sportal_deploy_syncin | bool }}"
+sportal_backup_syncin_schedule: "45 2 * * *"
+
+# OpenBao backup (satellite .84, snapshot raft) — actif si OpenBao déployé.
+sportal_backup_openbao_enabled: "{{ sportal_deploy_openbao | default(false) | bool }}"
+sportal_backup_openbao_schedule: "{{ sportal_backup_openbao_cron | default('15 3 * * *') }}"

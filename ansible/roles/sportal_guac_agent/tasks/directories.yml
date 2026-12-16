@@ -1,0 +1,33 @@
+---
+- name: guac-agent | Ensure guac-agent data directory exists
+  ansible.builtin.file:
+    path: "/data/guacamole"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - guac-agent
+
+- name: guac-agent | Ensure guacamole drive directory exists
+  # Existence seule. Proprietaire et mode (64200, 2770) appartiennent au role
+  # sportal_guacamole (tasks/directories.yml) : deux roles qui posaient deux
+  # modes differents sur ce dossier le faisaient basculer a chaque deploiement.
+  ansible.builtin.file:
+    path: "{{ sportal_guac_agent_drive_path }}"
+    state: directory
+  become: true
+  tags:
+    - guac-agent
+
+- name: guac-agent | Ensure guacamole log directory exists
+  ansible.builtin.file:
+    path: "{{ sportal_guac_agent_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - guac-agent

@@ -1,0 +1,25 @@
+---
+# =============================================================================
+# sportal_etherpad — task router
+#
+# Deploiement conditionnel a sportal_deploy_etherpad. Quand false, la stack
+# est arretee (conteneurs et donnees conserves).
+# =============================================================================
+
+- name: Stop etherpad (sportal_deploy_etherpad is false, data kept)
+  ansible.builtin.include_tasks: stop.yml
+  when: not sportal_deploy_etherpad | bool
+  tags:
+    - etherpad
+
+- name: Create etherpad data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_etherpad | bool
+  tags:
+    - etherpad
+
+- name: Deploy etherpad service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_etherpad | bool
+  tags:
+    - etherpad

@@ -274,7 +274,7 @@ function AntibotAdmin() {
                 <Select value={draft.action} onChange={e => setDraft({ ...draft, action: e.target.value })} options={[{ value: 'require-test', label: 'Exiger un test' }, { value: 'bypass', label: 'Exempter' }]} />
                 <Button variant="primary" size="sm" icon={<I n="plus" />} onClick={addRule} disabled={!online || busy === 'rules'}>Ajouter</Button>
               </div>
-              <div style={ab.muted}>Les plages internes exemptées par défaut viennent de l'inventaire (<code>pomeguac_antibot_internal_cidr</code>) ; une règle « Exiger un test » reçoit le premier plugin actif, ajustable ensuite dans l'onglet Plugins.</div>
+              <div style={ab.muted}>Les plages internes exemptées par défaut viennent de l'inventaire (<code>sportal_antibot_internal_cidr</code>) ; une règle « Exiger un test » reçoit le premier plugin actif, ajustable ensuite dans l'onglet Plugins.</div>
             </div>
           </>
         )}

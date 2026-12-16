@@ -2,7 +2,7 @@
 # OPENBAO - Coffre de secrets / autorite centrale des cles
 # =============================================================================
 # Fork open-source de HashiCorp Vault (Linux Foundation). Deploye co-localise
-# sur la VM satellite OIDCWarden (10.0.1.88, reseau pomeguac-net).
+# sur la VM satellite OIDCWarden (10.0.1.88, reseau sportal-net).
 #
 # Storage raft (/openbao/data), listener TLS (wildcard /data/certs), UI activee,
 # auto-unseal Static Key (env://OPENBAO_UNSEAL_KEY injecte par le .env).
@@ -30,11 +30,11 @@ services:
     volumes:
       # Storage raft persistant (host -> conteneur).
       - /data/openbao:/openbao/data
-      # Config HCL rendue par le role pomeguac_openbao (read-only).
+      # Config HCL rendue par le role sportal_openbao (read-only).
       - ./config/openbao.hcl:/openbao/config/openbao.hcl:ro
       # Certificat wildcard (public, TLS_CERT_FILE du .env, /data/certs).
       - ${TLS_CERT_FILE}:/openbao/certs/cert.crt:ro
-      # Cle : copie dediee posee par le role pomeguac_openbao (0400, uid du
+      # Cle : copie dediee posee par le role sportal_openbao (0400, uid du
       # serveur). La cle partagee de /data/certs est en 0600 root : illisible
       # par l'uid 100, le serveur ne demarrerait pas.
       - /data/openbao/tls/cert.key:/openbao/certs/cert.key:ro
@@ -47,7 +47,7 @@ services:
       # Cle 32 octets base64 du seal static (env://OPENBAO_UNSEAL_KEY dans le HCL).
       OPENBAO_UNSEAL_KEY: "${OPENBAO_UNSEAL_KEY}"
     networks:
-      - pomeguac-net
+      - sportal-net
     # Healthcheck via `bao status` (curl ABSENT de l'image Alpine OpenBao).
     # Exit 0 = descelle (pret a servir) ; exit 2 = scelle. Donc "healthy" une fois
     # le coffre initialise + auto-unsealed (static seal). AVANT le bootstrap
@@ -74,5 +74,5 @@ services:
     #     max-file: "3"
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

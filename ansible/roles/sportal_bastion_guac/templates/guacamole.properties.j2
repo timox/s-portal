@@ -1,0 +1,36 @@
+# ===== GUACAMOLE BASTION ÉPHÉMÈRE (JSON-AUTH ONLY) =====
+# {{ ansible_managed }}
+#
+# Stack LEAN pour navigateur jetable :
+# - json-auth UNIQUEMENT (pas de PostgreSQL, pas de JDBC)
+# - Authentification par tokens JSON signés (émis par credentials-api)
+# - guacd en mode host (.90)
+
+# Guacd daemon configuration
+guacd-hostname: {{ sportal_bastion_guac_daemon_hostname }}
+guacd-port: {{ sportal_bastion_guac_daemon_port }}
+
+# Extension json-auth: tokens signés par credentials-api (cœur .85)
+# La même clé est utilisée pour signer les tokens et pour les vérifier ici
+json-secret-key: {{ sportal_bastion_guac_json_secret_key }}
+
+# Logging
+log-level: {{ sportal_bastion_guac_log_level }}
+
+# === Transfert sécurisé (extension guacamole-filetransfer) ===
+# Même extension et mêmes réglages que le Guacamole principal (.86). Les trois
+# dossiers sont les partages SMB de la VM du drive, montés en CIFS sur cette VM
+# (sportal_fileshare_shares) : le dépôt va dans staging, le scanner antivirus
+# de .86 livre dans drive ou isole dans quarantine.
+filetransfer-staging-dir: {{ sportal_guacamole_filetransfer_staging_dir | default('/staging') }}
+filetransfer-drive-dir: {{ sportal_guacamole_filetransfer_drive_dir | default('/drive') }}
+filetransfer-quarantine-dir: {{ sportal_guacamole_filetransfer_quarantine_dir | default('/quarantine') }}
+filetransfer-max-size: {{ sportal_guacamole_filetransfer_max_size | default(2147483648) }}
+
+# Défaut Guacamole = 2 MiB : tout upload plus gros serait refusé en 413 avant
+# l'extension. Aligné sur filetransfer-max-size (cf. Guacamole principal).
+api-max-request-size: {{ sportal_guacamole_filetransfer_max_size | default(2147483648) }}
+
+# json : jetons signés par credentials-api ; filetransfer : sans auth propre,
+# expose le panneau sur la session json.
+extension-priority: json, filetransfer

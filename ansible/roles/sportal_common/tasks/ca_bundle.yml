@@ -1,0 +1,240 @@
+---
+# =============================================================================
+# Build the CA bundle mounted into containers that need to validate TLS.
+#
+# Logic:
+#   1. Copy the system CA store as the base of a CANDIDATE bundle.
+#   2. Append any custom CA files found in sportal_custom_ca_dir
+#      (extensions: .crt, .pem, .cer — PEM format only, not DER).
+#   3. If the wildcard certificate is self-signed (issuer == subject),
+#      append it to the candidate AND copy it as ca.crt (used by Java
+#      entrypoints such as Guacamole / LinShare).
+#   4. Install the candidate ONLY if its content differs from the bundle in
+#      place, then restart the containers that mount it.
+#
+# Pourquoi un candidat, et pas une reconstruction en place ?
+#
+#   Docker monte un INODE, pas un chemin. Reconstruire le bundle a chaque run
+#   (copy du magasin systeme + appends) lui donne un inode neuf a chaque
+#   passage des qu'une CA custom existe : le bundle en place n'a alors plus la
+#   meme empreinte que le magasin systeme, donc `copy` le reecrit, meme quand
+#   le contenu final est identique. Les conteneurs restent accroches a l'ancien
+#   inode et ne voient plus jamais un renouvellement de CA — silencieusement.
+#
+#   On construit donc a cote, on compare les empreintes, et on n'installe (donc
+#   on ne casse l'inode, donc on ne redemarre) que si le contenu a reellement
+#   change. Idempotent : sans changement, zero ecriture et zero redemarrage.
+#
+#   Cf. KNOWN-ISSUES.md §4 et l'audit du 2026-07-10.
+# =============================================================================
+
+- name: Check that system CA store is present
+  ansible.builtin.stat:
+    path: "{{ sportal_system_ca_bundle }}"
+  register: _sportal_common_system_ca_stat
+
+- name: Abort when system CA store is missing
+  ansible.builtin.fail:
+    msg: >
+      System CA store not found at {{ sportal_system_ca_bundle }}.
+      Ensure the ca-certificates package is installed (sportal_host role).
+  when: not _sportal_common_system_ca_stat.stat.exists
+
+# Safety net: assure que /data/certs et custom-ca existent avant d'ecrire le
+# bundle. Normalement cree par sportal_host (provision.yml), mais on doit
+# rester autonome pour les cas ou provision n'a pas encore tourne.
+- name: Ensure /data/certs and custom-ca directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ sportal_data_dir }}/certs"
+    - "{{ sportal_custom_ca_dir }}"
+
+- name: Define the candidate bundle path
+  ansible.builtin.set_fact:
+    _sportal_ca_candidate: "{{ sportal_ca_bundle_path }}.candidate"
+
+# ---- Step 1: start the candidate from the system CA store -------------------
+
+- name: Copy system CA store as candidate base
+  ansible.builtin.copy:
+    src: "{{ sportal_system_ca_bundle }}"
+    dest: "{{ _sportal_ca_candidate }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+    force: true
+  changed_when: false
+  check_mode: false
+
+# ---- Step 2: append custom CA files ----------------------------------------
+
+- name: Find custom CA certificate files (.crt, .pem, .cer)
+  ansible.builtin.find:
+    paths: "{{ sportal_custom_ca_dir }}"
+    patterns:
+      - "*.crt"
+      - "*.pem"
+      - "*.cer"
+    file_type: file
+  register: _sportal_common_custom_ca_files
+
+- name: Append custom CA files to the candidate
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {
+      echo ""
+      echo "# === Custom CA certificates ==="
+    } >> "{{ _sportal_ca_candidate }}"
+    {% for item in _sportal_common_custom_ca_files.files | sort(attribute='path') %}
+    {
+      echo "# {{ item.path | basename }}"
+      cat "{{ item.path }}"
+      echo ""
+    } >> "{{ _sportal_ca_candidate }}"
+    {% endfor %}
+  args:
+    executable: /bin/bash
+  when: _sportal_common_custom_ca_files.files | length > 0
+  changed_when: false
+  check_mode: false
+
+# ---- Step 3: detect self-signed wildcard and append if needed ---------------
+
+- name: Check if wildcard certificate file exists
+  ansible.builtin.stat:
+    path: "{{ sportal_ca_wildcard_cert_path }}"
+  register: _sportal_common_wildcard_stat
+
+- name: Read wildcard certificate issuer and subject
+  ansible.builtin.command:
+    cmd: >
+      openssl x509
+      -in {{ sportal_ca_wildcard_cert_path }}
+      -noout -issuer -subject
+  register: _sportal_common_cert_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: _sportal_common_wildcard_stat.stat.exists
+
+- name: Determine whether wildcard certificate is self-signed
+  ansible.builtin.set_fact:
+    _sportal_common_wildcard_is_self_signed: >-
+      {{
+        (_sportal_common_cert_info.stdout_lines
+          | select('match', '^issuer=') | list | first | default('__issuer__'))
+        ==
+        (_sportal_common_cert_info.stdout_lines
+          | select('match', '^subject=') | list | first | default('__subject__'))
+      }}
+  when:
+    - _sportal_common_wildcard_stat.stat.exists
+    - _sportal_common_cert_info.rc == 0
+
+- name: Append self-signed wildcard certificate to the candidate
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {
+      echo ""
+      echo "# === Self-signed wildcard certificate (POC) ==="
+      echo "# {{ sportal_ca_wildcard_cert_path | basename }}"
+      cat "{{ sportal_ca_wildcard_cert_path }}"
+    } >> "{{ _sportal_ca_candidate }}"
+  args:
+    executable: /bin/bash
+  when:
+    - _sportal_common_wildcard_stat.stat.exists
+    - _sportal_common_wildcard_is_self_signed | default(false) | bool
+  changed_when: false
+  check_mode: false
+
+# ---- Step 4: install only if the CONTENT changed ---------------------------
+
+- name: Install the candidate bundle when its content differs
+  ansible.builtin.copy:
+    src: "{{ _sportal_ca_candidate }}"
+    dest: "{{ sportal_ca_bundle_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  register: _sportal_ca_bundle_installed
+
+# Le certificat wildcard doit se verifier contre le bundle que les conteneurs
+# utiliseront. Controle sur le candidat (meme contenu que le bundle installe),
+# qui existe aussi en --check et sur une VM neuve.
+- name: Check wildcard certificate chain verifies against the CA bundle
+  ansible.builtin.command: >-
+    openssl verify
+    -CAfile {{ _sportal_ca_candidate }}
+    -untrusted {{ sportal_ca_wildcard_cert_path }}
+    {{ sportal_ca_wildcard_cert_path }}
+  changed_when: false
+  check_mode: false
+  when: _sportal_common_wildcard_stat.stat.exists
+
+- name: Remove the candidate bundle
+  ansible.builtin.file:
+    path: "{{ _sportal_ca_candidate }}"
+    state: absent
+  changed_when: false
+  check_mode: false
+
+- name: Copy self-signed wildcard as ca.crt (Java entrypoints trust anchor)
+  ansible.builtin.copy:
+    src: "{{ sportal_ca_wildcard_cert_path }}"
+    dest: "{{ sportal_data_dir }}/certs/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  register: _sportal_ca_crt_installed
+  when:
+    - _sportal_common_wildcard_stat.stat.exists
+    - _sportal_common_wildcard_is_self_signed | default(false) | bool
+
+# ---- Step 5: the containers still hold the previous inode -------------------
+
+# Les conteneurs qui montent le bundle (ou ca.crt) restent accroches a l'ancien
+# inode : sans redemarrage, un renouvellement de CA ne les atteint jamais. Un
+# `docker restart` suffit — le bind-mount est re-resolu depuis le chemin source
+# au demarrage. On ne redemarre QUE les conteneurs concernes, et QUE lorsque le
+# contenu a change (sinon : churn a chaque deploiement).
+- name: Restart containers mounting the CA bundle when it changed
+  ansible.builtin.shell: |
+    set -euo pipefail
+    restarted=""
+    for c in $(docker ps --format '{{ '{{' }}.Names{{ '}}' }}'); do
+      if docker inspect "$c" \
+           --format '{{ '{{' }}range .Mounts{{ '}}' }}{{ '{{' }}.Source{{ '}}' }} {{ '{{' }}end{{ '}}' }}' \
+         | grep -qE '(^| ){{ sportal_ca_bundle_path }}( |$)|(^| ){{ sportal_data_dir }}/certs/ca\.crt( |$)'; then
+        docker restart "$c" >/dev/null
+        restarted="$restarted $c"
+      fi
+    done
+    echo "restarted:${restarted:- aucun}"
+  args:
+    executable: /bin/bash
+  register: _sportal_ca_restart
+  changed_when: "'restarted: aucun' not in _sportal_ca_restart.stdout"
+  when: >-
+    (_sportal_ca_bundle_installed.changed | default(false))
+    or (_sportal_ca_crt_installed.changed | default(false))
+
+# ---- Reporting --------------------------------------------------------------
+
+- name: Report CA bundle status
+  ansible.builtin.debug:
+    msg: >-
+      CA bundle at {{ sportal_ca_bundle_path }}
+      ({{ _sportal_common_custom_ca_files.files | length }} custom CA(s)
+      {%- if _sportal_common_wildcard_is_self_signed | default(false) | bool %}
+      + self-signed wildcard
+      {%- endif %})
+      — {{ 'CONTENU MODIFIE, conteneurs redemarres' if (_sportal_ca_bundle_installed.changed | default(false)) else 'inchange' }}.

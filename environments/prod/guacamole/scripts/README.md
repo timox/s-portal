@@ -8,9 +8,9 @@ admins). Tous conçus pour l'architecture **containers séparés** de ce projet
 ## Où les lancer ?
 
 - **Sur la VM hébergeant `guacamole-postgres`** (ex: `10.0.1.86`) — par défaut.
-- **Depuis une autre VM du `pomeguac-net`** pour `manage-connections.sh`,
+- **Depuis une autre VM du `sportal-net`** pour `manage-connections.sh`,
   à condition que le port 5432 de `guacamole-postgres` soit exposé
-  (`pomeguac_guacamole_db_bind: "0.0.0.0"` dans l'inventaire) et que le
+  (`sportal_guacamole_db_bind: "0.0.0.0"` dans l'inventaire) et que le
   firewall autorise la source.
 
 ## Inventaire
@@ -25,8 +25,8 @@ admins). Tous conçus pour l'architecture **containers séparés** de ce projet
 | `install-rds-certs.sh` | Installe les CA extraits dans `guacamole-daemon` | VM Guacamole |
 | `setup-rdp-gateway-cert.sh` | Extraction + install CA RDS (all-in-one) | VM Guacamole |
 | `install-usertrust-ca.sh` | Installe le CA USERTrust (Sectigo) sur hôte + containers | VM Guacamole |
-| `purge-recordings.sh` | Purge par âge des enregistrements de session (`/data/guacamole/record`, `RETENTION_DAYS`) — cron posé par `pomeguac_guacamole` (`tasks/purge.yml`) | VM Guacamole |
-| `scan-airlock.sh` | Sas antivirus du drive (staging → drive, quarantaine) — exécuté dans le conteneur du rôle `pomeguac_guacamole_drive_scan` | conteneur `guacamole-drive-scanner` |
+| `purge-recordings.sh` | Purge par âge des enregistrements de session (`/data/guacamole/record`, `RETENTION_DAYS`) — cron posé par `sportal_guacamole` (`tasks/purge.yml`) | VM Guacamole |
+| `scan-airlock.sh` | Sas antivirus du drive (staging → drive, quarantaine) — exécuté dans le conteneur du rôle `sportal_guacamole_drive_scan` | conteneur `guacamole-drive-scanner` |
 
 ---
 
@@ -56,7 +56,7 @@ Depuis une autre machine (ex: VM portail 1.85), en TCP via le port 5432 exposé 
 
 ```bash
 export GUAC_DB_HOST=10.0.1.86
-export GUAC_DB_PASS="$(grep GUACAMOLE_DB_PASSWORD /data/pomeguac/environments/prod/.env | cut -d= -f2)"
+export GUAC_DB_PASS="$(grep GUACAMOLE_DB_PASSWORD /data/sportal/environments/prod/.env | cut -d= -f2)"
 ./manage-connections.sh list
 ```
 
@@ -87,7 +87,7 @@ fichiers téléversés pendant les sessions RDP.
 
 **Cron recommandé** (tous les jours à 16h) :
 ```
-0 16 * * * /data/pomeguac/environments/prod/guacamole/scripts/purge-drive.sh --yes >> /var/log/guacamole-purge.log 2>&1
+0 16 * * * /data/sportal/environments/prod/guacamole/scripts/purge-drive.sh --yes >> /var/log/guacamole-purge.log 2>&1
 ```
 
 ---
@@ -109,7 +109,7 @@ la GUI).
 ./sync-guacamole-admins.sh --keycloak
 ```
 
-**Note** : le seed `environments/prod/guacamole/seed-admin-groups.sql`, appliqué par le rôle `pomeguac_guacamole` (`tasks/deploy.yml`), applique
+**Note** : le seed `environments/prod/guacamole/seed-admin-groups.sql`, appliqué par le rôle `sportal_guacamole` (`tasks/deploy.yml`), applique
 déjà les permissions admin à tous les membres du groupe Keycloak
 `GG-ADMIN-GUACAMOLE` / `GG-ADMIN-PORTAIL` via les user_groups Guacamole. Ce
 script reste utile pour les exceptions hors OIDC.

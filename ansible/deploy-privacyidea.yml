@@ -12,46 +12,46 @@
 # Prerequis :
 #   - deploy-core.yml a ete execute au moins une fois (.env present)
 #   - secrets generes : PRIVACYIDEA_DB_PASSWORD / SECRET_KEY / PEPPER
-#     (cf. roles/pomeguac_privacyidea/README.md, section "Cablage restant")
+#     (cf. roles/sportal_privacyidea/README.md, section "Cablage restant")
 #   - premier deploy : bootstrap `pi-manage` (README, section "Bootstrap")
 #
 # Variables heritees (group_vars/all/main.yml) :
-#   pomeguac_domain                  domaine principal
-#   pomeguac_privacyidea_version     version du container
-#   pomeguac_privacyidea_port        port backend HAProxy
+#   sportal_domain                  domaine principal
+#   sportal_privacyidea_version     version du container
+#   sportal_privacyidea_port        port backend HAProxy
 #
 # Usage :
 #   ansible-playbook ansible/deploy-privacyidea.yml
 # =============================================================================
 
 - name: Deploy privacyIDEA MFA server (base install)
-  hosts: pomeguac_privacyidea
+  hosts: sportal_privacyidea
   become: true
   gather_facts: false
 
   vars:
-    pomeguac_deploy_privacyidea: true
+    sportal_deploy_privacyidea: true
     # Defense en profondeur : ce playbook cible un satellite. On pose le flag
-    # ici pour que pomeguac_config ne deploie JAMAIS credentials-api
+    # ici pour que sportal_config ne deploie JAMAIS credentials-api
     # sur cet hote (meme logique que deploy-oidcwarden.yml).
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (controleur = source de verite) vers la cible satellite.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_privacyidea
+    - role: sportal_privacyidea
       tags:
         - privacyidea
         - deploy

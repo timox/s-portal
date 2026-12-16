@@ -34,7 +34,7 @@ Déploiement séquentiel complet depuis une VM vierge. Enchaîne :
 2. **Déploiement certificats TLS**
 3. **`deploy-core.yml`** (import) : checkout git, secrets auto-générés,
    génération `.env`, déploiement HAProxy + oauth2-proxy + portal + creds-api
-4. **Configuration Keycloak** (optionnel, si `pomeguac_keycloak_admin_password` est fourni)
+4. **Configuration Keycloak** (optionnel, si `sportal_keycloak_admin_password` est fourni)
 5. **Crons de backup**
 
 Les services optionnels (Guacamole, LinShare, Headscale, …) ne sont **pas**
@@ -49,7 +49,7 @@ ansible-playbook ansible/site.yml --check --diff
 
 # Avec config Keycloak (clients OIDC créés via API)
 ansible-playbook ansible/site.yml \
-  -e "pomeguac_keycloak_admin_password=XXX"
+  -e "sportal_keycloak_admin_password=XXX"
 
 # Stage uniquement (provision / certs / config / deploy / backup)
 ansible-playbook ansible/site.yml --tags provision
@@ -59,7 +59,7 @@ ansible-playbook ansible/site.yml --tags config
 
 ### `provision.yml`
 
-Exécute uniquement `pomeguac_host`, sur `pomeguac:pomeguac_satellites` (cœur et
+Exécute uniquement `sportal_host`, sur `sportal:sportal_satellites` (cœur et
 satellites). `site.yml --tags provision` fait la même chose sur le seul cœur.
 
 ```bash
@@ -75,19 +75,19 @@ ansible-playbook ansible/provision.yml --tags packages
 ### `deploy-core.yml`
 
 Déploie le cœur du portail. C'est le playbook qui **génère les secrets**
-(`pomeguac_config/tasks/secrets.yml`, persistés dans `.generated_secrets` sur le
+(`sportal_config/tasks/secrets.yml`, persistés dans `.generated_secrets` sur le
 cœur) et rend le `.env` du cœur ; les `deploy-<service>.yml` exigent qu'il ait
 tourné une fois (`tasks/assert_env_exists.yml`, `load_generated_secrets.yml`).
 Il n'est **pas** le seul à rendre le `.env` : tout playbook qui inclut
-`pomeguac_config` (`deploy-guacamole`, `-oidcwarden`, `-openbao`, `-pingvin`,
+`sportal_config` (`deploy-guacamole`, `-oidcwarden`, `-openbao`, `-pingvin`,
 `-bastion`, `-intranet-proxy`,
 `satellite.yml`, …) re-rend le `.env` **de sa cible** à chaque run
-(`pomeguac_config/tasks/main.yml` inclut `env.yml` sous les tags `prep`/`deploy`).
+(`sportal_config/tasks/main.yml` inclut `env.yml` sous les tags `prep`/`deploy`).
 Les satellites lisent les secrets du cœur par `slurp + delegate_to`.
 
-Rôles : `pomeguac_common` → `pomeguac_config` → `pomeguac_certs` →
-`pomeguac_haproxy` → `pomeguac_oauth2_proxy` → `pomeguac_portal_db` →
-`pomeguac_credentials_api` → `pomeguac_agent`.
+Rôles : `sportal_common` → `sportal_config` → `sportal_certs` →
+`sportal_haproxy` → `sportal_oauth2_proxy` → `sportal_portal_db` →
+`sportal_credentials_api` → `sportal_agent`.
 
 ```bash
 ansible-playbook ansible/deploy-core.yml -i ansible/inventory/hosts.yml
@@ -103,15 +103,15 @@ ansible-playbook ansible/deploy-core.yml --tags oauth2_proxy
 ### `satellite.yml`
 
 Provisionne et déploie un service sur une VM satellite dédiée. Le play commun
-cible le méta-groupe `pomeguac_satellites` ; les plays de service ciblent
-`pomeguac_pingvin`,
-`pomeguac_oidcwarden`, `pomeguac_guacamole` (+ drive-scan,
-guac-agent), `pomeguac_openbao`, `pomeguac_bastion_guac`.
+cible le méta-groupe `sportal_satellites` ; les plays de service ciblent
+`sportal_pingvin`,
+`sportal_oidcwarden`, `sportal_guacamole` (+ drive-scan,
+guac-agent), `sportal_openbao`, `sportal_bastion_guac`.
 
 **Prérequis** :
 
 - VM déclarée dans `inventory/hosts.yml` sous le bon groupe
-- `host_vars/portal-core.example.lan.yml` renseigné avec `pomeguac_<service>_backend_host`
+- `host_vars/portal-core.example.lan.yml` renseigné avec `sportal_<service>_backend_host`
   (voir `host_vars/portal-core.example.lan.yml.example`)
 - `deploy-core.yml` déjà exécuté sur le core (les secrets viennent de là)
 
@@ -135,36 +135,36 @@ ansible-playbook ansible/deploy-core.yml --tags haproxy
 
 #### Options opérationnelles (extra-vars)
 
-`pomeguac_<service>_recreate` — force `docker compose --force-recreate`
+`sportal_<service>_recreate` — force `docker compose --force-recreate`
 (containers recréés, volumes préservés) :
 
 ```bash
 ansible-playbook ansible/satellite.yml --limit portal-sat1.example.lan \
-  -e pomeguac_guacamole_recreate=always
+  -e sportal_guacamole_recreate=always
 ```
 
 Disponible sur les rôles des plays satellites : `guacamole`, `oidcwarden`, `openbao`, `pingvin`, `bastion_guac`, `guacamole_drive_scan`.
 
-`pomeguac_<service>_wipe_data` — **DESTRUCTIF**. Down + wipe data dirs.
+`sportal_<service>_wipe_data` — **DESTRUCTIF**. Down + wipe data dirs.
 Backup `pg_dumpall` + `mongodump` exécuté avant par défaut vers
-`pomeguac_<service>_backup_dir`.
+`sportal_<service>_backup_dir`.
 
 ```bash
 # Reset Guacamole .86 avec backup
 ansible-playbook ansible/satellite.yml --limit portal-sat1.example.lan \
-  -e pomeguac_guacamole_wipe_data=true
+  -e sportal_guacamole_wipe_data=true
 
 # Reset LinShare sans backup
 ansible-playbook ansible/satellite.yml --limit portal-sat1.example.lan \
-  -e pomeguac_guacamole_wipe_data=true
+  -e sportal_guacamole_wipe_data=true
 ```
 
 Disponible sur : `guacamole`.
 
 ### `deploy-<service>.yml`
 
-Un playbook par service optionnel, autonome. Ceux qui incluent `pomeguac_config`
-(la quasi-totalité, cf. `grep -l pomeguac_config ansible/deploy-*.yml`)
+Un playbook par service optionnel, autonome. Ceux qui incluent `sportal_config`
+(la quasi-totalité, cf. `grep -l sportal_config ansible/deploy-*.yml`)
 **re-rendent le `.env` de la cible** ; `deploy-syslog.yml` et les
 trois `deploy-guacamole-*-ext.yml` ne l'incluent pas et consomment le `.env` existant.
 
@@ -183,8 +183,8 @@ ansible-playbook ansible/deploy-antibot.yml         # core only, secrets OpenBao
 
 | Playbook | Cible | Ce qu'il touche |
 |---|---|---|
-| `deploy-dns-records.yml` | `localhost` (contrôleur) | Enregistrements `pomeguac_dns_records` des zones AD, par `nsupdate -g` (rôle `pomeguac_dns_record`) ; écriture seulement en cas d'écart, `--check` = lecture seule |
-| `deploy-acme-client.yml` | `pomeguac:pomeguac_satellites`, à limiter par `--limit` | Hôtes qui déclarent `pomeguac_acme_client_certs` : CNAME de défi dans l'AD, `lego`, défi DNS-01, minuteur de renouvellement (rôle `pomeguac_acme_client`) ; sans effet ailleurs |
+| `deploy-dns-records.yml` | `localhost` (contrôleur) | Enregistrements `sportal_dns_records` des zones AD, par `nsupdate -g` (rôle `sportal_dns_record`) ; écriture seulement en cas d'écart, `--check` = lecture seule |
+| `deploy-acme-client.yml` | `sportal:sportal_satellites`, à limiter par `--limit` | Hôtes qui déclarent `sportal_acme_client_certs` : CNAME de défi dans l'AD, `lego`, défi DNS-01, minuteur de renouvellement (rôle `sportal_acme_client`) ; sans effet ailleurs |
 
 ### `configure-keycloak.yml`
 
@@ -194,7 +194,7 @@ le serveur Keycloak).
 
 ```bash
 ansible-playbook ansible/configure-keycloak.yml \
-  -e "pomeguac_keycloak_admin_password=XXX"
+  -e "sportal_keycloak_admin_password=XXX"
 
 ```
 
@@ -206,7 +206,7 @@ Pas de filtrage par client : aucun tag `client_*` n'existe, et
 
 Installe les scripts `backup-*.sh` sur la VM cible + configure les crons
 (via `cron` module). Les crons des services optionnels (oidcwarden,
-…) ne sont activés que si `pomeguac_deploy_<service>: true`.
+…) ne sont activés que si `sportal_deploy_<service>: true`.
 
 ```bash
 # Tous les crons
@@ -214,11 +214,11 @@ ansible-playbook ansible/backup.yml
 
 # Surcharger rétention
 ansible-playbook ansible/backup.yml \
-  -e "pomeguac_backup_retention_days=60"
+  -e "sportal_backup_retention_days=60"
 
 # Changer le schedule Guacamole
 ansible-playbook ansible/backup.yml \
-  -e "pomeguac_backup_guacamole_cron='0 3 * * *'"
+  -e "sportal_backup_guacamole_cron='0 3 * * *'"
 
 # Exécution immédiate des backups (en plus de l'install cron)
 ansible-playbook ansible/backup.yml --tags run_backup
@@ -228,10 +228,10 @@ ansible-playbook ansible/backup.yml --tags run_backup
 
 Lifecycle des services. Action ET service cible sont déduits des tags.
 
-**Périmètre : le cœur seulement.** `manage.yml` a `hosts: pomeguac`
+**Périmètre : le cœur seulement.** `manage.yml` a `hosts: sportal`
 (`manage.yml:71`). `--limit` restreint, il n'élargit jamais : `--limit portal-sat1.example.lan`
 ne sélectionne aucun hôte. Les tags de service `guacamole`,
-`oidcwarden` existent dans `pomeguac_manage_service_map`
+`oidcwarden` existent dans `sportal_manage_service_map`
 mais désignent des projets compose qui vivent sur des **satellites** : lancés
 depuis `manage.yml`, ils s'exécutent sur le cœur, où le projet n'existe pas.
 Pour un satellite : rejouer `deploy-<service>.yml` (ou `satellite.yml --limit <vm>`),
@@ -251,14 +251,14 @@ ansible-playbook ansible/manage.yml --tags "prune"
 
 # Désactiver la pause destroy_all (CI)
 ansible-playbook ansible/manage.yml --tags "destroy_all" \
-  -e "pomeguac_manage_destroy_pause=0"
+  -e "sportal_manage_destroy_pause=0"
 
 # Service satellite : pas manage.yml
-ansible-playbook ansible/deploy-guacamole.yml -e pomeguac_guacamole_recreate=always
-ssh root@10.0.1.88 'cd /data/pomeguac/environments/prod/oidcwarden && docker compose logs --tail 100'
+ansible-playbook ansible/deploy-guacamole.yml -e sportal_guacamole_recreate=always
+ssh root@10.0.1.88 'cd /data/sportal/environments/prod/oidcwarden && docker compose logs --tail 100'
 ```
 
-> `syslog` n'est pas un service `manage.yml` : `pomeguac_syslog` déploie
+> `syslog` n'est pas un service `manage.yml` : `sportal_syslog` déploie
 > `rsyslog` natif (systemd), pas un container. Lifecycle via `systemctl restart rsyslog`
 > ou ré-exécution de `deploy-syslog.yml`.
 
@@ -286,7 +286,7 @@ ssh root@10.0.1.88 'cd /data/pomeguac/environments/prod/oidcwarden && docker com
 |-----|---------|------|
 | `haproxy` | HAProxy | core |
 | `oauth2_proxy` | oauth2-proxy | core |
-| `portal_db` | pomeguac-postgres | core |
+| `portal_db` | sportal-postgres | core |
 | `credentials_api` | credentials-api | core |
 | `agent` | agent + api-v2 (core only) | core |
 | `guacamole` | Guacamole | optionnel — **satellite `.86`**, hors de portée de `manage.yml` |
@@ -295,7 +295,7 @@ ssh root@10.0.1.88 'cd /data/pomeguac/environments/prod/oidcwarden && docker com
 | `keycloak` | Keycloak local | standalone |
 
 > `portal_db` et `agent` sont des tags de `deploy-core.yml`, pas des services
-> `manage.yml` : ils ne figurent pas dans `pomeguac_manage_service_map`.
+> `manage.yml` : ils ne figurent pas dans `sportal_manage_service_map`.
 
 > Les underscores sont convertis en tirets pour matcher les noms compose
 > (`oauth2_proxy` → `oauth2-proxy`).
@@ -304,15 +304,15 @@ ssh root@10.0.1.88 'cd /data/pomeguac/environments/prod/oidcwarden && docker com
 
 | Tag | Rôles concernés | Description |
 |-----|-----------------|-------------|
-| `provision` | `pomeguac_host` | OS, Docker, sysctl, répertoires |
-| `certs` | `pomeguac_certs` | Certificats TLS |
-| `config` | `pomeguac_config` (env) | Génération `.env` uniquement |
-| `deploy` | `pomeguac_config` + services core | `.env` + déploiement services |
-| `backup` | `pomeguac_backup` | Install crons backup |
-| `run_backup` | `pomeguac_backup` | Exécution immédiate des backups |
-| `packages` | `pomeguac_host/packages.yml` | apt uniquement |
-| `sysctl` | `pomeguac_host/sysctl.yml` | kernel params |
-| `directories` | `pomeguac_host/directories.yml` | `/data` |
+| `provision` | `sportal_host` | OS, Docker, sysctl, répertoires |
+| `certs` | `sportal_certs` | Certificats TLS |
+| `config` | `sportal_config` (env) | Génération `.env` uniquement |
+| `deploy` | `sportal_config` + services core | `.env` + déploiement services |
+| `backup` | `sportal_backup` | Install crons backup |
+| `run_backup` | `sportal_backup` | Exécution immédiate des backups |
+| `packages` | `sportal_host/packages.yml` | apt uniquement |
+| `sysctl` | `sportal_host/sysctl.yml` | kernel params |
+| `directories` | `sportal_host/directories.yml` | `/data` |
 
 ---
 

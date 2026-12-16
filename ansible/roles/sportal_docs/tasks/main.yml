@@ -1,0 +1,10 @@
+---
+- name: Stop docs (sportal_deploy_docs is false, data kept)
+  ansible.builtin.include_tasks: stop.yml
+  when: not sportal_deploy_docs | default(false) | bool
+  tags: [docs]
+
+- name: docs | Déploiement
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_docs | default(false) | bool
+  tags: [docs]

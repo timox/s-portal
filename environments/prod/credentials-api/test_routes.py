@@ -1187,7 +1187,7 @@ class TestPolicyProposal:
         assert d['applied'] is False
         assert d['changeCount'] == 1
         assert d['changes'][0]['type'] == 'changed'
-        assert 'pomeguac_access_matrix:' in d['inventoryYaml']
+        assert 'sportal_access_matrix:' in d['inventoryYaml']
 
 
 class TestAuthMode:

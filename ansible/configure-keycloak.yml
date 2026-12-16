@@ -14,26 +14,26 @@
 #   - Supporte plusieurs domaines (multi-portails sur un meme realm)
 #
 # Variables heritees de group_vars/all/main.yml (pas besoin de les repasser) :
-#   pomeguac_domain                    → domaine principal (portail-test.example.com)
-#   pomeguac_keycloak_issuer           → URL issuer (https://kc.example.com/realms/POC)
-#   pomeguac_oidc_client_id            → client oauth2-proxy (defaut: oauth2-proxy)
-#   pomeguac_guacamole_oidc_client_id  → client guacamole (defaut: guacamole)
-#   pomeguac_linshare_oidc_client_id   → client linshare (defaut: linshare)
-#   pomeguac_pingvin_oidc_client_id    → client pingvin-share (defaut: pingvin-share)
-#   pomeguac_oidcwarden_client_id      → client vaultwarden (defaut: vaultwarden)
-#   pomeguac_headscale_oidc_client_id  → client headscale (defaut: headscale)
-#   pomeguac_syncin_oidc_client_id     → client sync-in (defaut: sync-in)
+#   sportal_domain                    → domaine principal (portail-test.example.com)
+#   sportal_keycloak_issuer           → URL issuer (https://kc.example.com/realms/POC)
+#   sportal_oidc_client_id            → client oauth2-proxy (defaut: oauth2-proxy)
+#   sportal_guacamole_oidc_client_id  → client guacamole (defaut: guacamole)
+#   sportal_linshare_oidc_client_id   → client linshare (defaut: linshare)
+#   sportal_pingvin_oidc_client_id    → client pingvin-share (defaut: pingvin-share)
+#   sportal_oidcwarden_client_id      → client vaultwarden (defaut: vaultwarden)
+#   sportal_headscale_oidc_client_id  → client headscale (defaut: headscale)
+#   sportal_syncin_oidc_client_id     → client sync-in (defaut: sync-in)
 #
 # Variable OBLIGATOIRE (a passer en extra var) :
-#   pomeguac_keycloak_admin_password   → mot de passe admin Keycloak
+#   sportal_keycloak_admin_password   → mot de passe admin Keycloak
 #
 # Variables facultatives :
-#   pomeguac_keycloak_extra_domains    → domaines supplementaires (defaut: [portail.example.com])
-#   pomeguac_oidc_client_secret        → met a jour le secret si fourni
+#   sportal_keycloak_extra_domains    → domaines supplementaires (defaut: [portail.example.com])
+#   sportal_oidc_client_secret        → met a jour le secret si fourni
 #
 # Usage :
 #   ansible-playbook ansible/configure-keycloak.yml \
-#     -e "pomeguac_keycloak_admin_password=MOT_DE_PASSE"
+#     -e "sportal_keycloak_admin_password=MOT_DE_PASSE"
 #
 # Depuis AWX : template "Portail - Configure Keycloak"
 # =============================================================================
@@ -55,28 +55,28 @@
     - name: Valider que le mot de passe admin est fourni
       ansible.builtin.assert:
         that:
-          - pomeguac_keycloak_admin_password is defined
-          - pomeguac_keycloak_admin_password | length > 0
+          - sportal_keycloak_admin_password is defined
+          - sportal_keycloak_admin_password | length > 0
         fail_msg: >
-          Variable pomeguac_keycloak_admin_password obligatoire.
-          Usage : -e "pomeguac_keycloak_admin_password=MOT_DE_PASSE"
+          Variable sportal_keycloak_admin_password obligatoire.
+          Usage : -e "sportal_keycloak_admin_password=MOT_DE_PASSE"
 
     - name: Valider que l'issuer Keycloak est defini (group_vars/all charges ?)
       ansible.builtin.assert:
         that:
-          - pomeguac_keycloak_issuer is defined
-          - pomeguac_keycloak_issuer | length > 0
-          - pomeguac_keycloak_issuer is match('^https?://')
+          - sportal_keycloak_issuer is defined
+          - sportal_keycloak_issuer | length > 0
+          - sportal_keycloak_issuer is match('^https?://')
         fail_msg: >
-          pomeguac_keycloak_issuer non defini ou invalide ('{{ pomeguac_keycloak_issuer | default('') }}').
-          L'inventaire pomeguac n'est probablement pas charge.
-          - CLI : lancer depuis /data/pomeguac/ansible/ ou ajouter '-i ansible/inventory/hosts.yml'
-          - AWX : selectionner l'inventaire 'pomeguac' sur le Job Template
+          sportal_keycloak_issuer non defini ou invalide ('{{ sportal_keycloak_issuer | default('') }}').
+          L'inventaire sportal n'est probablement pas charge.
+          - CLI : lancer depuis /data/sportal/ansible/ ou ajouter '-i ansible/inventory/hosts.yml'
+          - AWX : selectionner l'inventaire 'sportal' sur le Job Template
 
   tasks:
     - name: Inclure la configuration des clients Keycloak
       ansible.builtin.include_role:
-        name: pomeguac_keycloak
+        name: sportal_keycloak
         tasks_from: configure.yml
         apply:
           tags: always

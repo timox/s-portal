@@ -23,7 +23,7 @@ appliquée CÔTÉ SERVEUR par `/api/catalogue`.
 création/modification/suppression est tracée dans la catégorie `affectation`
 (programme `affectation-trace`) : elle apparaît dans le Journal des actions.
 
-Stockage : pomeguac_settings, clé unique `links:free` (une liste JSON).
+Stockage : sportal_settings, clé unique `links:free` (une liste JSON).
 
 Routes (relayées par HAProxy sous /api/...) :
   GET    /api/links            -> liste (admin ; gestion)
@@ -61,7 +61,7 @@ def _load():
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("SELECT value FROM pomeguac_settings WHERE key = %s", (STORE_KEY,))
+        cur.execute("SELECT value FROM sportal_settings WHERE key = %s", (STORE_KEY,))
         row = cur.fetchone()
         if row and row['value']:
             data = json.loads(row['value'])
@@ -80,7 +80,7 @@ def _persist(links, by):
         cur = conn.cursor()
         cur.execute(
             """
-            INSERT INTO pomeguac_settings (key, value, updated_by, updated_at)
+            INSERT INTO sportal_settings (key, value, updated_by, updated_at)
             VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
             ON CONFLICT (key) DO UPDATE
               SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,

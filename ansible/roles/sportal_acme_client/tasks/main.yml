@@ -1,0 +1,148 @@
+---
+# =============================================================================
+# Certificats de la PKI interne tenus à jour par ACME, défi DNS-01 dans l'AD.
+#
+# 1. Depuis le contrôleur (sportal_dns_record, compte svc-dns-update) : un CNAME
+#    _acme-challenge.<nom> -> <nom>.<sportal_acme_dns_zone> par nom, posé une fois.
+# 2. Sur l'hôte : kinit/nsupdate, keytab de svc-acme-dns (zone ACME seule), lego,
+#    le script de défi, puis par certificat le script de renouvellement, le
+#    minuteur et, au premier passage, l'inscription du compte (EAB par l'AppRole
+#    acme-eab, lu sur l'hôte OpenBao).
+# =============================================================================
+
+- name: Maintain the ACME certificates
+  when: sportal_acme_client_certs | length > 0
+  block:
+    - name: Check the certificate entries
+      ansible.builtin.assert:
+        that:
+          - item.name is defined and item.domains | default([]) | length > 0
+          - item.cert_dest is defined and item.key_dest is defined and item.reload is defined
+        fail_msg: "Entrée sportal_acme_client_certs incomplète : name, domains, cert_dest, key_dest, reload requis."
+      loop: "{{ sportal_acme_client_certs }}"
+      loop_control:
+        label: "{{ item.name | default('?') }}"
+
+    # Nom du défi = _acme-challenge.<nom sans « *. »>, dans la zone d'écriture la
+    # plus longue qui le contient. Un nom hors de ces zones n'a pas de défi possible.
+    - name: Derive the challenge CNAMEs
+      ansible.builtin.set_fact:
+        _acme_cnames: >-
+          {%- set out = [] -%}
+          {%- for c in sportal_acme_client_certs -%}
+            {%- for d in c.domains -%}
+              {%- set base = d | lower | regex_replace('^\*\.', '') -%}
+              {%- set ns = namespace(z='') -%}
+              {%- for z in sportal_dns_update_zones -%}
+                {%- if (base == z or base.endswith('.' ~ z)) and z | length > ns.z | length -%}
+                  {%- set ns.z = z -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- set entry = {'zone': ns.z, 'name': '_acme-challenge.' ~ base, 'type': 'CNAME',
+                               'value': base ~ '.' ~ sportal_acme_dns_zone} -%}
+              {%- if entry not in out -%}{%- set _ = out.append(entry) -%}{%- endif -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Check that every name has a writable zone
+      ansible.builtin.assert:
+        that: item.zone | length > 0
+        fail_msg: "{{ item.name }} : aucune zone de sportal_dns_update_zones ne le contient."
+      loop: "{{ _acme_cnames }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Challenge CNAMEs in the AD (from the controller)
+      ansible.builtin.include_role:
+        name: sportal_dns_record
+      vars:
+        sportal_dns_records: "{{ _acme_cnames }}"
+
+    - name: DNS update tools on the host
+      ansible.builtin.include_role:
+        name: sportal_dns_record
+        tasks_from: client.yml
+      vars:
+        sportal_dns_record_krb5_conf: "{{ sportal_acme_client_dir }}/.dns/krb5.conf"
+
+    - name: Read the svc-acme-dns entry from OpenBao (controller)
+      ansible.builtin.set_fact:
+        _acme_dns_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
+            sportal_acme_dns_openbao_app,
+            url=sportal_openbao_api_addr,
+            auth_method='approle',
+            role_id=sportal_openbao_approle_role_id,
+            secret_id=sportal_openbao_approle_secret_id,
+            engine_mount_point='secret',
+            validate_certs=false).secret }}"
+      no_log: true
+
+    - name: Keep the principal name (not a secret)
+      ansible.builtin.set_fact:
+        _acme_dns_principal: "{{ _acme_dns_secret.principal }}"
+
+    - name: Create the state directory
+      ansible.builtin.file:
+        path: "{{ sportal_acme_client_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    # Le keytab est binaire : sa forme base64 est tenue par copy (idempotent),
+    # le fichier binaire en est redécodé quand elle change.
+    - name: Write the svc-acme-dns keytab (base64)
+      ansible.builtin.copy:
+        content: "{{ _acme_dns_secret.keytab_b64 }}"
+        dest: "{{ sportal_acme_client_dir }}/.dns/keytab.b64"
+        owner: root
+        group: root
+        mode: "0600"
+      register: _acme_keytab_b64
+      no_log: true
+
+    - name: Decode the svc-acme-dns keytab
+      ansible.builtin.shell: >-
+        umask 077 && base64 -d {{ (sportal_acme_client_dir ~ '/.dns/keytab.b64') | quote }}
+        > {{ (sportal_acme_client_dir ~ '/.dns/keytab') | quote }}
+      when: _acme_keytab_b64.changed
+      changed_when: true
+
+    - name: Download lego
+      ansible.builtin.get_url:
+        url: "https://github.com/go-acme/lego/releases/download/v{{ sportal_acme_client_lego_version }}/lego_v{{ sportal_acme_client_lego_version }}_linux_amd64.tar.gz"
+        dest: "{{ sportal_acme_client_dir }}/lego_v{{ sportal_acme_client_lego_version }}_linux_amd64.tar.gz"
+        checksum: "sha256:{{ sportal_acme_client_lego_sha256 }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: _acme_lego_archive
+      # En simulation, /data/acme n'existe pas encore : rien à télécharger.
+      when: not ansible_check_mode
+
+    - name: Install lego
+      ansible.builtin.unarchive:
+        src: "{{ _acme_lego_archive.dest }}"
+        dest: /usr/local/bin
+        remote_src: true
+        include: [lego]
+        owner: root
+        group: root
+        mode: "0755"
+      when: _acme_lego_archive.changed
+
+    - name: Render the DNS-01 hook
+      ansible.builtin.template:
+        src: acme-dns-hook.j2
+        dest: /usr/local/sbin/sportal-acme-dns-hook
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Maintain each ACME certificate
+      ansible.builtin.include_tasks: cert.yml
+      loop: "{{ sportal_acme_client_certs }}"
+      loop_control:
+        loop_var: acme_cert
+        label: "{{ acme_cert.name }}"

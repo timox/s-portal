@@ -9,10 +9,10 @@ BEGIN;
 -- ============================================================================
 -- DROP les tables v3
 -- ============================================================================
-DROP TABLE IF EXISTS pomeguac_credential_binding CASCADE;
-DROP TABLE IF EXISTS pomeguac_connection_ownership CASCADE;
-DROP TABLE IF EXISTS pomeguac_credential_account CASCADE;
-DROP TABLE IF EXISTS pomeguac_schema_version CASCADE;
+DROP TABLE IF EXISTS sportal_credential_binding CASCADE;
+DROP TABLE IF EXISTS sportal_connection_ownership CASCADE;
+DROP TABLE IF EXISTS sportal_credential_account CASCADE;
+DROP TABLE IF EXISTS sportal_schema_version CASCADE;
 
 -- ============================================================================
 -- Vérifier que user_connection_credentials (v2) existe encore
@@ -47,8 +47,8 @@ BEGIN
 ║ ✓ Table v2 user_connection_credentials restaurée (si existante)    ║
 ║                                                                      ║
 ║ ⚠️  Données perdues :                                               ║
-║    - Modifications à pomeguac_credential_binding pendant v3        ║
-║    - pomeguac_connection_ownership (usage v3 uniquement)           ║
+║    - Modifications à sportal_credential_binding pendant v3        ║
+║    - sportal_connection_ownership (usage v3 uniquement)           ║
 ║                                                                      ║
 ║ 📋 Checklist à compléter MANUELLEMENT :                             ║
 ║    1. ✓ Supprimer image v3 du registry (optionnel)                  ║

@@ -60,13 +60,13 @@ une seule machine pour un essai ; la séparation en VM suit la segmentation rés
 
 | Chemin | Contenu |
 |---|---|
-| `ansible/` | Playbooks (un par responsabilité), rôles `pomeguac_*`, inventaire d'exemple ([`ansible/README.md`](ansible/README.md), [`ansible/PLAYBOOKS.md`](ansible/PLAYBOOKS.md)) |
+| `ansible/` | Playbooks (un par responsabilité), rôles `sportal_*`, inventaire d'exemple ([`ansible/README.md`](ansible/README.md), [`ansible/PLAYBOOKS.md`](ansible/PLAYBOOKS.md)) |
 | `environments/prod/` | Code et `docker-compose.yml` de chaque service, synchronisés sur les cibles par Ansible |
 | `contributions/` | Extensions Guacamole (transfert de fichiers, redirection de déconnexion) |
 | `monitoring/` | Gabarits Zabbix |
 | `.github/workflows/` | Construction et publication des images (`release.yml`), validations |
 
-Le préfixe `pomeguac_` des variables, des rôles et des images est hérité du projet
+Le préfixe `sportal_` des variables, des rôles et des images est hérité du projet
 d'origine ; il est conservé pour que les deux restent comparables.
 
 ## Principes

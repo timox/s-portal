@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# sportal_common — task router
+# Runs on every sportal host before service roles.
+# Order: networks first (services depend on them), then CA bundle (services
+# need trusted TLS before first startup).
+# =============================================================================
+
+- name: Create Docker networks local to this host
+  ansible.builtin.include_tasks: networks.yml
+  tags:
+    - common
+    - networks
+
+- name: Build CA bundle (system + custom + self-signed)
+  ansible.builtin.include_tasks: ca_bundle.yml
+  tags:
+    - common
+    - ca_bundle
+    - certs
+
+- name: Docker login on ghcr.io (images privees du repo sportal)
+  ansible.builtin.include_tasks: ghcr_login.yml
+  tags:
+    - common
+    - ghcr_login
+
+- name: Purge hebdomadaire des images Docker inutilisees
+  ansible.builtin.include_tasks: docker_prune.yml
+  tags:
+    - common
+    - docker_prune

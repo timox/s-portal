@@ -14,7 +14,7 @@
 <!-- Couche d'accès API : base d'instance variabilisée + convention agent (cf api.js) -->
 <script src="api.js"></script>
 <script src="roles.js"></script>
-<!-- Balise d'activité partagée (cookie pomeguac_activity, domaine parent) : le
+<!-- Balise d'activité partagée (cookie sportal_activity, domaine parent) : le
      portail DOIT l'écrire pour que ses autres onglets et les apps sœurs sachent
      qu'il est actif. Sans elle, un onglet portail inactif verrouille et émet un
      idle_warning alors qu'on édite dans un autre onglet. IdleWarning la LIT. -->
@@ -245,7 +245,7 @@ const NAV = [
     { id: 'userinfo', label: 'Profil Keycloak', icon: 'user-round' },
     { id: 'bastion', label: 'Navigateur confiné', icon: 'shield' },
   ]},
-  // Section des RÔLES de portail (pomeguac_portal_roles). Son titre est la
+  // Section des RÔLES de portail (sportal_portal_roles). Son titre est la
   // `navSection` des rôles de l'appelant (inventaire) ; chaque entrée porte la
   // capacité qui l'ouvre, et n'est montrée qu'à un admin ou à un titulaire de
   // cette capacité. `capability: null` = tout titulaire d'un rôle.

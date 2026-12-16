@@ -47,27 +47,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get('API_V2_PORT', '9100'))
 EXPECTED_VERSION = os.environ.get('AGENT_EXPECTED_VERSION', '1.0')
-# Tag attendu des 11 images du lot (= pomeguac_release_version, rendu dans .env
-# par pomeguac_config). Sert à qualifier chaque conteneur observé : sans lui, une
+# Tag attendu des 11 images du lot (= sportal_release_version, rendu dans .env
+# par sportal_config). Sert à qualifier chaque conteneur observé : sans lui, une
 # dérive comme guacamole-web resté en v3.9.0 face à un lot v3.12.0 reste invisible.
 # Vide -> conformance='unknown' (on ne devine pas, cf. « jamais de fallback »).
-EXPECTED_IMAGE_TAG = os.environ.get('POMEGUAC_IMAGE_TAG', '')
+EXPECTED_IMAGE_TAG = os.environ.get('SPORTAL_IMAGE_TAG', '')
 # Namespace des images du lot. Tout le reste (haproxy, postgres, oauth2-proxy,
 # anssi-*) est légitimement hors lot et n'est PAS évalué.
-BUNDLE_PREFIX = os.environ.get('POMEGUAC_IMAGE_PREFIX', f"ghcr.io/{os.environ.get('POMEGUAC_GITHUB_OWNER', '')}/pomeguac/")
+BUNDLE_PREFIX = os.environ.get('SPORTAL_IMAGE_PREFIX', f"ghcr.io/{os.environ.get('SPORTAL_GITHUB_OWNER', '')}/sportal/")
 SYSLOG_DIR = os.path.realpath(os.environ.get('SYSLOG_DIR', '/syslog-logs'))
 ALLOWLIST = [ip.strip() for ip in os.environ.get('ALLOWLIST', '').split(',') if ip.strip()]
 # Obligatoire, sans repli : le nom vient de l'inventaire, jamais du code.
 ADMIN_GROUP = os.environ.get('PORTAL_ADMIN_GROUP')
 if not ADMIN_GROUP:
-    raise RuntimeError('PORTAL_ADMIN_GROUP absent : rendu par pomeguac_config (dot_env.j2)')
+    raise RuntimeError('PORTAL_ADMIN_GROUP absent : rendu par sportal_config (dot_env.j2)')
 # Plafond commun sur les corps de requete (A4-01) : Content-Length n'etait pas
 # borne avant lecture, un appelant du reseau plat pouvait faire tenter une
 # allocation arbitraire (aucune limite memoire cote conteneur non plus).
 # Large par defaut (10 Mo) : les corps legitimes de cette API font quelques Ko.
 MAX_BODY_SIZE = int(os.environ.get('API_V2_MAX_BODY_SIZE', str(10 * 1024 * 1024)))
 # Roles de portail a perimetre (PORTAL_ROLES, JSON rendu par Ansible depuis
-# pomeguac_portal_roles). api-v2 ne teste qu'une CAPACITE, jamais un role ni un
+# sportal_portal_roles). api-v2 ne teste qu'une CAPACITE, jamais un role ni un
 # groupe ecrit dans le code : `logs.read` ouvre /api/logs et /api/logs/archive,
 # `fleet.view` ouvre GET /api/vms. Ni les logs ni la flotte ne sont filtres par
 # population : un role a perimetre ne recoit simplement pas ces capacites.
@@ -84,7 +84,7 @@ def load_role_capabilities(raw):
     """PORTAL_ROLES -> {groupe du role: capacites}. Absent ou invalide = echec au
     demarrage, comme credentials-api : sans roles, aucun gate n'est decidable."""
     if not raw:
-        raise RuntimeError('PORTAL_ROLES absent : rendu par pomeguac_config (dot_env.j2)')
+        raise RuntimeError('PORTAL_ROLES absent : rendu par sportal_config (dot_env.j2)')
     roles = json.loads(raw)
     if not isinstance(roles, list):
         raise RuntimeError('PORTAL_ROLES : liste attendue')
@@ -166,7 +166,7 @@ def parse_structured_log_line(raw, host, program, category):
 
 # Proxy générique /applications/{id}/api/* (AGENT-API-DESIGN : proxy à secret = cœur).
 # Gate = le même admin que le reste (GG-ADMIN-PORTAIL) ; pas de groupe dédié (YAGNI).
-# id=host:port,... des backends d'apps, rendu depuis l'inventaire (pomeguac_<app>_backend_*).
+# id=host:port,... des backends d'apps, rendu depuis l'inventaire (sportal_<app>_backend_*).
 APP_BACKENDS = {}
 for _it in os.environ.get('APP_BACKENDS', '').split(','):
     if '=' in _it:

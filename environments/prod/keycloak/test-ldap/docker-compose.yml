@@ -37,8 +37,8 @@ services:
     ports:
       - "389:389"
     networks:
-      - pomeguac-net
-      - pomeguac-net
+      - sportal-net
+      - sportal-net
     command: --copy-service
     healthcheck:
       test: ["CMD", "ldapsearch", "-x", "-H", "ldap://localhost", "-b", "dc=poc,dc=local", "-D", "cn=admin,dc=poc,dc=local", "-w", "admin123"]
@@ -58,14 +58,14 @@ services:
     depends_on:
       - test-ldap
     networks:
-      - pomeguac-net
+      - sportal-net
 
 volumes:
   ldap-data:
   ldap-config:
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true
-  pomeguac-net:
+  sportal-net:
     external: true

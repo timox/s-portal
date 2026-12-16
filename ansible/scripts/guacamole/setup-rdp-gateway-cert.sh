@@ -322,7 +322,7 @@ log_info "======================================"
 echo ""
 log_warning "Pour appliquer les changements, redémarrez les services Guacamole:"
 echo ""
-echo "  cd /home/user/pomeguac/environments/prod"
+echo "  cd /home/user/sportal/environments/prod"
 echo "  docker compose restart guacamole-app guacd"
 echo ""
 
@@ -330,7 +330,7 @@ read -p "Voulez-vous redémarrer les services maintenant? (y/N): " -n 1 -r
 echo
 
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-    COMPOSE_DIR="/home/user/pomeguac/environments/prod"
+    COMPOSE_DIR="/home/user/sportal/environments/prod"
 
     if [ -f "$COMPOSE_DIR/docker-compose.yml" ]; then
         log_info "Redémarrage de guacamole-app et guacd..."

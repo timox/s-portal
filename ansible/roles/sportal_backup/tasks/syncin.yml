@@ -1,0 +1,45 @@
+---
+# Backup Sync-in — execute LOCALEMENT sur la VM satellite syncin (non
+# deploye actuellement, cf sportal_deploy_syncin=false).
+
+- name: SYNCIN | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/syncin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: SYNCIN | Copy backup-syncin.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-syncin.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-syncin.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: SYNCIN | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-syncin
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      SYNCIN_BACKUP_DIR={{ sportal_backup_root_dir }}/syncin
+      SYNCIN_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-syncin.sh
+      >> {{ sportal_backup_log_dir }}/syncin.log 2>&1
+    minute: "{{ sportal_backup_syncin_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_syncin_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_syncin_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_syncin_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_syncin_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_syncin_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup

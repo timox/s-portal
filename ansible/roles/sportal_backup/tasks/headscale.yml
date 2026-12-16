@@ -1,0 +1,46 @@
+---
+# Backup Headscale — execute LOCALEMENT sur 1.89.
+# Headscale est en stand-by (cf memoire feedback_headscale_a_eviter) ; le
+# cron est pose conditionnellement.
+
+- name: HEADSCALE | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/headscale"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: HEADSCALE | Copy backup-headscale.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-headscale.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-headscale.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: HEADSCALE | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-headscale
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      HS_BACKUP_DIR={{ sportal_backup_root_dir }}/headscale
+      HS_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-headscale.sh
+      >> {{ sportal_backup_log_dir }}/headscale.log 2>&1
+    minute: "{{ sportal_backup_headscale_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_headscale_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_headscale_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_headscale_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_headscale_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_headscale_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup

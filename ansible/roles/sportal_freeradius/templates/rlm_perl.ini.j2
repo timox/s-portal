@@ -1,0 +1,10 @@
+# RENDU PAR ANSIBLE. Ne pas editer sur la cible : le prochain deploiement
+# ecrase. Source : roles/sportal_freeradius/templates/rlm_perl.ini.j2
+#
+# Lu par privacyidea_radius.pm au premier chemin trouve parmi
+# /etc/privacyidea/rlm_perl.ini, /etc/freeradius/rlm_perl.ini,
+# /opt/privacyIDEA/rlm_perl.ini (privacyidea_radius.pm, variable
+# @CONFIG_FILES) — monte ici au premier de la liste, sans ambiguite.
+[Default]
+URL = {{ sportal_freeradius_privacyidea_url }}
+REALM = {{ sportal_freeradius_privacyidea_realm }}

@@ -1,0 +1,32 @@
+---
+# =============================================================================
+# sportal_guacamole_logout_redirect_ext — defaults
+# =============================================================================
+# Extension Guacamole purement JS qui redirige le bouton "Deconnexion" vers
+# le portail (au lieu de tuer la session locale uniquement, ce qui laissait
+# une "Reconnexion" silencieuse).
+#
+# Build par GHA (.github/workflows/build-logout-redirect-extension.yml) en
+# un simple `jar cf` (pas de Maven, pas de compilation Java). Publie sur la
+# release rolling `guacamole-logout-redirect-ext-latest`. Ce role fetch le
+# JAR via get_url + restart guacamole-web.
+#
+# SOURCE UNIQUE = la release GHA. Pas de fallback, pas de build local `dist/` :
+# une seule voie deterministe (commit -> build GHA -> release -> download).
+# Pour prendre en compte une nouvelle version : regenerer la release
+# (workflow_dispatch) PUIS deployer avec `-e ..._rebuild=true`.
+# =============================================================================
+
+# Repo + tag de la release rolling (repo privé -> download via API asset URL)
+sportal_guacamole_logout_redirect_ext_repo: "{{ sportal_github_repository }}"
+sportal_guacamole_logout_redirect_ext_release_tag: "guacamole-logout-redirect-ext-latest"
+
+# Destination sur la VM cible
+sportal_guacamole_logout_redirect_ext_dest_dir: "/data/guacamole/extensions"
+sportal_guacamole_logout_redirect_ext_dest_name: "guacamole-logout-redirect.jar"
+
+# Forcer le re-download meme si le JAR existe deja
+sportal_guacamole_logout_redirect_ext_rebuild: false
+
+# Redemarrer guacamole-web apres deploy du JAR
+sportal_guacamole_logout_redirect_ext_restart: true

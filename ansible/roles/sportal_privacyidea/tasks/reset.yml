@@ -1,0 +1,44 @@
+---
+# =============================================================================
+# Reinitialisation COMPLETE — PoC uniquement, jamais dans un run normal
+# =============================================================================
+# Tag `never` : ne s'execute QUE sur demande explicite
+# (--tags privacyidea-reset), jamais lors d'un `ansible-playbook
+# deploy-privacyidea.yml` ordinaire. Supprime la base MariaDB — schema et
+# donnees perdus, aucune confirmation supplementaire au-dela du tag explicite.
+#
+# Sert a repartir d'une base vide quand secrets et donnees chiffrees ont
+# diverge (ex. bug corrige le 17/09/2026 : les secrets etaient regeneres a
+# chaque deploiement, cf. tasks/secrets.yml — canari enckey invalide,
+# mot de passe MariaDB desynchronise).
+# =============================================================================
+
+- name: privacyIDEA | RESET | Arreter la pile
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_privacyidea_data_dir }}"
+    project_name: privacyidea
+    state: absent
+  tags: [never, privacyidea-reset]
+
+- name: privacyIDEA | RESET | Supprimer les donnees MariaDB
+  ansible.builtin.file:
+    path: "{{ sportal_privacyidea_data_dir }}/mariadb"
+    state: absent
+  tags: [never, privacyidea-reset]
+
+- name: privacyIDEA | RESET | Recreer le repertoire MariaDB vide
+  ansible.builtin.file:
+    path: "{{ sportal_privacyidea_data_dir }}/mariadb"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [never, privacyidea-reset]
+
+- name: privacyIDEA | RESET | Fait
+  ansible.builtin.debug:
+    msg: >-
+      Base MariaDB de privacyIDEA supprimee. Relancer
+      `ansible-playbook ansible/deploy-privacyidea.yml` pour reinitialiser
+      a partir des secrets actuels du coffre.
+  tags: [never, privacyidea-reset]

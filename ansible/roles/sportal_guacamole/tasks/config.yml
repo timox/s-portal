@@ -1,0 +1,57 @@
+---
+# =============================================================================
+# Render guacamole.properties from the Jinja2 template.
+#
+# The file is mounted read-only into guacamole-web at:
+#   /opt/guacamole/guacamole.properties
+#
+# It contains the database password and OIDC client secrets — no_log: true
+# is applied and permissions are restricted to root:root 0640.
+# =============================================================================
+
+- name: Render guacamole.properties from template
+  ansible.builtin.template:
+    src: guacamole.properties.j2
+    dest: >-
+      {{ sportal_guacamole_data_base }}/guacamole.properties
+    owner: root
+    group: root
+    mode: "0640"
+  become: true
+  no_log: true
+  # Bind-mount de FICHIER : deploy.yml redemarre guacamole-web quand ce fichier
+  # change, sinon le conteneur reste accroche a l'ancien inode. Cf. le commentaire
+  # detaille dans tasks/deploy.yml.
+  register: _guacamole_cfg_properties
+  tags:
+    - guacamole
+
+# Tomcat HTTPS : server.xml reference /certs/guacamole.p12 comme keystore.
+# Construit depuis le wildcard cert + key (meme paire que HAProxy).
+# Idempotent : ne regenere que si wildcard.crt est plus recent.
+- name: Generate PKCS12 keystore for Tomcat HTTPS (guacamole.p12)
+  ansible.builtin.shell: |
+    set -e
+    CERT={{ sportal_tls_cert_path | default('/data/certs/cert.pem') }}
+    KEY={{ sportal_tls_key_path | default('/data/certs/key.pem') }}
+    OUT=/data/certs/guacamole.p12
+    if [ ! -f "$CERT" ] || [ ! -f "$KEY" ]; then
+      echo "Missing $CERT or $KEY — skip p12 generation"
+      exit 0
+    fi
+    # Skip si p12 est plus recent que cert
+    if [ -f "$OUT" ] && [ "$OUT" -nt "$CERT" ]; then
+      echo "NOCHANGE"
+      exit 0
+    fi
+    openssl pkcs12 -export \
+      -in "$CERT" -inkey "$KEY" \
+      -out "$OUT" -name guacamole \
+      -password pass:{{ sportal_guacamole_keystore_password | default('changeit') }}
+    chmod 644 "$OUT"
+    echo CHANGED
+  register: _guacamole_p12
+  changed_when: "'CHANGED' in _guacamole_p12.stdout"
+  become: true
+  tags:
+    - guacamole

@@ -174,6 +174,6 @@ Pour toute question sur les templates:
 - **Script de vérification:** `../../scripts/check-internet-connectivity.sh`
 - **Configuration agent:** `../configs/userparameter_internet.conf`
 
-**Projet:** Pomeguac - Portail Sécurisé
+**Projet:** Sportal - Portail Sécurisé
 **Version:** 1.0
 **Date:** 2025-11-21

@@ -1,0 +1,66 @@
+---
+# Source UNIQUE = la GHA release rolling `guacamole-logout-redirect-ext-latest`.
+# Pas de fallback, pas de build local `dist/` : une seule voie déterministe
+# (commit -> build GHA -> release -> download). Régénérer la release après tout
+# changement de l'extension (workflow_dispatch build-logout-redirect-extension.yml).
+#
+# Repo PRIVÉ : l'URL `releases/download/<tag>/<name>` renvoie 404 avec un token.
+# Il faut résoudre l'URL API de l'asset (…/releases/assets/<id>) puis la
+# télécharger avec `Accept: application/octet-stream` (GitHub redirige vers S3).
+- name: Ensure extensions directory exists on target
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_logout_redirect_ext_dest_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Resolve release by tag (repo privé -> API)
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/{{ sportal_guacamole_logout_redirect_ext_repo }}/releases/tags/{{ sportal_guacamole_logout_redirect_ext_release_tag }}"
+    headers:
+      Authorization: "token {{ sportal_github_token }}"
+      Accept: "application/vnd.github+json"
+    return_content: true
+  register: _logout_redirect_ext_release
+  no_log: true
+
+- name: Extract JAR asset API URL
+  ansible.builtin.set_fact:
+    _logout_redirect_ext_asset_url: >-
+      {{ (_logout_redirect_ext_release.json.assets
+          | selectattr('name', 'equalto', sportal_guacamole_logout_redirect_ext_dest_name)
+          | map(attribute='url') | first) }}
+
+- name: Download Logout Redirect JAR from release asset (API -> S3)
+  ansible.builtin.get_url:
+    url: "{{ _logout_redirect_ext_asset_url }}"
+    dest: "{{ sportal_guacamole_logout_redirect_ext_dest_dir }}/{{ sportal_guacamole_logout_redirect_ext_dest_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: "{{ sportal_guacamole_logout_redirect_ext_rebuild | bool }}"
+    headers:
+      Authorization: "token {{ sportal_github_token }}"
+      Accept: "application/octet-stream"
+  become: true
+  register: _logout_redirect_ext_download
+  no_log: true
+
+- name: Check if guacamole-web container is present
+  community.docker.docker_container_info:
+    name: guacamole-web
+  register: _guac_web_info
+  become: true
+
+- name: Restart guacamole-web to reload extension
+  community.docker.docker_container:
+    name: guacamole-web
+    state: started
+    restart: true
+  become: true
+  when:
+    - sportal_guacamole_logout_redirect_ext_restart | bool
+    - _logout_redirect_ext_download.changed or (sportal_guacamole_logout_redirect_ext_rebuild | bool)
+    - _guac_web_info.exists

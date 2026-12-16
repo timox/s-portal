@@ -52,7 +52,7 @@ CLAMD_CONF="/tmp/clamd-client.conf"
 # de la base Guacamole locale, EN PLUS du log stdout (rsyslog). Le portail
 # (credentials-api) lit cette table en multi-source -> rapport admin centralise,
 # extensible a plusieurs Guacamole. Le scanner et guacamole-db sont deja sur le
-# meme reseau pomeguac-net (aucun reseau Docker ajoute).
+# meme reseau sportal-net (aucun reseau Docker ajoute).
 SCAN_DB_LOG_ENABLED="${SCAN_DB_LOG_ENABLED:-true}"
 DB_HOST="${GUACAMOLE_DB_HOST:-guacamole-db}"
 DB_PORT="${GUACAMOLE_DB_PORT:-5432}"

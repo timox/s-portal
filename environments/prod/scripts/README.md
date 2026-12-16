@@ -16,19 +16,19 @@ son maintien.
 
 | Script | Rôle Ansible afférent | Couvert par Ansible ? |
 |--------|----------------------|-----------------------|
-| `backup-{akvorado,configs,etherpad,guacamole,headscale,mss,oidcwarden,openbao,pingvin,portal-db,syncin}.sh` | [`pomeguac_backup`](../../../ansible/roles/pomeguac_backup/README.md) | ✅ copié + cron (selon `pomeguac_backup_<service>_enabled`) |
-| `backup-keycloak.sh` | [`pomeguac_backup`](../../../ansible/roles/pomeguac_backup/README.md) | non : cron forcé absent (Keycloak externe, `pomeguac_backup_keycloak_enabled: false`) |
-| `backup-keycloak.conf.example` | [`pomeguac_keycloak`](../../../ansible/roles/pomeguac_keycloak/README.md) | ⚙️ template config |
-| `restore-keycloak.sh` | [`pomeguac_keycloak`](../../../ansible/roles/pomeguac_keycloak/README.md#restore-keycloaksh) | ❌ interactif par design |
+| `backup-{akvorado,configs,etherpad,guacamole,headscale,mss,oidcwarden,openbao,pingvin,portal-db,syncin}.sh` | [`sportal_backup`](../../../ansible/roles/sportal_backup/README.md) | ✅ copié + cron (selon `sportal_backup_<service>_enabled`) |
+| `backup-keycloak.sh` | [`sportal_backup`](../../../ansible/roles/sportal_backup/README.md) | non : cron forcé absent (Keycloak externe, `sportal_backup_keycloak_enabled: false`) |
+| `backup-keycloak.conf.example` | [`sportal_keycloak`](../../../ansible/roles/sportal_keycloak/README.md) | ⚙️ template config |
+| `restore-keycloak.sh` | [`sportal_keycloak`](../../../ansible/roles/sportal_keycloak/README.md#restore-keycloaksh) | ❌ interactif par design |
 | `audit-report.sh` | — | ❌ outil ponctuel (PDF ANSSI) |
 | `test-external.sh` | — | ❌ lancé depuis l'extérieur du réseau |
 | `post-deployment-verification.sh` | — | ❌ smoke tests legacy (oauth2-proxy) |
-| `prepare-system.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#prepare-systemsh) | ✅ bootstrap manuel |
-| `setup-data-dirs.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#setup-data-dirssh) | ✅ recovery manuel |
-| `remove-ufw.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#remove-ufwsh) | ✅ |
-| `performance-tuning.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#performance-tuningsh--vm-optimizationsh) | 🟡 partiel (cas avancés) |
-| `vm-optimization.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#performance-tuningsh--vm-optimizationsh) | 🟡 partiel |
-| `docker-purge.sh` | [`pomeguac_host`](../../../ansible/roles/pomeguac_host/README.md#docker-purgesh) | ✅ porte de sortie destructive |
+| `prepare-system.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#prepare-systemsh) | ✅ bootstrap manuel |
+| `setup-data-dirs.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#setup-data-dirssh) | ✅ recovery manuel |
+| `remove-ufw.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#remove-ufwsh) | ✅ |
+| `performance-tuning.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#performance-tuningsh--vm-optimizationsh) | 🟡 partiel (cas avancés) |
+| `vm-optimization.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#performance-tuningsh--vm-optimizationsh) | 🟡 partiel |
+| `docker-purge.sh` | [`sportal_host`](../../../ansible/roles/sportal_host/README.md#docker-purgesh) | ✅ porte de sortie destructive |
 
 ## Scripts par module
 
@@ -36,8 +36,8 @@ Certains modules embarquent leurs propres scripts spécialisés :
 
 | Module | Scripts | Doc |
 |--------|---------|-----|
-| Guacamole | `manage-connections.sh`, `purge-drive.sh`, `purge-recordings.sh`, `scan-airlock.sh`, `diagnose-*.sh`, `install-rds-certs.sh`, `setup-rdp-gateway-cert.sh`, `sync-guacamole-admins.sh`, `install-usertrust-ca.sh` | [`pomeguac_guacamole`](../../../ansible/roles/pomeguac_guacamole/README.md#scripts-colocalisés) |
-| LinShare | `backup-linshare.sh`, `configure-linshare-oidc.sh` | [`pomeguac_linshare`](../../../ansible/roles/pomeguac_linshare/README.md) |
+| Guacamole | `manage-connections.sh`, `purge-drive.sh`, `purge-recordings.sh`, `scan-airlock.sh`, `diagnose-*.sh`, `install-rds-certs.sh`, `setup-rdp-gateway-cert.sh`, `sync-guacamole-admins.sh`, `install-usertrust-ca.sh` | [`sportal_guacamole`](../../../ansible/roles/sportal_guacamole/README.md#scripts-colocalisés) |
+| LinShare | `backup-linshare.sh`, `configure-linshare-oidc.sh` | [`sportal_linshare`](../../../ansible/roles/sportal_linshare/README.md) |
 
 ## Principe
 

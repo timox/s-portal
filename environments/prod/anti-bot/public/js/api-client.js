@@ -52,7 +52,7 @@ class AntiBotClient {
     // cote serveur : req.cookies['anti-bot-token'] (verify-antibot.js).
     // domain-wide (.{{DOMAIN}}) pour que le cookie suive vers guacamole.,
     // vault., openbao., etc. — meme pattern que le cookie oauth2-proxy
-    // (oauth2-proxy.cfg.j2, cookie_domains = .{{ pomeguac_domain }}).
+    // (oauth2-proxy.cfg.j2, cookie_domains = .{{ sportal_domain }}).
     localStorage.setItem('anti-bot-token', token);
 
     const expiryDate = new Date(Date.now() + expiresIn * 1000);

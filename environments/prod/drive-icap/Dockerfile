@@ -9,7 +9,7 @@
 # l'utilisateur c-icap en uid 100 et le groupe c-icap en gid 101 : il suffit
 # d'en faire son groupe principal.
 #
-# La configuration (c-icap.conf) est rendue par le rôle pomeguac_drive et
+# La configuration (c-icap.conf) est rendue par le rôle sportal_drive et
 # montée en lecture seule.
 FROM debian:trixie-slim
 

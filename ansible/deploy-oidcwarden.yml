@@ -13,10 +13,10 @@
 #   - client OIDC "vaultwarden" configure dans Keycloak (voir configure-keycloak.yml)
 #
 # Variables heritees (group_vars/all/main.yml) :
-#   pomeguac_domain                        domaine principal
-#   pomeguac_keycloak_issuer               URL issuer OIDC
-#   pomeguac_oidcwarden_version            version du container
-#   pomeguac_oidcwarden_client_id          client OIDC (defaut: vaultwarden)
+#   sportal_domain                        domaine principal
+#   sportal_keycloak_issuer               URL issuer OIDC
+#   sportal_oidcwarden_version            version du container
+#   sportal_oidcwarden_client_id          client OIDC (defaut: vaultwarden)
 #
 # Usage :
 #   ansible-playbook ansible/deploy-oidcwarden.yml
@@ -25,24 +25,24 @@
 # =============================================================================
 
 - name: Deploy OIDCWarden password manager
-  hosts: pomeguac_oidcwarden
+  hosts: sportal_oidcwarden
   become: true
   gather_facts: false
 
   vars:
-    # pomeguac_deploy_oidcwarden vient de l'inventaire : false = stack arretee.
+    # sportal_deploy_oidcwarden vient de l'inventaire : false = stack arretee.
     # Defense en profondeur : ce playbook cible un satellite. On pose le flag ici
-    # (en plus du group_var pomeguac_oidcwarden.yml) pour que pomeguac_config ne
+    # (en plus du group_var sportal_oidcwarden.yml) pour que sportal_config ne
     # deploie JAMAIS credentials-api ici, meme si le group_var manque
-    # (ex. inventaire AWX desynchronise). Cf roles/pomeguac_config/tasks/main.yml.
-    pomeguac_config_satellite_mode: true
+    # (ex. inventaire AWX desynchronise). Cf roles/sportal_config/tasks/main.yml.
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
@@ -50,12 +50,12 @@
     # Sans cette etape, les modifs cote 1.80 (docker-compose.yml, scripts,
     # configs statiques) ne se propagent pas a la VM satellite -> drift.
     # Cf docs/05-securite/MATRICE-FLUX.md et feedback_ansible_role_compose_sync.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_oidcwarden
+    - role: sportal_oidcwarden
       tags:
         - oidcwarden
         - deploy

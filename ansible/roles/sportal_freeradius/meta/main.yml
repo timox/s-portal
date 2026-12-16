@@ -1,0 +1,25 @@
+---
+galaxy_info:
+  role_name: sportal_freeradius
+  author: sportal
+  description: >
+    Deploy FreeRADIUS + plugin privacyidea_radius (rlm_perl) via docker
+    compose v2. Point RADIUS pour ce qui n'ouvre pas de navigateur (NPS,
+    Kemp ESP) — valide les memes facteurs TOTP que Keycloak via privacyIDEA.
+    Conditionnellement active par sportal_deploy_freeradius.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+
+# Principe sportal : dependances meta minimales. Chaque playbook inclut
+# explicitement les roles dont il a besoin (sportal_common, sportal_config).
+dependencies: []

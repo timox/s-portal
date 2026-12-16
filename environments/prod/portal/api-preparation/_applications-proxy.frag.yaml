@@ -14,7 +14,7 @@ paths:
         description: >-
           Identifiant d'Application (clé inventaire, ex. linshare, oidcwarden,
           pingvin, mss). Résolu vers son backend via APP_BACKENDS (dérivé de
-          pomeguac_<app>_backend_host/port).
+          sportal_<app>_backend_host/port).
         schema: { type: string, pattern: '^[A-Za-z0-9_.-]+$' }
       - name: path
         in: path

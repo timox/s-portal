@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """openbao_certs — lecture des certificats Let's Encrypt émis PAR SOUS-DOMAINE.
 
-Distinct du wildcard (secret/certs/wildcard, lu par pomeguac_certs/Ansible) :
+Distinct du wildcard (secret/certs/wildcard, lu par sportal_certs/Ansible) :
 ici, un certificat par fqdn, écrit par la capability `acme` de l'agent unifié
 (environments/prod/agent/agent.py, via issue-letsencrypt-subdomain.sh) sous
 secret/data/certs/subdomains/<fqdn>.

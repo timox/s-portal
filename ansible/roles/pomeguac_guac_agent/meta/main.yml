@@ -1,6 +1,0 @@
----
-galaxy_info:
-  role_name: pomeguac_guac_agent
-  description: Deploy Guac Agent API for Guacamole RDP drive management
-  min_ansible_version: "2.12"
-dependencies: []

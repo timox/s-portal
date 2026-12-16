@@ -11,10 +11,10 @@ Les fichiers livrés sont un **exemple cohérent** (`example.com`, `example.lan`
 
 | Fichier | Contenu | Versionné |
 |---|---|---|
-| `hosts.yml` | VM du cœur (groupe `pomeguac`) et des satellites (`pomeguac_<service>`) | oui (exemple) |
-| `group_vars/all/main.yml` | Valeurs non sensibles : domaine, Keycloak, groupes, catalogue, drapeaux `pomeguac_deploy_<service>`, adresses des backends | oui (exemple) |
+| `hosts.yml` | VM du cœur (groupe `sportal`) et des satellites (`sportal_<service>`) | oui (exemple) |
+| `group_vars/all/main.yml` | Valeurs non sensibles : domaine, Keycloak, groupes, catalogue, drapeaux `sportal_deploy_<service>`, adresses des backends | oui (exemple) |
 | `group_vars/all/secrets.yml` | Secrets ; créé à partir de `secrets.yml.example` | **non** (`.gitignore`) |
-| `group_vars/pomeguac_<groupe>.yml` | Valeurs qui diffèrent pour un groupe d'hôtes | oui |
+| `group_vars/sportal_<groupe>.yml` | Valeurs qui diffèrent pour un groupe d'hôtes | oui |
 | `host_vars/<cœur>.yml` | Routes HAProxy en sous-chemin (`haproxy_path_backends`) | oui (exemple) |
 
 Le fichier `host_vars/portal-core.example.lan.yml` doit porter le nom d'inventaire

@@ -1,5 +1,5 @@
 ---
-# Ansible collection requirements for pomeguac
+# Ansible collection requirements for sportal
 # Install with: ansible-galaxy collection install -r ansible/requirements.yml
 
 collections:

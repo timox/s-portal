@@ -1,0 +1,39 @@
+---
+# =============================================================================
+# Docs (La Suite numérique) — éditeur collaboratif, déploiement Compose réduit
+# =============================================================================
+# Amont : https://github.com/suitenumerique/docs (documentation/installation/
+# compose.md). Écarts voulus avec l'exemple amont, pour une seule VM et
+# quelques centaines d'utilisateurs :
+#   - un seul Valkey (cache Django + état vivant du serveur de collaboration),
+#     en append-only, sur des index de base distincts, au lieu de deux ;
+#   - un S3 interne (RustFS) dans la même pile, non exposé ;
+#   - les appels entre services passent par le frontal sur le réseau Docker,
+#     jamais par l'adresse publique (qui traverserait le Kemp et l'auth-request
+#     du portail) ;
+#   - versions épinglées, jamais `latest`.
+# =============================================================================
+
+# Version, port, page d'accueil, connexion silencieuse et claims OIDC :
+# dans l'inventaire (group_vars/all/main.yml), pas ici.
+sportal_docs_postgres_image: "postgres:16"
+sportal_docs_valkey_image: "valkey/valkey:8-alpine"
+sportal_docs_s3_image: "rustfs/rustfs:1.0.0"
+sportal_docs_s3_client_image: "amazon/aws-cli:2.27.50"
+
+# Emplacement et exposition
+sportal_docs_data_dir: /data/docs
+sportal_docs_bind: "0.0.0.0"
+# uid des conteneurs backend, yhub et y-provider (DOCKER_USER de l'amont) ;
+# propriétaire des clés et des données du S3.
+sportal_docs_uid: 1000
+
+# Nom public : défini dans l'inventaire (sportal_docs_hostname), pas ici.
+sportal_docs_oidc_client_id: docs
+sportal_docs_bucket: docs-media-storage
+sportal_docs_s3_access_key: docs
+sportal_docs_db_user: docs
+sportal_docs_db_name: docs
+
+# Recréation des conteneurs quand rien n'a changé : auto | always | never
+sportal_docs_recreate: auto

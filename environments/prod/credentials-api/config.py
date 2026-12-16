@@ -16,18 +16,18 @@ logger = logging.getLogger(__name__)
 
 # Base PORTAIL — donnees PROPRES du portail (settings, credentials v3, ownership,
 # scan-log). C'est la connexion PAR DEFAUT de credentials-api : get_db_connection()
-# sans argument tape ici. Instance dediee (pomeguac-postgres), decouplee de Guacamole.
-DB_HOST = os.environ.get('DB_HOST', 'pomeguac-postgres')
+# sans argument tape ici. Instance dediee (sportal-postgres), decouplee de Guacamole.
+DB_HOST = os.environ.get('DB_HOST', 'sportal-postgres')
 DB_PORT = os.environ.get('DB_PORT', '5432')
-DB_NAME = os.environ.get('DB_NAME', 'pomeguac_portal')
-DB_USER = os.environ.get('DB_USER', 'pomeguac')
+DB_NAME = os.environ.get('DB_NAME', 'sportal_portal')
+DB_USER = os.environ.get('DB_USER', 'sportal')
 DB_PASS = os.environ.get('DB_PASS')
 
 # Source GUACAMOLE — base d'une app EXTERNE au portail (tables guacamole_*). Ce
 # n'est PAS la base du portail : on y accede comme a une SOURCE explicite via
 # get_guacamole_connection() / get_all_db_sources(), jamais via le defaut.
 # Source Guacamole visee quand une requete n'en precise pas. Vient de
-# l'INVENTAIRE (pomeguac_guacamole_default_source) : le nom de l'instance par
+# l'INVENTAIRE (sportal_guacamole_default_source) : le nom de l'instance par
 # defaut est une decision d'exploitation, pas une constante de code.
 GUACAMOLE_DEFAULT_SOURCE = os.environ.get('GUACAMOLE_DEFAULT_SOURCE', 'local')
 GUACAMOLE_DB_HOST = os.environ.get('GUACAMOLE_DB_HOST', 'guacamole-postgres')
@@ -87,11 +87,11 @@ if _missing:
 # -> les mots de passe deja chiffres deviennent illisibles (resaisie assumee).
 ENCRYPTION_KEY = hashlib.scrypt(
     _ENCRYPTION_KEY_STR.encode(),
-    salt=b'pomeguac-credentials-v1', n=2**14, r=8, p=1, dklen=32,
+    salt=b'sportal-credentials-v1', n=2**14, r=8, p=1, dklen=32,
 )
 
 # Duree de validite des credentials (heures) — fallback si table
-# pomeguac_settings absente ou clé credential_ttl_hours non posée.
+# sportal_settings absente ou clé credential_ttl_hours non posée.
 # La valeur effective est lue via get_effective_ttl_hours() qui
 # privilegie la valeur DB editable par l'admin.
 CREDENTIALS_EXPIRY_HOURS = int(os.environ.get('CREDENTIALS_EXPIRY_HOURS', '8'))
@@ -128,7 +128,7 @@ FILESTASH_COOKIE_MINUTES = int(os.environ.get('FILESTASH_COOKIE_MINUTES', '30'))
 
 # Compte ACME (email) qui emet les certs Let's Encrypt par sous-domaine.
 # Affichage seul (page admin Certificats) : configure dans l'inventaire
-# (pomeguac_agent_acme_email), jamais saisi/modifie depuis l'UI -- une seule
+# (sportal_agent_acme_email), jamais saisi/modifie depuis l'UI -- une seule
 # valeur pour tout le portail (propriete du compte ACME, pas du certificat).
 ACME_EMAIL = os.environ.get('ACME_EMAIL', '')
 
@@ -265,7 +265,7 @@ RDWEB_SA_USER = os.environ.get('RDWEB_SA_USER', '')
 RDWEB_SA_PASSWORD = os.environ.get('RDWEB_SA_PASSWORD', '')
 
 # Manifeste de politique (GET /api/policy/manifest) : fichier JSON genere par
-# Ansible (pomeguac_access_matrix + arch + chaine de regles HAProxy), monte en
+# Ansible (sportal_access_matrix + arch + chaine de regles HAProxy), monte en
 # lecture seule. L'API ne fait que le lire et le servir (gate admin).
 # Defaut = sous-dossier du repertoire monte (cf docker-compose.yml : on monte le
 # REPERTOIRE /data/credentials-api, pas le fichier, a cause du rename atomique
@@ -290,7 +290,7 @@ AGENT_PORT = int(os.environ.get('AGENT_PORT', '9099'))
 # Obligatoire, sans repli : un nom de groupe ecrit ici divergerait de l'inventaire.
 PORTAL_ADMIN_GROUP = os.environ.get('PORTAL_ADMIN_GROUP')
 if not PORTAL_ADMIN_GROUP:
-    raise RuntimeError('PORTAL_ADMIN_GROUP absent : rendu par pomeguac_config (dot_env.j2)')
+    raise RuntimeError('PORTAL_ADMIN_GROUP absent : rendu par sportal_config (dot_env.j2)')
 PORTAL_USER_GROUP = os.environ.get('PORTAL_USER_GROUP', 'GG-USER-PORTAIL')
 # Groupe des correspondants. Il ne sert PLUS a autoriser : les droits viennent
 # des capacites des roles (PORTAL_ROLES, roles.py). Restent deux usages
@@ -313,7 +313,7 @@ DOMAIN = os.environ.get('DOMAIN', '')
 PORTAL_DATA_DIR = os.environ.get('PORTAL_DATA_DIR', '/app/portal-data')
 
 # haproxy.cfg RENDU, monte en lecture seule depuis le checkout du coeur
-# (/data/pomeguac/environments/prod/haproxy/haproxy.cfg). Remplace le
+# (/data/sportal/environments/prod/haproxy/haproxy.cfg). Remplace le
 # `docker exec haproxy cat` du portal-api Node : l'API ne touche jamais Docker.
 HAPROXY_CFG_PATH = os.environ.get('HAPROXY_CFG_PATH', '/app/haproxy/haproxy.cfg')
 

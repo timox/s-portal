@@ -1,0 +1,65 @@
+---
+# Controles au rendu des roles de portail (sportal_portal_roles), AVANT que le
+# .env (PORTAL_ROLES) ne soit rendu. Echec explicite, jamais de correction
+# silencieuse. Spec : docs/superpowers/specs/2026-10-20-roles-a-perimetre-design.md
+# Les groupes eux-memes viennent de l'AD : aucun playbook ne les cree.
+
+- name: "Roles de portail | ids non vides et uniques"
+  ansible.builtin.assert:
+    that:
+      - item.id | default('') | length > 0
+      - (sportal_portal_roles | selectattr('id', 'defined') | selectattr('id', 'equalto', item.id) | list | length) == 1
+    fail_msg: "Role de portail « {{ item.id | default('<sans id>') }} » : id vide ou present plusieurs fois dans sportal_portal_roles (ids uniques et non vides requis)."
+    quiet: true
+  loop: "{{ sportal_portal_roles }}"
+  loop_control:
+    label: "{{ item.id | default('<sans id>') }}"
+
+- name: "Roles de portail | groupes non vides et uniques"
+  ansible.builtin.assert:
+    that:
+      - item.group | default('') | length > 0
+      - (sportal_portal_role_groups | select('equalto', item.group) | list | length) == 1
+    fail_msg: "Role de portail « {{ item.id }} » : groupe « {{ item.group | default('') }} » vide ou deja utilise par un autre role (un groupe = un seul role)."
+    quiet: true
+  loop: "{{ sportal_portal_roles }}"
+  loop_control:
+    label: "{{ item.id | default('<sans id>') }}"
+
+- name: "Roles de portail | capacites connues du catalogue"
+  ansible.builtin.assert:
+    that:
+      - item.capabilities | default([]) | difference(sportal_portal_capabilities) | length == 0
+    fail_msg: >-
+      Role de portail « {{ item.id }} » : capacites inconnues
+      {{ item.capabilities | default([]) | difference(sportal_portal_capabilities) }}
+      (catalogue ferme sportal_portal_capabilities : {{ sportal_portal_capabilities | join(', ') }}).
+    quiet: true
+  loop: "{{ sportal_portal_roles }}"
+  loop_control:
+    label: "{{ item.id | default('<sans id>') }}"
+
+- name: "Roles de portail | only_groups de deux roles disjoints"
+  ansible.builtin.assert:
+    that:
+      - (item.scope.only_groups | intersect(others)) | length == 0
+    fail_msg: >-
+      Role de portail « {{ item.id }} » : les groupes de perimetre
+      {{ item.scope.only_groups | intersect(others) }} figurent aussi dans le only_groups
+      d'un autre role (les perimetres de deux roles doivent etre disjoints).
+    quiet: true
+  vars:
+    others: >-
+      {{ sportal_portal_roles | rejectattr('id', 'equalto', item.id) | selectattr('scope', 'defined')
+         | map(attribute='scope.only_groups') | flatten | list }}
+  loop: "{{ sportal_portal_roles | selectattr('scope', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.id | default('<sans id>') }}"
+
+- name: "Roles de portail | JSON PORTAL_ROLES sur sa ligne de .env (pas de '$' ni '#')"
+  ansible.builtin.assert:
+    that:
+      - "'$' not in (sportal_portal_roles | to_json)"
+      - "'#' not in (sportal_portal_roles | to_json)"
+    fail_msg: "sportal_portal_roles contient « $ » ou « # » : ces caracteres casseraient la ligne PORTAL_ROLES du .env (interpolation compose / commentaire)."
+    quiet: true

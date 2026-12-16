@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# sportal_guac_agent role defaults
+# =============================================================================
+# Guac Agent: lightweight HTTP API for Guacamole RDP drive management
+# Handles purge operations + introspection of /data/guacamole/drive
+# =============================================================================
+
+# Feature flag: enable guac-agent deployment (default: false)
+sportal_deploy_guac_agent: false
+
+# HTTP server configuration
+sportal_guac_agent_port: 9098
+sportal_guac_agent_listen_addr: "0.0.0.0"
+
+# Data paths
+sportal_guac_agent_drive_path: "/data/guacamole/drive"
+sportal_guac_agent_script_path: "/data/guacamole/guac-agent.py"
+sportal_guac_agent_token_file: "/data/guacamole/guac-agent.token"
+sportal_guac_agent_log_dir: "/var/log/guacamole"
+
+# Scan ClamAV a la demande (vue utilisateur) : l'agent (hote, root) lance
+# clamdscan --stream DANS le conteneur scanner (qui monte /drive et atteint
+# clamd sur guacamole-net). La log est ecrite dans le dossier de l'utilisateur.
+sportal_guac_agent_scanner_container: "guacamole-drive-scanner"
+sportal_guac_agent_clamav_host: "guacamole-clamav"
+sportal_guac_agent_clamav_port: 3310
+sportal_guac_agent_drive_uid: 64200   # guacd : proprietaire des fichiers drive
+sportal_guac_agent_drive_gid: 64200
+
+# Upload utilisateur : on depose dans le STAGING (sas), pas directement dans le
+# drive -> le scanner existant analyse puis livre au drive si propre (airlock).
+sportal_guac_agent_staging_path: "/data/guacamole/staging"
+sportal_guac_agent_max_upload_bytes: 524288000   # 500 Mo
+
+# Public URL for credentials-api to reach this agent
+sportal_guac_agent_url: "http://10.0.1.86:9098"
+
+# Guac Agent token (secret, from inventaire — must be set in group_vars/all/secrets.yml)
+# Default placeholder (will fail if not overridden)
+sportal_guac_agent_token: "PLACEHOLDER-CHANGE-ME-IN-SECRETS-YML"

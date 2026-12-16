@@ -2,13 +2,13 @@
 # =============================================================================
 # deploy-acme-client.yml — certificats de la PKI interne tenus à jour par ACME
 # =============================================================================
-# Pour chaque hôte qui déclare pomeguac_acme_client_certs (host_vars) : CNAME de
+# Pour chaque hôte qui déclare sportal_acme_client_certs (host_vars) : CNAME de
 # défi dans l'AD (depuis le contrôleur), lego, script de défi DNS-01 (zone
-# pomeguac_acme_dns_zone seule), minuteur quotidien, inscription du compte au
+# sportal_acme_dns_zone seule), minuteur quotidien, inscription du compte au
 # premier passage. Hôte sans certificat déclaré : rien.
 #
 # Prérequis, une fois :
-#   - zone AD pomeguac_acme_dns_zone et compte svc-acme-dns (écriture sur cette
+#   - zone AD sportal_acme_dns_zone et compte svc-acme-dns (écriture sur cette
 #     zone seule), keytab dans OpenBao (apps/acme-dns : principal, keytab_b64) ;
 #   - BAO_TOKEN=<jeton admin> ansible-playbook deploy-openbao.yml --tags openbao_acme
 #     (AppRole acme-eab, pki/config/acme avec dns_resolver).
@@ -17,8 +17,8 @@
 #   cd ansible && ansible-playbook deploy-acme-client.yml --limit <hôte>
 # =============================================================================
 - name: Certificats ACME de la PKI interne
-  hosts: pomeguac:pomeguac_satellites
+  hosts: sportal:sportal_satellites
   become: true
   gather_facts: false
   roles:
-    - pomeguac_acme_client
+    - sportal_acme_client

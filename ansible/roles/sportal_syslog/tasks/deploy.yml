@@ -1,0 +1,84 @@
+---
+# =============================================================================
+# Configure le rsyslog NATIF de l'hôte 1.85 (core) pour recevoir les logs
+# des containers Docker des satellites (log-driver=syslog dans daemon.json).
+#
+# L'image rsyslog/syslog_appliance_alpine n'a plus de tag recent (cf commit
+# 2d65c5f) -- on utilise rsyslog natif du host. Le dossier
+# environments/prod/syslog/ (docker-compose.yml + config) est conserve
+# comme reference mais N'EST PAS deploye par ce role.
+# =============================================================================
+
+- name: rsyslog | Verifier que rsyslogd est installe sur l'hote
+  ansible.builtin.command:
+    cmd: rsyslogd -v
+  register: _rsyslogd_version
+  changed_when: false
+  failed_when: _rsyslogd_version.rc != 0
+  become: true
+  tags:
+    - syslog
+
+- name: rsyslog | Deposer /etc/rsyslog.d/50-sportal-remote.conf
+  ansible.builtin.template:
+    src: 50-sportal-remote.conf.j2
+    dest: /etc/rsyslog.d/50-sportal-remote.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart rsyslog
+  become: true
+  tags:
+    - syslog
+
+- name: rsyslog | Deposer /etc/logrotate.d/sportal-syslog (rotation des .log locaux)
+  ansible.builtin.template:
+    src: sportal-syslog.logrotate.j2
+    dest: /etc/logrotate.d/sportal-syslog
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  tags:
+    - syslog
+
+- name: rsyslog | chmod 0644 sur les fichiers .log existants
+  ansible.builtin.shell: |
+    set -e
+    if [ -d "{{ sportal_syslog_log_dir }}" ]; then
+      find "{{ sportal_syslog_log_dir }}" -type f -name '*.log' ! -perm 644 -print0 \
+        | xargs -0 -r chmod 0644
+    fi
+  register: _chmod_logs
+  changed_when: _chmod_logs.stdout != ""
+  become: true
+  tags:
+    - syslog
+
+- name: rsyslog | Verifier que le service est enabled + started
+  ansible.builtin.systemd:
+    name: rsyslog
+    enabled: true
+    state: started
+  become: true
+  tags:
+    - syslog
+
+# Purge des .log orphelins (conteneurs disparus) : le cron appelle api-v2
+# (fleet-aware, sur le coeur) qui croise fichiers vs `docker ps -a` par hote et
+# supprime les orphelins. docker exec = pas d'image curl externe ; 127.0.0.1
+# interne = allowlist OK + header admin. Trace dans un log dedie.
+- name: syslog | Cron de purge des logs orphelins (via api-v2)
+  ansible.builtin.cron:
+    name: "sportal purge logs orphelins"
+    hour: "{{ sportal_syslog_purge_hour }}"
+    minute: "{{ sportal_syslog_purge_minute }}"
+    user: root
+    job: >-
+      docker exec api-v2 python3 -c "import urllib.request as u;
+      r=u.urlopen(u.Request('http://127.0.0.1:9100/api/logs/purge?apply=true',
+      method='POST', headers={'X-Forwarded-Groups':'{{ sportal_admin_group }}'}), timeout=30);
+      print(r.read().decode())" >> /var/log/sportal-syslog-purge.log 2>&1
+  become: true
+  tags:
+    - syslog

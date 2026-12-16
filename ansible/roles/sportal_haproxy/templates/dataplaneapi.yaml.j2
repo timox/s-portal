@@ -1,0 +1,56 @@
+# =============================================================================
+# Data Plane API — config (pilote 2026-08, evaluation cohabitation)
+# =============================================================================
+# Rendu UNIQUEMENT quand sportal_haproxy_dataplane_enabled est actif.
+# config_file pointe vers le MEME haproxy.cfg rendu par Ansible (meme chemin
+# que le mount docker-compose existant) : c'est precisement le point a
+# verifier, est-ce que le Data Plane API accepte tel quel un fichier qu'il
+# n'a pas lui-meme ecrit.
+# =============================================================================
+config_version: 2
+name: haproxy-dataplaneapi-poc
+
+dataplaneapi:
+  host: 0.0.0.0
+  port: {{ sportal_haproxy_dataplane_port | default(5555) }}
+  scheme:
+    - http
+  # L'authentification Basic passe par un userlist DEFINI DANS haproxy.cfg
+  # (le champ "user:" plat ci-dessous est ignore des que "userlist" est
+  # renseigne -- verifie empiriquement le 2026-08-16 : avec seulement "user:",
+  # 401 systematique. Nom par defaut du binaire = "controller" (cf
+  # `dataplaneapi --help`, -u/--userlist) ; on pointe explicitement vers le
+  # nom reellement defini dans haproxy.cfg.j2 (section userlist
+  # dataplane_api_users), pas de convention magique a deviner.
+  userlist:
+    userlist: dataplane_api_users
+
+# Repertoires d'ecriture (transactions/backups/maps) : PAS sous le mount
+# haproxy.cfg (:ro deliberement, cf docker-compose.yml.j2) -- cette passe
+# d'evaluation ne teste que lecture + boot, pas encore de transaction
+# committee. Chemins locaux au conteneur, ephemeres.
+transaction:
+  transaction_dir: /tmp/dataplaneapi/transactions
+resources:
+  maps_dir: /tmp/dataplaneapi/maps
+  ssl_certs_dir: /tmp/dataplaneapi/ssl
+
+haproxy:
+  # Chemins/valeurs verifies empiriquement (2026-08-16) sur l'image
+  # haproxytech/haproxy-alpine:s6-3.4 elle-meme (config auto-generee observee
+  # quand ce fichier est absent/mal place) -- pas devines.
+  config_file: /usr/local/etc/haproxy/haproxy.cfg
+  haproxy_bin: /usr/local/sbin/haproxy
+  master_runtime: /var/run/haproxy-master.sock
+  master_worker_mode: true
+  # OBLIGATOIRE avec master_worker_mode + reload_strategy custom (implicite) :
+  # sans ces 3 commandes, le process crash-loop ("configuration error: the
+  # custom reload strategy requires these options to be set: ReloadCmd,
+  # RestartCmd") -- constate en connexion acceptee puis immediatement resetee
+  # (2026-08-16). Commandes s6 identiques a celles de la config auto-generee.
+  reload:
+    reload_delay: 5
+    reload_cmd: /package/admin/s6/command/s6-svc -2 /run/s6-rc/servicedirs/haproxy
+    restart_cmd: /package/admin/s6/command/s6-svc -r /run/s6-rc/servicedirs/haproxy
+    status_cmd: /package/admin/s6/command/s6-svstat -u /run/s6-rc/servicedirs/haproxy
+    reload_strategy: custom

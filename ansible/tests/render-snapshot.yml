@@ -18,7 +18,7 @@
 # =============================================================================
 
 - name: Instantané — cœur
-  hosts: pomeguac
+  hosts: sportal
   connection: local
   gather_facts: false
   become: false
@@ -31,11 +31,11 @@
       delegate_to: localhost
 
     # Defaults des rôles du cœur, sans exécuter de tâche (un import par rôle).
-    - ansible.builtin.import_role: { name: pomeguac_haproxy }
+    - ansible.builtin.import_role: { name: sportal_haproxy }
       when: false
-    - ansible.builtin.import_role: { name: pomeguac_oauth2_proxy }
+    - ansible.builtin.import_role: { name: sportal_oauth2_proxy }
       when: false
-    - ansible.builtin.import_role: { name: pomeguac_credentials_api }
+    - ansible.builtin.import_role: { name: sportal_credentials_api }
       when: false
 
     - name: Rendu des gabarits du cœur
@@ -45,21 +45,21 @@
         mode: "0600"
       delegate_to: localhost
       loop:
-        - { role: pomeguac_haproxy, src: haproxy.cfg.j2, dest: haproxy.cfg }
-        - { role: pomeguac_oauth2_proxy, src: oauth2-proxy.cfg.j2, dest: oauth2-proxy.cfg }
-        - { role: pomeguac_oauth2_proxy, src: config.json.j2, dest: portal-config.json }
-        - { role: pomeguac_credentials_api, src: policy-manifest.json.j2, dest: policy-manifest.json }
+        - { role: sportal_haproxy, src: haproxy.cfg.j2, dest: haproxy.cfg }
+        - { role: sportal_oauth2_proxy, src: oauth2-proxy.cfg.j2, dest: oauth2-proxy.cfg }
+        - { role: sportal_oauth2_proxy, src: config.json.j2, dest: portal-config.json }
+        - { role: sportal_credentials_api, src: policy-manifest.json.j2, dest: policy-manifest.json }
       loop_control:
         label: "{{ item.dest }}"
       vars:
         # Valeurs produites au déploiement seulement (secret généré sur le cœur
-        # par pomeguac_config, date et variables posées par generate_configs.yml).
+        # par sportal_config, date et variables posées par generate_configs.yml).
         # Les secrets sont masqués : l'instantané n'en contient aucun.
-        pomeguac_cookie_secret: SNAPSHOT-SECRET
-        pomeguac_oidc_client_secret: SNAPSHOT-SECRET
+        sportal_cookie_secret: SNAPSHOT-SECRET
+        sportal_oidc_client_secret: SNAPSHOT-SECRET
         build_date: SNAPSHOT-DATE
-        portal_admin_group: "{{ pomeguac_admin_group | default('admin') }}"
-        vaultwarden_enabled: "{{ pomeguac_deploy_oidcwarden | default(false) }}"
+        portal_admin_group: "{{ sportal_admin_group | default('admin') }}"
+        vaultwarden_enabled: "{{ sportal_deploy_oidcwarden | default(false) }}"
 
     - name: Variables d'accès résolues
       ansible.builtin.copy:
@@ -69,34 +69,34 @@
       delegate_to: localhost
       vars:
         _access:
-          pomeguac_access_matrix: "{{ pomeguac_access_matrix }}"
-          pomeguac_portal_view_audiences: "{{ pomeguac_portal_view_audiences | default(none) }}"
-          pomeguac_intranet_access_groups: "{{ pomeguac_intranet_access_groups | default(none) }}"
-          pomeguac_pharmsap_access_groups: "{{ pomeguac_pharmsap_access_groups | default(none) }}"
-          pomeguac_crplus_access_groups: "{{ pomeguac_crplus_access_groups | default(none) }}"
+          sportal_access_matrix: "{{ sportal_access_matrix }}"
+          sportal_portal_view_audiences: "{{ sportal_portal_view_audiences | default(none) }}"
+          sportal_intranet_access_groups: "{{ sportal_intranet_access_groups | default(none) }}"
+          sportal_pharmsap_access_groups: "{{ sportal_pharmsap_access_groups | default(none) }}"
+          sportal_crplus_access_groups: "{{ sportal_crplus_access_groups | default(none) }}"
           haproxy_extra_backends: "{{ haproxy_extra_backends }}"
           haproxy_path_backends: "{{ haproxy_path_backends | default([]) }}"
-          pomeguac_haproxy_routes: "{{ pomeguac_haproxy_routes }}"
+          sportal_haproxy_routes: "{{ sportal_haproxy_routes }}"
           groups_vars:
-            admin: "{{ pomeguac_admin_group }}"
-            admin_app: "{{ pomeguac_admin_app_group }}"
-            user: "{{ pomeguac_user_group }}"
-            portal_admin: "{{ pomeguac_portal_admin_group }}"
-            portal_user: "{{ pomeguac_portal_user_group }}"
-            portal_correspondants: "{{ pomeguac_portal_correspondants_group }}"
+            admin: "{{ sportal_admin_group }}"
+            admin_app: "{{ sportal_admin_app_group }}"
+            user: "{{ sportal_user_group }}"
+            portal_admin: "{{ sportal_portal_admin_group }}"
+            portal_user: "{{ sportal_portal_user_group }}"
+            portal_correspondants: "{{ sportal_portal_correspondants_group }}"
 
 - name: Instantané — Etherpad
-  hosts: pomeguac_etherpad
+  hosts: sportal_etherpad
   connection: local
   gather_facts: false
   become: false
   tasks:
-    - ansible.builtin.import_role: { name: pomeguac_etherpad }
+    - ansible.builtin.import_role: { name: sportal_etherpad }
       when: false
 
     - name: Rendu de settings.json
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../roles/pomeguac_etherpad/templates/settings.json.j2"
+        src: "{{ playbook_dir }}/../roles/sportal_etherpad/templates/settings.json.j2"
         dest: "{{ snapshot_dir }}/etherpad-settings.json"
         mode: "0600"
       delegate_to: localhost
@@ -111,7 +111,7 @@
   tasks:
     - name: Defaults de configuration Keycloak
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../roles/pomeguac_keycloak/defaults/configure.yml"
+        file: "{{ playbook_dir }}/../roles/sportal_keycloak/defaults/configure.yml"
 
     - name: Groupes Keycloak résolus
       ansible.builtin.copy:

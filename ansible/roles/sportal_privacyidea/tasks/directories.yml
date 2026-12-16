@@ -1,0 +1,23 @@
+---
+# Convention sportal : /data/<application>/<image>.
+# Le repertoire des secrets est en 0700 root — c'est LUI qui protege, les
+# fichiers etant en 0644 pour rester lisibles par l'utilisateur non-root du
+# conteneur (cf. materialize_secrets.yml).
+- name: privacyIDEA | Repertoires persistants
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: "{{ item.uid | default('root') }}"
+    group: "{{ item.uid | default('root') }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { chemin: "{{ sportal_privacyidea_data_dir }}",                 mode: "0755" }
+    # Datadir MariaDB : a l'utilisateur mysql de l'image (uid 999), qui le
+    # reprend a chaque demarrage ; root le rendrait non inscriptible pour un
+    # conteneur deja demarre.
+    - { chemin: "{{ sportal_privacyidea_data_dir }}/mariadb",         mode: "0755", uid: 999 }
+    - { chemin: "{{ sportal_privacyidea_data_dir }}/privacyidea",     mode: "0755" }
+    - { chemin: "{{ sportal_privacyidea_secrets_dir }}",              mode: "0700" }
+  loop_control:
+    label: "{{ item.chemin }}"
+  tags: [privacyidea]

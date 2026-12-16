@@ -556,5 +556,5 @@ Pour toute question ou problème:
 
 **Version:** 1.0
 **Date:** 2025-11-21
-**Auteur:** Pomeguac Project
+**Auteur:** Sportal Project
 **Licence:** MIT

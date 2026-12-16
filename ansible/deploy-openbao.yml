@@ -12,14 +12,14 @@
 #
 # Prerequis :
 #   - deploy-core.yml a ete execute au moins une fois
-#   - pomeguac_openbao_unseal_key renseigne dans secrets.yml
+#   - sportal_openbao_unseal_key renseigne dans secrets.yml
 #     (openssl rand -base64 32)
 #
 # Variables heritees (group_vars) :
-#   pomeguac_domain                domaine principal
-#   pomeguac_openbao_version       version du container (defaut 2.4.1)
-#   pomeguac_openbao_hostname      hostname public (UI)
-#   pomeguac_openbao_data_dir      storage raft
+#   sportal_domain                domaine principal
+#   sportal_openbao_version       version du container (defaut 2.4.1)
+#   sportal_openbao_hostname      hostname public (UI)
+#   sportal_openbao_data_dir      storage raft
 #
 # Usage :
 #   ansible-playbook ansible/deploy-openbao.yml
@@ -29,24 +29,24 @@
 # =============================================================================
 
 - name: Deploy OpenBao secrets vault
-  hosts: pomeguac_openbao
+  hosts: sportal_openbao
   become: true
   gather_facts: false
 
   vars:
-    pomeguac_deploy_openbao: true
+    sportal_deploy_openbao: true
     # Defense en profondeur : ce playbook cible un satellite. On pose le flag ici
-    # (en plus du group_var pomeguac_openbao.yml) pour que pomeguac_config ne
+    # (en plus du group_var sportal_openbao.yml) pour que sportal_config ne
     # deploie JAMAIS credentials-api ici, meme si le group_var manque
-    # (ex. inventaire AWX desynchronise). Cf roles/pomeguac_config/tasks/main.yml.
-    pomeguac_config_satellite_mode: true
+    # (ex. inventaire AWX desynchronise). Cf roles/sportal_config/tasks/main.yml.
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
@@ -54,12 +54,12 @@
     # Sans cette etape, les modifs cote 1.80 (docker-compose.yml, config HCL,
     # .env) ne se propagent pas a la VM satellite -> drift.
     # Cf docs/05-securite/MATRICE-FLUX.md et feedback_ansible_role_compose_sync.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_openbao
+    - role: sportal_openbao
       tags:
         - openbao
         - deploy

@@ -2,7 +2,7 @@
 
 Extension Apache Guacamole 1.6.0 pour le transfert de fichiers via un
 **staging local scanne par antivirus** avant mise a disposition dans le drive,
-integree au projet Pomeguac.
+integree au projet Sportal.
 
 A la difference de l'extension LinShare (qui proxifie une API externe avec un
 flux OIDC autonome), cette extension est **volontairement simple** :

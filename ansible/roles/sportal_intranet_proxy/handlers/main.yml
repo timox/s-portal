@@ -1,0 +1,8 @@
+---
+- name: restart intranet proxy
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_intranet_proxy_compose_dir }}"
+    project_name: intranet-proxy
+    profiles: "{{ sportal_intranet_proxy_profiles | default(['intranet', 'pharmsap']) }}"
+    state: restarted
+  become: true

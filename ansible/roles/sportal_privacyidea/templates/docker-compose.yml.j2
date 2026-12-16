@@ -1,0 +1,160 @@
+# =============================================================================
+# privacyIDEA — serveur de seconds facteurs (PoC MFA hors du web)
+# =============================================================================
+# RENDU PAR ANSIBLE. Ne pas editer sur la cible : le prochain deploiement
+# ecrase. Source : roles/sportal_privacyidea/templates/docker-compose.yml.j2
+#
+# Transcrit de l'amont — privacyidea/privacyidea, deploy/docker/compose.yaml au
+# tag {{ sportal_privacyidea_upstream_ref }} ({{ sportal_privacyidea_upstream_date }}).
+#
+# CE DEPLOIEMENT N'EST PAS DANS UNE VERSION STABLE. Les versions v3.13.x ne
+# portent qu'un squelette de cinq fichiers, dont l'entrypoint se resume a lancer
+# gunicorn avec un TODO dedans. La pile complete — pi-init, pi-cron, huit
+# secrets, canari d'enckey — est portee par la preversion v3.14dev4, que l'on
+# epingle (un tag, pas master).
+#
+# TROIS ROLES, UNE SEULE IMAGE. Le role est choisi a l'execution par
+# l'entrypoint, via des variables :
+#   pi-init  PI_INIT_ONLY=true   tables, migrations, amorcage de l'admin, puis sort
+#   pi       (par defaut)        les processus web gunicorn sur 8080
+#   pi-cron  PI_CRON_MODE=true   rotation de l'audit, purge des defis
+# pi et pi-cron attendent que pi-init soit SORTI EN SUCCES : les migrations ne
+# courent jamais contre des processus deja en service.
+#
+# SECRETS : huit fichiers poses par Ansible depuis OpenBao (tasks/
+# materialize_secrets.yml). Le coffre est la source ; rien dans secrets.yml ni
+# dans .generated_secrets.
+# =============================================================================
+
+services:
+  db:
+    image: {{ sportal_privacyidea_db_image }}
+    container_name: privacyidea-db
+    restart: unless-stopped
+    environment:
+      MARIADB_USER: pi
+      MARIADB_DATABASE: pi
+      MARIADB_PASSWORD_FILE: /run/secrets/mariadb_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/mariadb_root_password
+      TZ: "{{ sportal_timezone | default('Europe/Paris') }}"
+    secrets:
+      - mariadb_password
+      - mariadb_root_password
+    volumes:
+      # Convention sportal : /data/<application>/<image>
+      - {{ sportal_privacyidea_data_dir }}/mariadb:/var/lib/mysql
+    networks:
+      - sportal-net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 5
+      start_period: 30s
+
+  pi-init:
+    image: {{ sportal_privacyidea_image }}
+    container_name: privacyidea-init
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PI_DB_USER: pi
+      PI_DB_HOST: db
+      PI_DB_NAME: pi
+      PI_DB_PASSWORD_FILE: /run/secrets/mariadb_password
+      PI_ENCFILE: /run/secrets/enckey
+      PI_PEPPER_FILE: /run/secrets/pi_pepper
+      PI_SECRET_KEY_FILE: /run/secrets/secret_key
+      PI_INIT_ONLY: "true"
+      PI_CREATE_TABLES: "true"
+      PI_RUN_MIGRATIONS: "true"
+      PI_BOOTSTRAP_ADMIN: "{{ sportal_privacyidea_bootstrap_admin }}"
+      TZ: "{{ sportal_timezone | default('Europe/Paris') }}"
+    secrets:
+      - enckey
+      - secret_key
+      - pi_pepper
+      - mariadb_password
+      - bootstrap_admin_password
+      - audit_key_private
+      - audit_key_public
+    networks:
+      - sportal-net
+    healthcheck:
+      disable: true
+
+  pi:
+    image: {{ sportal_privacyidea_image }}
+    container_name: privacyidea
+    restart: unless-stopped
+    depends_on:
+      pi-init:
+        condition: service_completed_successfully
+    environment:
+      PI_DB_USER: pi
+      PI_DB_HOST: db
+      PI_DB_NAME: pi
+      PI_DB_PASSWORD_FILE: /run/secrets/mariadb_password
+      PI_ENCFILE: /run/secrets/enckey
+      PI_PEPPER_FILE: /run/secrets/pi_pepper
+      PI_SECRET_KEY_FILE: /run/secrets/secret_key
+      PI_CREATE_TABLES: "false"
+      PI_RUN_MIGRATIONS: "false"
+      PI_WORKERS: "{{ sportal_privacyidea_workers }}"
+      TZ: "{{ sportal_timezone | default('Europe/Paris') }}"
+    secrets:
+      - enckey
+      - secret_key
+      - pi_pepper
+      - mariadb_password
+      - audit_key_private
+      - audit_key_public
+    ports:
+      # L'amont lie 127.0.0.1 : sa pile est autonome, avec Caddy devant. Ici le
+      # reverse proxy est HAProxy, sur UNE AUTRE MACHINE (.85) — il faut donc
+      # ecouter sur le reseau. Ce qui protege l'UI n'est pas l'absence
+      # d'exposition mais le gate oauth2-proxy en amont et le pare-feu, comme
+      # pour les autres satellites (Guacamole 8081, Pingvin, OIDCWarden).
+      - "{{ sportal_privacyidea_port }}:8080"
+    networks:
+      - sportal-net
+
+  pi-cron:
+    image: {{ sportal_privacyidea_image }}
+    container_name: privacyidea-cron
+    restart: unless-stopped
+    depends_on:
+      pi-init:
+        condition: service_completed_successfully
+    environment:
+      PI_DB_USER: pi
+      PI_DB_HOST: db
+      PI_DB_NAME: pi
+      PI_DB_PASSWORD_FILE: /run/secrets/mariadb_password
+      PI_ENCFILE: /run/secrets/enckey
+      PI_PEPPER_FILE: /run/secrets/pi_pepper
+      PI_SECRET_KEY_FILE: /run/secrets/secret_key
+      PI_CRON_MODE: "true"
+      PRIVACYIDEA_PI_NODE: pi-cron
+      TZ: "{{ sportal_timezone | default('Europe/Paris') }}"
+    secrets:
+      - enckey
+      - secret_key
+      - pi_pepper
+      - mariadb_password
+      - audit_key_private
+      - audit_key_public
+    networks:
+      - sportal-net
+    healthcheck:
+      disable: true
+
+secrets:
+{% for s in ['enckey', 'secret_key', 'pi_pepper', 'mariadb_password', 'mariadb_root_password', 'bootstrap_admin_password', 'audit_key_private', 'audit_key_public'] %}
+  {{ s }}:
+    file: {{ sportal_privacyidea_secrets_dir }}/{{ s }}
+{% endfor %}
+
+networks:
+  sportal-net:
+    external: true

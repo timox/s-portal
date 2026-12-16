@@ -2,10 +2,10 @@
 # =============================================================================
 # Inventaire d'EXEMPLE de s-portal — valeurs non sensibles pour tous les hôtes.
 #
-# Tout ce qui est propre à un site se règle ici : domaine (pomeguac_domain),
-# Keycloak (pomeguac_keycloak_issuer), groupes (pomeguac_groups), adresses des
-# VM (hosts.yml et pomeguac_<service>_backend_host), catalogue
-# (pomeguac_portal_apps), drapeaux pomeguac_deploy_<service>.
+# Tout ce qui est propre à un site se règle ici : domaine (sportal_domain),
+# Keycloak (sportal_keycloak_issuer), groupes (sportal_groups), adresses des
+# VM (hosts.yml et sportal_<service>_backend_host), catalogue
+# (sportal_portal_apps), drapeaux sportal_deploy_<service>.
 # Les valeurs présentes (example.com, example.lan, 10.0.x.x, GG-*) sont des
 # exemples cohérents entre eux, à remplacer. Les commentaires datés gardent la
 # raison des choix faits sur le déploiement d'origine.
@@ -16,8 +16,8 @@
 # -----------------------------------------------------------------------------
 # Deployment user and project directory
 # -----------------------------------------------------------------------------
-pomeguac_deploy_user: "{{ ansible_user }}"
-pomeguac_project_dir: /data/pomeguac
+sportal_deploy_user: "{{ ansible_user }}"
+sportal_project_dir: /data/sportal
 
 # -----------------------------------------------------------------------------
 # Images : une release = les 11 images du projet
@@ -34,85 +34,85 @@ pomeguac_project_dir: /data/pomeguac
 # NE PAS revenir a `v3.11.14` ou anterieur : ces releases ne contiennent que 6
 # images (elles precedent l'entree de api-v2, agent, intranet-proxy et
 # guacamole-drive-scanner dans la matrice CI).
-pomeguac_release_version: "{{ lookup('pipe', 'git -C ' ~ inventory_dir ~ '/../.. describe --tags --abbrev=0') }}"
+sportal_release_version: "{{ lookup('pipe', 'git -C ' ~ inventory_dir ~ '/../.. describe --tags --abbrev=0') }}"
 
 # -----------------------------------------------------------------------------
 # Agent : meme image partout, exposition et capabilities pilotees par l'inventaire
 # -----------------------------------------------------------------------------
 # CES VARIABLES VIVENT ICI, PAS DANS LES DEFAULTS DU ROLE. `dot_env.j2` est rendu
-# par pomeguac_config, qui ne voit pas les defaults de pomeguac_agent : elles y
+# par sportal_config, qui ne voit pas les defaults de sportal_agent : elles y
 # retombaient sur leurs `default()` — allowlist VIDE sur un satellite en
 # network_mode host, donc agent ouvert sur le LAN.
 # =============================================================================
 # QUI EST LE COEUR, ET OU IL EST — les deux definitions qui manquaient.
 # =============================================================================
-# Sept endroits ecrivaient `groups['pomeguac'][0]` ou `| first`. Aucun ne voulait
+# Sept endroits ecrivaient `groups['sportal'][0]` ou `| first`. Aucun ne voulait
 # « le premier hote du groupe » : tous voulaient LE COEUR. Ca marchait parce
 # qu'il n'y en a qu'un — l'ordre du fichier faisait office de definition.
 #
-# `pomeguac_is_core` : propriete PORTEE PAR CHAQUE HOTE (true sur le coeur,
-# false dans group_vars/pomeguac_satellites.yml). Repond a « suis-je le coeur ».
-# `pomeguac_core_ip`  : l'ADRESSE du coeur, ecrite une fois. Repond a « ou est-il ».
+# `sportal_is_core` : propriete PORTEE PAR CHAQUE HOTE (true sur le coeur,
+# false dans group_vars/sportal_satellites.yml). Repond a « suis-je le coeur ».
+# `sportal_core_ip`  : l'ADRESSE du coeur, ecrite une fois. Repond a « ou est-il ».
 # Une propriete booleenne ne donne pas d'adresse : il fallait les deux.
-pomeguac_is_core: false
-pomeguac_core_ip: "10.0.1.85"
+sportal_is_core: false
+sportal_core_ip: "10.0.1.85"
 # Coeur : port non expose (api-v2 passe par le reseau Docker). Satellite : l'agent
 # est en network_mode host, ce champ n'est pas utilise.
 # Port de l'agent unifie, le meme sur chaque noeud (api-v2 compose ses URL avec).
-pomeguac_agent_port: 9099
-pomeguac_agent_publish: "127.0.0.1:{{ pomeguac_agent_port }}"
+sportal_agent_port: 9099
+sportal_agent_publish: "127.0.0.1:{{ sportal_agent_port }}"
 # Allowlist IP : JAMAIS vide sur un satellite (seul le coeur interroge l'agent).
 # Vide sur le coeur : api-v2 l'appelle depuis une IP de conteneur qui change, et
 # le port n'y est pas expose.
-pomeguac_agent_allowlist: "{{ '' if pomeguac_is_core | bool else pomeguac_core_ip }}"
+sportal_agent_allowlist: "{{ '' if sportal_is_core | bool else sportal_core_ip }}"
 # Apps proxifiees par cet agent -> capability app:<id>.
-pomeguac_agent_app_proxy: "{{ pomeguac_host_agent_app_proxy | default('') }}"
+sportal_agent_app_proxy: "{{ sportal_host_agent_app_proxy | default('') }}"
 # Bastion ephemere : le kiosk (navigateur confiné) vit sur SA VM dediee (.90,
-# groupe pomeguac_bastion_guac) qui porte un Guacamole dedie + le spawner. La
+# groupe sportal_bastion_guac) qui porte un Guacamole dedie + le spawner. La
 # capability `bastion` n'est donc PAS globale : false par defaut, true uniquement
-# dans group_vars/pomeguac_bastion_guac.yml. Co-localisation Guac+spawner+DB sur
+# dans group_vars/sportal_bastion_guac.yml. Co-localisation Guac+spawner+DB sur
 # .90 -> 127.0.0.1 pour tout, zero cross-node.
-pomeguac_deploy_bastion: false
+sportal_deploy_bastion: false
 # Seul vrai discriminant de la capability `bastion` : la PRESENCE du script dans
 # l'agent (root). Le mode du socket (ro/rw) est un leurre — `:ro` ne rend PAS l'API
 # Docker en lecture seule, root cree des conteneurs de toute facon. Toggle supprime.
-pomeguac_agent_bastion_script: "{{ pomeguac_bastion_agent_path | default('/data/bastion-kiosk/bastion-agent.sh') }}"
+sportal_agent_bastion_script: "{{ sportal_bastion_agent_path | default('/data/bastion-kiosk/bastion-agent.sh') }}"
 # Fichier des signets (URL cibles) ecrit par l'agent lui-meme -> /data/bastion-kiosk
 # est monte en RW dans l'agent (le reste de /data reste ro).
-pomeguac_agent_bastion_targets: "{{ pomeguac_bastion_targets_file | default('/data/bastion-kiosk/targets.json') }}"
+sportal_agent_bastion_targets: "{{ sportal_bastion_targets_file | default('/data/bastion-kiosk/targets.json') }}"
 # Capability `acme` : meme discriminant que bastion (presence du script chez
 # l'agent). Pas de template dedie : le script (aucune variable Jinja) est
-# execute directement depuis l'arbre projet rsynce par pomeguac_config, comme
+# execute directement depuis l'arbre projet rsynce par sportal_config, comme
 # renew-letsencrypt.sh. N'existe que sur portal-sat0.example.lan -> ailleurs le chemin ne
 # resout rien, la capability reste absente.
-pomeguac_agent_acme_script: "{{ pomeguac_project_dir }}/environments/prod/openbao/issue-letsencrypt-subdomain.sh"
+sportal_agent_acme_script: "{{ sportal_project_dir }}/environments/prod/openbao/issue-letsencrypt-subdomain.sh"
 # Compte ACME (Let's Encrypt) pour l'emission automatisee par sous-domaine —
 # l'agent le fixe lui-meme, contrairement au wildcard ou l'operateur le tape a
 # la main (renew-letsencrypt.sh).
-pomeguac_agent_acme_email: "admin@example.com"
+sportal_agent_acme_email: "admin@example.com"
 # Domaines de base autorises pour l'emission Let's Encrypt par sous-domaine
 # (page admin Certificats) -- chacun ET ses sous-domaines. Projete dans le .env
 # de l'agent (ACME_ALLOWED_DOMAINS), controle par issue-letsencrypt-subdomain.sh.
-pomeguac_acme_allowed_domains:
-  - "{{ pomeguac_domain }}"
+sportal_acme_allowed_domains:
+  - "{{ sportal_domain }}"
 
 # URL INTERNE de l'agregateur api-v2 (reseau Docker du coeur), consommee par
 # credentials-api (routes/portal_apps.py, relais {id}/state). api-v2 ecoute sur 9100.
 # Doit exister ici + dans dot_env.j2 (pas de fallback).
-pomeguac_api_v2_url: "http://api-v2:9100"
+sportal_api_v2_url: "http://api-v2:9100"
 # -----------------------------------------------------------------------------
 # DNS interne (AD) : ecriture par nsupdate en GSS-TSIG (Kerberos)
 # -----------------------------------------------------------------------------
 # Les zones internes example.com et example.lan sont des zones AD : elles n'acceptent
 # que des mises a jour signees en GSS-TSIG. Deux comptes, deux portees :
 #   svc-dns-update (apps/dns-update) : ecrit example.com et example.lan. Lu par le
-#     controleur seul, au moment de l'usage (roles/pomeguac_dns_record).
-#   svc-acme-dns (apps/acme-dns) : n'ecrit QUE la zone pomeguac_acme_dns_zone. Son
-#     keytab est pose sur chaque client ACME (roles/pomeguac_acme_client) : un
+#     controleur seul, au moment de l'usage (roles/sportal_dns_record).
+#   svc-acme-dns (apps/acme-dns) : n'ecrit QUE la zone sportal_acme_dns_zone. Son
+#     keytab est pose sur chaque client ACME (roles/sportal_acme_client) : un
 #     client compromis ne peut ecrire que des TXT de defi, jamais kc., pki., portail.
 # Entree OpenBao : principal (ex. svc-dns-update@EXAMPLE.LAN), keytab_b64.
-pomeguac_ad_realm: "EXAMPLE.LAN"
-pomeguac_ad_kdcs:
+sportal_ad_realm: "EXAMPLE.LAN"
+sportal_ad_kdcs:
   - example-04.example.lan
   - example-01.example.lan
 # Controleur de domaine qui recoit TOUTES les ecritures, et que le validateur
@@ -121,64 +121,64 @@ pomeguac_ad_kdcs:
 # pour example.com le 17/11/2026). Nom pour Kerberos (SPN DNS/<nom>), IP pour
 # OpenBao et lego : les deux designent le MEME DC. DC arrete = emission en echec
 # visible, sans repli.
-pomeguac_dns_update_server: example-04.example.lan
-pomeguac_dns_update_server_ip: 10.10.0.4
-pomeguac_dns_update_openbao_app: apps/dns-update
+sportal_dns_update_server: example-04.example.lan
+sportal_dns_update_server_ip: 10.10.0.4
+sportal_dns_update_openbao_app: apps/dns-update
 # Zones que svc-dns-update peut ecrire (CNAME de defi, enregistrements permanents).
-pomeguac_dns_update_zones:
+sportal_dns_update_zones:
   - example.com
   - example.lan
-pomeguac_acme_dns_openbao_app: apps/acme-dns
+sportal_acme_dns_openbao_app: apps/acme-dns
 # Fichier (0600, sur l'hote OpenBao) role_id / secret_id de l'AppRole acme-eab :
-# ecrit par pomeguac_openbao (tag openbao_acme), lu par pomeguac_acme_client.
-pomeguac_openbao_acme_approle_file: /data/openbao/.approle-acme-eab
+# ecrit par sportal_openbao (tag openbao_acme), lu par sportal_acme_client.
+sportal_openbao_acme_approle_file: /data/openbao/.approle-acme-eab
 # Zone AD dediee aux defis ACME. _acme-challenge.<nom> est un CNAME vers
-# <nom>.<zone>, pose une fois par pomeguac_acme_client (depuis le controleur).
-pomeguac_acme_dns_zone: acme.example.lan
+# <nom>.<zone>, pose une fois par sportal_acme_client (depuis le controleur).
+sportal_acme_dns_zone: acme.example.lan
 # Enregistrements permanents de l'AD tenus par deploy-dns-records.yml.
 # Une entree : { zone, name (FQDN, dans la zone), type (A | CNAME | TXT),
 #                value, ttl (facultatif), state (present par defaut | absent) }
-pomeguac_dns_records:
-  - { zone: example.lan, name: "{{ pomeguac_guacamole_jmx_hostname }}", type: A, value: "{{ pomeguac_guacamole_backend_host }}" }
+sportal_dns_records:
+  - { zone: example.lan, name: "{{ sportal_guacamole_jmx_hostname }}", type: A, value: "{{ sportal_guacamole_backend_host }}" }
 # -----------------------------------------------------------------------------
 # Global domain and Keycloak OIDC
 # -----------------------------------------------------------------------------
-pomeguac_domain: example.com
-pomeguac_keycloak_issuer: "https://kc.{{ pomeguac_domain }}/realms/portal"
+sportal_domain: example.com
+sportal_keycloak_issuer: "https://kc.{{ sportal_domain }}/realms/portal"
 
-# Variables auto-derivees depuis pomeguac_keycloak_issuer. S'appliquent
-# a tous les playbooks (pas seulement ceux qui invoquent pomeguac_keycloak).
+# Variables auto-derivees depuis sportal_keycloak_issuer. S'appliquent
+# a tous les playbooks (pas seulement ceux qui invoquent sportal_keycloak).
 # Ne PAS les surcharger ici sauf cas tres specifique (Keycloak local,
 # URL frontend != backend). Override possible en host_vars.
-pomeguac_keycloak_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
-pomeguac_keycloak_host: "{{ pomeguac_keycloak_issuer | urlsplit('hostname') }}"
-pomeguac_keycloak_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+sportal_keycloak_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+sportal_keycloak_host: "{{ sportal_keycloak_issuer | urlsplit('hostname') }}"
+sportal_keycloak_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
 # Realm ou s'authentifie le compte de service de credentials-api
 # (client_credentials) : le realm applicatif, pas master.
-pomeguac_keycloak_auth_realm: "{{ pomeguac_keycloak_realm }}"
-pomeguac_keycloak_backend_url: "{{ pomeguac_keycloak_url }}"
-pomeguac_keycloak_host_backend_url: ""
+sportal_keycloak_auth_realm: "{{ sportal_keycloak_realm }}"
+sportal_keycloak_backend_url: "{{ sportal_keycloak_url }}"
+sportal_keycloak_host_backend_url: ""
 
 # -----------------------------------------------------------------------------
 # Docker image versions
 # -----------------------------------------------------------------------------
-pomeguac_nginx_version: "1.27-alpine"
-pomeguac_redis_version: "7.4-alpine"
-pomeguac_postgres_version: "15.17-alpine"
-pomeguac_guacamole_version: "1.6.0"
+sportal_nginx_version: "1.27-alpine"
+sportal_redis_version: "7.4-alpine"
+sportal_postgres_version: "15.17-alpine"
+sportal_guacamole_version: "1.6.0"
 # UID/GID DEDIE de guacd + proprietaire des donnees drive/record/staging/quarantine.
 # 64200 : hors plage des comptes de login de l'hote (NE PAS reutiliser 1000 =
 # collision avec le compte 'example'). Repercute : Dockerfile.guacd (ARG), chown des
-# repertoires (pomeguac_guacamole/drive_scan), livraison scanner.
-pomeguac_guacamole_uid: 64200
-pomeguac_guacamole_gid: 64200
+# repertoires (sportal_guacamole/drive_scan), livraison scanner.
+sportal_guacamole_uid: 64200
+sportal_guacamole_gid: 64200
 
 # Taille max d'un upload « Mes fichiers » (octets). SOURCE UNIQUE : consommee par
 # l'agent drive (guac-agent MAX_UPLOAD) ET par credentials-api (validation
 # Content-Length + expo au front). 524288000 = 500 Mo. Au-dela, rejet propre :
 # le front bloque avant l'envoi, l'API renvoie 413. Relever ici pour autoriser
 # plus gros (ex. 1073741824 = 1 Go) puis redeployer .86 (agent) + coeur (.env).
-pomeguac_guac_agent_max_upload_bytes: 524288000
+sportal_guac_agent_max_upload_bytes: 524288000
 
 # -----------------------------------------------------------------------------
 # fileshare — partage Samba du drive utilisateur (accès inter-VM)
@@ -193,14 +193,14 @@ pomeguac_guac_agent_max_upload_bytes: 524288000
 # Adresse ECRITE, pas derivee : `groups[...][0]` prenait le premier Guacamole
 # venu, ce qui interdit toute repartition entre plusieurs instances. Le
 # consommateur designe celle dont il depend.
-pomeguac_fileshare_host: "10.0.1.86"
+sportal_fileshare_host: "10.0.1.86"
 # Partages SMB exportes par la VM du drive et montes sur CHAQUE Guacamole
 # distant (meme chemin des deux cotes). Le trio drive/staging/quarantine est ce
 # dont l'extension « Transfert securise » a besoin : un Guacamole distant
 # (navigateur confine .90, futurs Guacamole) ecrit dans staging, le scanner de
 # la VM du drive livre dans drive ou isole dans quarantine.
 #   ro: true -> partage en lecture seule pour les consommateurs.
-pomeguac_fileshare_shares:
+sportal_fileshare_shares:
   - name: drive
     path: /data/guacamole/drive
   - name: staging
@@ -208,19 +208,19 @@ pomeguac_fileshare_shares:
   - name: quarantine
     path: /data/guacamole/quarantine
     ro: true
-pomeguac_fileshare_user: "svcdrive"
-pomeguac_fileshare_uid: "{{ pomeguac_guacamole_uid }}"
-# pomeguac_fileshare_password : dans secrets.yml (commit privé)
+sportal_fileshare_user: "svcdrive"
+sportal_fileshare_uid: "{{ sportal_guacamole_uid }}"
+# sportal_fileshare_password : dans secrets.yml (commit privé)
 
 # Kerberos guacd : indispensable pour les comptes "Protected Users" (admin de
 # domaine) — NTLM leur est interdit, la NLA doit se faire en Kerberos (comme mstsc).
 # KDC epingles (flux firewall verrouille, cf MATRICE-FLUX flux 61). Login en UPN
 # user@EXAMPLE.LAN cote credential.
-pomeguac_guacamole_krb5_realm: "EXAMPLE.LAN"
-pomeguac_guacamole_krb5_kdcs: "10.10.0.2,10.10.0.4"
+sportal_guacamole_krb5_realm: "EXAMPLE.LAN"
+sportal_guacamole_krb5_kdcs: "10.10.0.2,10.10.0.4"
 # Synchro horloge. Kerberos rejette un ticket decale de plus de 5 min du KDC
 # (KRB_AP_ERR_SKEW), la synchro est donc une dependance fonctionnelle, pas un
-# confort. Gere par pomeguac_host (systemd-timesyncd). Vide => defaut OS.
+# confort. Gere par sportal_host (systemd-timesyncd). Vide => defaut OS.
 #
 # HIERARCHIE, a comprendre avant de "corriger" une valeur :
 #   10.10.1.254            strate superieure, reference de temps du site
@@ -229,19 +229,19 @@ pomeguac_guacamole_krb5_kdcs: "10.10.0.2,10.10.0.4"
 #
 # Pointer .254 (defaut ci-dessous) ou un KDC est correct : les deux sont dans la
 # meme chaine. Ce qui casserait, c'est d'en sortir.
-pomeguac_ntp_servers:
+sportal_ntp_servers:
   - "10.10.1.254"
 #  - "10.10.0.4"
-pomeguac_oauth2_proxy_version: "v7.15.2"
-# pingvin-share-x : VM satellite .87 (groupe pomeguac_pingvin).
+sportal_oauth2_proxy_version: "v7.15.2"
+# pingvin-share-x : VM satellite .87 (groupe sportal_pingvin).
 # Mono-app + SQLite + ClamAV dedie.
 # Port interne 3000, bind 0.0.0.0 pour exposer a HAProxy (core 1.85).
-pomeguac_pingvin_version: "v1.19.1"
-pomeguac_pingvin_clamav_version: "1.4"
-pomeguac_pingvin_bind: "0.0.0.0"
-pomeguac_pingvin_port: 3000
-pomeguac_pingvin_backend_host: "10.0.1.87"
-pomeguac_pingvin_backend_port: 3000
+sportal_pingvin_version: "v1.19.1"
+sportal_pingvin_clamav_version: "1.4"
+sportal_pingvin_bind: "0.0.0.0"
+sportal_pingvin_port: 3000
+sportal_pingvin_backend_host: "10.0.1.87"
+sportal_pingvin_backend_port: 3000
 
 # Akvorado : collecteur NetFlow/IPFIX/sFlow co-localise sur la VM satellite
 # Headscale (1.89) — matrice de flux reelle pour le chantier segmentation.
@@ -250,35 +250,35 @@ pomeguac_pingvin_backend_port: 3000
 # dedie, pas de declaration Kemp. Port 8095 = console (8085 pris par
 # headscale, 3000 par headplane, 9099 par l'agent). ClickHouse HTTP 8123
 # expose au Grafana existant (VLAN-C) pour la datasource ClickHouse.
-pomeguac_akvorado_version: "2.4.1"
-pomeguac_akvorado_kafka_version: "4.2.0"
-pomeguac_akvorado_valkey_version: "9.0"
-pomeguac_akvorado_clickhouse_version: "26.3"
-pomeguac_akvorado_bind: "0.0.0.0"
-pomeguac_akvorado_port: 8095
-pomeguac_akvorado_backend_host: "10.0.1.89"
-pomeguac_akvorado_backend_port: 8095
-pomeguac_akvorado_clickhouse_bind: "0.0.0.0"
-pomeguac_akvorado_clickhouse_http_port: 8123
+sportal_akvorado_version: "2.4.1"
+sportal_akvorado_kafka_version: "4.2.0"
+sportal_akvorado_valkey_version: "9.0"
+sportal_akvorado_clickhouse_version: "26.3"
+sportal_akvorado_bind: "0.0.0.0"
+sportal_akvorado_port: 8095
+sportal_akvorado_backend_host: "10.0.1.89"
+sportal_akvorado_backend_port: 8095
+sportal_akvorado_clickhouse_bind: "0.0.0.0"
+sportal_akvorado_clickhouse_http_port: 8123
 
-pomeguac_oidcwarden_version: "v2026.10.1-1"
-pomeguac_headscale_version: "0.29.3"
-pomeguac_headplane_version: "0.7.0"
-pomeguac_syncin_version: "2"
-pomeguac_keycloak_version: "26.0.7"
-pomeguac_openbao_version: "2.7.0"
+sportal_oidcwarden_version: "v2026.10.1-1"
+sportal_headscale_version: "0.29.3"
+sportal_headplane_version: "0.7.0"
+sportal_syncin_version: "2"
+sportal_keycloak_version: "26.0.7"
+sportal_openbao_version: "2.7.0"
 # La Suite numerique : les images d'une application sont publiees ensemble,
 # meme etiquette (Docs : impress-*, Fichiers : drive-*).
-pomeguac_docs_version: "v6.0.4"
-pomeguac_drive_version: "v0.25.3"
+sportal_docs_version: "v6.0.4"
+sportal_drive_version: "v0.25.3"
 # Collabora Online (CODE) de Fichiers : version du compose amont de Drive.
-pomeguac_drive_collabora_image: "collabora/code:26.04.2.2.1"
+sportal_drive_collabora_image: "collabora/code:26.04.2.2.1"
 # Euro-Office Document Server (fork d'ONLYOFFICE Docs), image amont autonome. Tag de release
 # de Euro-Office/DocumentServer (v9.3.8 du 13/11/2026), releve sur ghcr.io le 18/11/2026.
-pomeguac_eurooffice_image: "ghcr.io/euro-office/documentserver:v9.3.8"
+sportal_eurooffice_image: "ghcr.io/euro-office/documentserver:v9.3.8"
 
 # -----------------------------------------------------------------------------
-# Samba du partage de fichiers (role pomeguac_fileshare, VM Guacamole .86)
+# Samba du partage de fichiers (role sportal_fileshare, VM Guacamole .86)
 # -----------------------------------------------------------------------------
 # EPINGLE PAR EMPREINTE, et pas par tag. Ce n'est pas un exces de prudence :
 # releve du 23/08/2026 chez l'editeur, le tag `latest` et le tag versionne publie
@@ -307,78 +307,78 @@ pomeguac_eurooffice_image: "ghcr.io/euro-office/documentserver:v9.3.8"
 #      pas qu'il est monte.
 #
 # Le role compose la reference complete :
-#   pomeguac_fileshare_image = servercontainers/samba@<empreinte>
+#   sportal_fileshare_image = servercontainers/samba@<empreinte>
 # Le compose n'a PAS de valeur de repli : variable absente => echec bruyant,
 # plutot qu'un demarrage silencieux sur une image non identifiee.
-pomeguac_fileshare_digest: "sha256:de2f1c141e497ea287ba099788cb4526859f0b0336214a7e7dcf89d1f90525b7"
+sportal_fileshare_digest: "sha256:de2f1c141e497ea287ba099788cb4526859f0b0336214a7e7dcf89d1f90525b7"
 
-# Owner du repo GitHub (namespace ghcr.io/<owner>/pomeguac/*). Le TAG des 11
-# images du projet est unique : pomeguac_release_version (voir en tete).
+# Owner du repo GitHub (namespace ghcr.io/<owner>/sportal/*). Le TAG des 11
+# images du projet est unique : sportal_release_version (voir en tete).
 # Les images sont construites par .github/workflows/release.yml du dépôt qui
 # porte ce code (fork ou copie de s-portal) : owner = propriétaire de ce dépôt.
-pomeguac_github_owner: "example-org"
-# Dépôt cloné sur les cibles (pomeguac_config) et source des releases des
+sportal_github_owner: "example-org"
+# Dépôt cloné sur les cibles (sportal_config) et source des releases des
 # extensions Guacamole.
-pomeguac_github_repository: "{{ pomeguac_github_owner }}/s-portal"
+sportal_github_repository: "{{ sportal_github_owner }}/s-portal"
 # Amorçage d'une première installation : OpenBao n'existe pas encore, alors que
-# le rendu du .env et le login ghcr.io le lisent. Passer `-e pomeguac_openbao_bootstrap=true`
+# le rendu du .env et le login ghcr.io le lisent. Passer `-e sportal_openbao_bootstrap=true`
 # aux seules étapes qui précèdent son initialisation (docs/INSTALLATION.md § 5) :
 # ces lectures sont alors sautées, explicitement. Ne jamais le mettre à true ici.
-pomeguac_openbao_bootstrap: false
+sportal_openbao_bootstrap: false
 # Jeton GitHub (PAT classique, read:packages) : pull des images ghcr.io
-# (pomeguac_common/tasks/ghcr_login.yml) et releases des extensions Guacamole.
+# (sportal_common/tasks/ghcr_login.yml) et releases des extensions Guacamole.
 # Lu dans OpenBao (secret/apps/github-ghcr, champ token) par l'AppRole ansible,
 # au moment ou une tache l'utilise, sur le controleur. Plus dans secrets.yml.
 # OpenBao injoignable = echec explicite, jamais un jeton vide. Rotation :
 #   bao kv put secret/apps/github-ghcr token=... user=<github-user> scope=read:packages
-# puis un deploiement avec -e pomeguac_ghcr_force_login=true sur chaque VM.
-pomeguac_github_openbao_app: apps/github-ghcr
-pomeguac_github_token: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_github_openbao_app,
-    url=pomeguac_openbao_api_addr,
+# puis un deploiement avec -e sportal_ghcr_force_login=true sur chaque VM.
+sportal_github_openbao_app: apps/github-ghcr
+sportal_github_token: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_github_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.token }}"
-pomeguac_mss_api_version: "latest"
-pomeguac_mss_frontend_version: "latest"
+sportal_mss_api_version: "latest"
+sportal_mss_frontend_version: "latest"
 
 # -----------------------------------------------------------------------------
 # TLS certificates
 # -----------------------------------------------------------------------------
 # Filename (not path) of the wildcard certificate placed in /data/certs/
-pomeguac_tls_cert_filename: "wildcard.{{ pomeguac_domain }}.crt"
-pomeguac_tls_key_filename: "wildcard.{{ pomeguac_domain }}.key"
+sportal_tls_cert_filename: "wildcard.{{ sportal_domain }}.crt"
+sportal_tls_key_filename: "wildcard.{{ sportal_domain }}.key"
 
 # Paths inside the container/data directory (used in .env TLS_CERT_FILE / TLS_KEY_FILE)
-pomeguac_tls_cert_path: "/data/certs/{{ pomeguac_tls_cert_filename }}"
-pomeguac_tls_key_path: "/data/certs/{{ pomeguac_tls_key_filename }}"
+sportal_tls_cert_path: "/data/certs/{{ sportal_tls_cert_filename }}"
+sportal_tls_key_path: "/data/certs/{{ sportal_tls_key_filename }}"
 
 # Source des certs : fichiers presents dans /data/certs/ sur le controleur
 # (Ansible local) et dans awx-task (via AWX_ISOLATION_SHOW_PATHS). Meme
-# wildcard pour tous les hosts pomeguac, donc centralise ici.
+# wildcard pour tous les hosts sportal, donc centralise ici.
 #
 # Si besoin d'injection inline via un credential AWX (type custom), vider
-# ces vars au niveau JT et renseigner pomeguac_tls_cert_content /
+# ces vars au niveau JT et renseigner sportal_tls_cert_content /
 # _key_content en extra_vars (le role privilegie _src_path quand defini).
-pomeguac_tls_cert_src_path: "/data/certs/{{ pomeguac_tls_cert_filename }}"
-pomeguac_tls_key_src_path:  "/data/certs/{{ pomeguac_tls_key_filename }}"
+sportal_tls_cert_src_path: "/data/certs/{{ sportal_tls_cert_filename }}"
+sportal_tls_key_src_path:  "/data/certs/{{ sportal_tls_key_filename }}"
 
 # Optional custom CA certificates to copy to /data/certs/custom-ca/
 # Each item must have: src (path on controller) and dest (filename on host)
 # Example:
-#   pomeguac_custom_ca_certs:
+#   sportal_custom_ca_certs:
 #     - src: files/internal-ca.crt
 #       dest: internal-ca.crt
-pomeguac_custom_ca_certs: []
+sportal_custom_ca_certs: []
 
 # Autorités RETIRÉES de la confiance du magasin système de chaque hôte (rôle
-# pomeguac_ca_distrust, inclus par pomeguac_host). Chemins relatifs à
+# sportal_ca_distrust, inclus par sportal_host). Chemins relatifs à
 # /usr/share/ca-certificates. 18/11/2026 : les quatre racines emSign (eMudhra),
 # après la compromission de huit autorités intermédiaires (CVE-2026-91403).
 # Le JDK de l'image guacamole-web a son propre magasin : Dockerfile.guacamole.
-pomeguac_ca_distrust:
+sportal_ca_distrust:
   - mozilla/emSign_Root_CA_-_G1.crt
   - mozilla/emSign_ECC_Root_CA_-_G3.crt
   - mozilla/emSign_Root_CA_-_C1.crt
@@ -387,30 +387,30 @@ pomeguac_ca_distrust:
 # -----------------------------------------------------------------------------
 # oauth2-proxy
 # -----------------------------------------------------------------------------
-pomeguac_oidc_client_id: oauth2-proxy
-pomeguac_oauth2_proxy_http_port: 4180
-pomeguac_oauth2_proxy_https_port: 44180
-pomeguac_oauth2_proxy_metrics_port: 9090
-pomeguac_nginx_http_port: 80
-pomeguac_nginx_https_port: 443
+sportal_oidc_client_id: oauth2-proxy
+sportal_oauth2_proxy_http_port: 4180
+sportal_oauth2_proxy_https_port: 44180
+sportal_oauth2_proxy_metrics_port: 9090
+sportal_nginx_http_port: 80
+sportal_nginx_https_port: 443
 
 # -----------------------------------------------------------------------------
 # Guacamole
 # -----------------------------------------------------------------------------
-pomeguac_guacamole_oidc_client_id: guacamole
-pomeguac_guacamole_allowed_group: ""
+sportal_guacamole_oidc_client_id: guacamole
+sportal_guacamole_allowed_group: ""
 # Donnees de la VM Guacamole : drives et enregistrements de session.
-pomeguac_guacamole_data_base: /data/guacamole
-pomeguac_guacamole_recording_host_path: "{{ pomeguac_guacamole_data_base }}/record"
-pomeguac_guacamole_recording_container_path: /record
+sportal_guacamole_data_base: /data/guacamole
+sportal_guacamole_recording_host_path: "{{ sportal_guacamole_data_base }}/record"
+sportal_guacamole_recording_container_path: /record
 # URL publiques des instances Guacamole, par source (nom:url, separees par des
 # virgules) ; `local` = l'instance primaire.
-pomeguac_guacamole_instance_urls: "local:https://{{ pomeguac_guacamole_hostname }}"
+sportal_guacamole_instance_urls: "local:https://{{ sportal_guacamole_hostname }}"
 # Compte de service du portail dans Guacamole ; mot de passe dans OpenBao.
-pomeguac_guacamole_svc_admin_username: svc-portal-monitor
-pomeguac_guacamole_svc_admin_openbao_app: apps/guacamole-svc-admin
-pomeguac_postgres_data_uid: 70
-pomeguac_postgres_data_gid: 70
+sportal_guacamole_svc_admin_username: svc-portal-monitor
+sportal_guacamole_svc_admin_openbao_app: apps/guacamole-svc-admin
+sportal_postgres_data_uid: 70
+sportal_postgres_data_gid: 70
 
 # =============================================================================
 # CIBLE (non applique) — ADRESSER PLUSIEURS GUACAMOLE
@@ -418,7 +418,7 @@ pomeguac_postgres_data_gid: 70
 # Constat aujourd'hui : l'adresse de la VM Guacamole est ecrite SIX fois, dans
 # six variables qui designent la meme machine sous six angles differents —
 # hosts.yml (ansible_host), db_host, backend_host, guac_agent_url,
-# api_v2_agents, et deux dereferencements groups['pomeguac_guacamole'][0].
+# api_v2_agents, et deux dereferencements groups['sportal_guacamole'][0].
 # Aucune ne dit qu'elle parle du meme hote. Deplacer Guacamole = retrouver les
 # six. En instancier un second = impossible sans ambiguite : `[0]` prend le
 # premier venu, au hasard de l'ordre d'inventaire.
@@ -431,7 +431,7 @@ pomeguac_postgres_data_gid: 70
 #
 # hosts.yml — la declaration, une seule fois par instance :
 #
-#   pomeguac_guacamole:
+#   sportal_guacamole:
 #     hosts:
 #       guac-prod:   { ansible_host: 10.0.0.11 }
 #       guac-metier: { ansible_host: 10.0.0.12 }
@@ -439,29 +439,29 @@ pomeguac_postgres_data_gid: 70
 # host_vars/guac-prod.yml — CHAQUE instance porte SES valeurs, explicitement.
 # Rien n'est devine, rien n'est partage par accident :
 #
-#   pomeguac_guacamole_db_host:      "10.0.0.11"
-#   pomeguac_guacamole_db_port:      5432
-#   pomeguac_guacamole_backend_host: "10.0.0.11"
-#   pomeguac_guacamole_backend_port: 8081
-#   pomeguac_guac_agent_url:         "http://10.0.0.11:9098"
+#   sportal_guacamole_db_host:      "10.0.0.11"
+#   sportal_guacamole_db_port:      5432
+#   sportal_guacamole_backend_host: "10.0.0.11"
+#   sportal_guacamole_backend_port: 8081
+#   sportal_guac_agent_url:         "http://10.0.0.11:9098"
 #
 # host_vars/guac-metier.yml — la seconde, ses propres valeurs :
 #
-#   pomeguac_guacamole_db_host:      "10.0.0.12"
-#   pomeguac_guacamole_db_port:      5432
-#   pomeguac_guacamole_backend_host: "10.0.0.12"
-#   pomeguac_guacamole_backend_port: 8081
-#   pomeguac_guac_agent_url:         "http://10.0.0.12:9098"
+#   sportal_guacamole_db_host:      "10.0.0.12"
+#   sportal_guacamole_db_port:      5432
+#   sportal_guacamole_backend_host: "10.0.0.12"
+#   sportal_guacamole_backend_port: 8081
+#   sportal_guac_agent_url:         "http://10.0.0.12:9098"
 #
 # CHAQUE CONSOMMATEUR DESIGNE NOMMEMENT celle dont il depend — plus aucun `[0]`,
 # donc plus aucun hasard :
 #
-#   group_vars/pomeguac_bastion_guac.yml   (la VM bastion monte UN partage)
-#     pomeguac_fileshare_host: "10.0.0.11"        # instance prod, choisie
+#   group_vars/sportal_bastion_guac.yml   (la VM bastion monte UN partage)
+#     sportal_fileshare_host: "10.0.0.11"        # instance prod, choisie
 #
 #   host_vars/portal-core.example.lan.yml              (le coeur parle a UNE base)
-#     pomeguac_guacamole_db_host:      "10.0.0.11"
-#     pomeguac_guacamole_backend_host: "10.0.0.11"
+#     sportal_guacamole_db_host:      "10.0.0.11"
+#     sportal_guacamole_backend_host: "10.0.0.11"
 #
 # Ce qui RESTE derive, et c'est legitime : une composition de valeurs deja
 # definies, sans seconde definition. Exemple, `guacamole_internal_url` se
@@ -478,47 +478,47 @@ pomeguac_postgres_data_gid: 70
 # Si Guacamole est sur une VM separee, mettre ici l'IP/hostname accessible.
 # Nom de la source Guacamole par DEFAUT (celle visee quand une requete n'en
 # precise pas). `local` designe l'instance declaree par les variables
-# pomeguac_guacamole_db_* ci-dessous ; une base supplementaire porte son
+# sportal_guacamole_db_* ci-dessous ; une base supplementaire porte son
 # propre nom. Declaree ICI et pas ecrite en dur dans le code : le jour ou
 # l'instance par defaut change, c'est cette ligne qui bouge.
-pomeguac_guacamole_default_source: "local"
-pomeguac_guacamole_db_host: "10.0.1.86"
-pomeguac_guacamole_db_port: 5432
-pomeguac_guacamole_db_name: guacamole_db
-pomeguac_guacamole_db_user: guacamole_user
-pomeguac_guacamole_datasource: postgresql
+sportal_guacamole_default_source: "local"
+sportal_guacamole_db_host: "10.0.1.86"
+sportal_guacamole_db_port: 5432
+sportal_guacamole_db_name: guacamole_db
+sportal_guacamole_db_user: guacamole_user
+sportal_guacamole_datasource: postgresql
 
 # Sur la VM qui heberge guacamole-postgres : interface sur laquelle exposer
 # le port 5432 (override docker-compose). '0.0.0.0' pour accepter connexions
 # distantes (credentials-api sur autre VM). '127.0.0.1' pour loopback only.
-pomeguac_guacamole_db_bind: "0.0.0.0"
+sportal_guacamole_db_bind: "0.0.0.0"
 
 # -----------------------------------------------------------------------------
-# Base PORTAIL — instance Postgres DEDIEE (pomeguac-postgres) sur le core, pour
+# Base PORTAIL — instance Postgres DEDIEE (sportal-postgres) sur le core, pour
 # les donnees PROPRES du portail (settings, credentials v3, ownership, scan-log).
 # Decouple credentials-api de la base Guacamole (fini le squat de guacamole_db).
 # -----------------------------------------------------------------------------
-pomeguac_portal_db_image: "postgres:16-alpine"
-pomeguac_portal_db_host: "pomeguac-postgres"
-pomeguac_portal_db_port: 5432
-pomeguac_portal_db_name: "pomeguac_portal"
-pomeguac_portal_db_user: "pomeguac"
-# pomeguac_portal_db_password -> secrets.yml (genere)
+sportal_portal_db_image: "postgres:16-alpine"
+sportal_portal_db_host: "sportal-postgres"
+sportal_portal_db_port: 5432
+sportal_portal_db_name: "sportal_portal"
+sportal_portal_db_user: "sportal"
+# sportal_portal_db_password -> secrets.yml (genere)
 
 # -----------------------------------------------------------------------------
 # RDWeb (passerelle RDS) — consommee par credentials-api pour sync les
 # RemoteApps utilisateur et creer les connexions Guacamole correspondantes.
-# Laisser pomeguac_rdweb_url vide desactive la synchro.
+# Laisser sportal_rdweb_url vide desactive la synchro.
 # -----------------------------------------------------------------------------
-pomeguac_rdweb_url: "https://rds.{{ pomeguac_domain }}"
-pomeguac_rdweb_domain: "EXAMPLE"                # NetBIOS (mode NTLM)
+sportal_rdweb_url: "https://rds.{{ sportal_domain }}"
+sportal_rdweb_domain: "EXAMPLE"                # NetBIOS (mode NTLM)
 # Domaine DNS du realm Kerberos : forme le login UPN user@example.lan (mode Kerberos
-# par defaut). Distinct du NetBIOS. Realm = EXAMPLE.LAN (cf pomeguac_guacamole_krb5_realm).
-pomeguac_rdweb_realm_dns: "example.lan"
+# par defaut). Distinct du NetBIOS. Realm = EXAMPLE.LAN (cf sportal_guacamole_krb5_realm).
+sportal_rdweb_realm_dns: "example.lan"
 # Gateway sur le nom .lan (realm-mappe) pour que le Kerberos passe la passerelle
 # (rds.example.com n'est PAS dans le domain_realm .example.lan). Meme hote (10.10.2.10).
-pomeguac_rdweb_gateway_host: "RDS.EXAMPLE.LAN"
-pomeguac_rdweb_gateway_port: 443
+sportal_rdweb_gateway_host: "RDS.EXAMPLE.LAN"
+sportal_rdweb_gateway_port: 443
 # Broker de la ferme RDS : l'hote que les connexions RDP visent (`hostname`).
 #
 # DEFINITION AUTONOME. Le broker porte aujourd'hui la meme valeur que la
@@ -529,193 +529,193 @@ pomeguac_rdweb_gateway_port: 443
 # Les imports RDWeb lisent le broker dans le .rdp telecharge (`full address`) ;
 # cette variable sert a CREER un modele, ou il n'y a pas de .rdp — elle fournit
 # alors le DEFAUT, sans interdire de viser un autre hote.
-pomeguac_rdweb_broker_host: "RDS.EXAMPLE.LAN"
-pomeguac_rdweb_client_name: "GUACAMOLE"
-pomeguac_rdweb_cache_ttl: 300
+sportal_rdweb_broker_host: "RDS.EXAMPLE.LAN"
+sportal_rdweb_client_name: "GUACAMOLE"
+sportal_rdweb_cache_ttl: 300
 # Compte de service RDWeb pour l'énumération du CATALOGUE complet (vue admin
 # « Synchro RDWeb », toutes collections). Mot de passe = secrets.yml
-# (pomeguac_rdweb_sa_password). Vide => /api/admin/rdweb/state = 503.
-pomeguac_rdweb_sa_user: "sa-portail-rds"
+# (sportal_rdweb_sa_password). Vide => /api/admin/rdweb/state = 503.
+sportal_rdweb_sa_user: "sa-portail-rds"
 
 # Backend HAProxy vers l'instance Guacamole PRIMAIRE (routage Kemp via
-# pomeguac_guacamole_hostname). Defauts = nom de service Docker (cas
+# sportal_guacamole_hostname). Defauts = nom de service Docker (cas
 # colocated). Pour cross-VM : IP/hostname joignable + port expose par
 # guacamole-web sur l'hote (docker-compose expose 8081->8080 HTTP,
 # 8443->8443 HTTPS).
-pomeguac_guacamole_backend_host: "10.0.1.86"
-pomeguac_guacamole_backend_port: 8081
+sportal_guacamole_backend_host: "10.0.1.86"
+sportal_guacamole_backend_port: 8081
 # JMX de guacamole-web (port 9090 de .86) : TLS (certificat ACME de la PKI interne,
-# group_vars/pomeguac_guacamole.yml) et mot de passe (OpenBao apps/guacamole-jmx,
-# role pomeguac_guacamole, tasks/jmx.yml). Ce nom est dans le certificat et dans
+# group_vars/sportal_guacamole.yml) et mot de passe (OpenBao apps/guacamole-jmx,
+# role sportal_guacamole, tasks/jmx.yml). Ce nom est dans le certificat et dans
 # java.rmi.server.hostname : le client JMX doit l'employer, pas l'IP.
-pomeguac_guacamole_jmx_hostname: guacamole-jmx.example.lan
+sportal_guacamole_jmx_hostname: guacamole-jmx.example.lan
 # Repertoire monte en /jmx dans guacamole-web : jmx.crt/jmx.key et jmx.p12 poses par
-# pomeguac_acme_client, ssl.properties et mots de passe par pomeguac_guacamole.
-pomeguac_guacamole_jmx_dir: /data/guacamole/jmx
+# sportal_acme_client, ssl.properties et mots de passe par sportal_guacamole.
+sportal_guacamole_jmx_dir: /data/guacamole/jmx
 # Mot de passe du keystore PKCS12 : sans valeur de securite (fichier 0600, a cote de
 # la cle PEM en clair), exige par le format.
-pomeguac_guacamole_jmx_keystore_password: changeit
+sportal_guacamole_jmx_keystore_password: changeit
 
 # Bastion ephemere (navigateur confiné xrdp) : depuis la refonte, il vit sur SA
-# VM dediee .90 (groupe pomeguac_bastion_guac) qui porte un Guacamole json-auth
+# VM dediee .90 (groupe sportal_bastion_guac) qui porte un Guacamole json-auth
 # dedie (contexte /ephnav) + le spawner kiosk. credentials-api :
 #   - appelle l'AGENT .90 (spawn/destroy/list conteneurs)  -> broker_url
 #   - POSTE le token json-auth au Guac .90 en interne      -> guac_token_url
 #   - redirige le navigateur vers le sous-path public       -> guac_public_url
 # Le carnet d'affectations vit dans le store de credentials-api (plus de base Guac).
-pomeguac_bastion_broker_url: "http://10.0.1.90:9099"
-pomeguac_bastion_guac_token_url: "http://10.0.1.90:8080"
-pomeguac_bastion_guac_public_url: "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}/ephnav"
+sportal_bastion_broker_url: "http://10.0.1.90:9099"
+sportal_bastion_guac_token_url: "http://10.0.1.90:8080"
+sportal_bastion_guac_public_url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/ephnav"
 # Backend HAProxy du Guac bastion (sous-path /ephnav du portail, bypass auth).
-pomeguac_bastion_guac_backend_host: "10.0.1.90"
-pomeguac_bastion_guac_backend_port: 8080
+sportal_bastion_guac_backend_host: "10.0.1.90"
+sportal_bastion_guac_backend_port: 8080
 # Agent unifie de la VM OpenBao (capability `acme`) — credentials-api y relaie
 # l'emission Let's Encrypt par sous-domaine. Meme mecanique que
-# pomeguac_bastion_broker_url : IP fixe de l'inventaire, port agent standard.
-pomeguac_acme_agent_url: "http://10.0.1.84:9099"
+# sportal_bastion_broker_url : IP fixe de l'inventaire, port agent standard.
+sportal_acme_agent_url: "http://10.0.1.84:9099"
 
 # Agent de la VM Filestash (.89) — credentials-api y relaie la revocation des sessions
 # Filestash a la deconnexion du portail (capability app-proxy, cible filestash). Meme
 # mecanique que l'agent acme : IP fixe de l'inventaire, port agent standard, autorisation
 # par liste d'IP de l'agent. Vide = couche Filestash absente de la cascade.
-pomeguac_filestash_agent_url: "http://10.0.1.89:9099"
+sportal_filestash_agent_url: "http://10.0.1.89:9099"
 # Filestash est servi sous portail.<domaine>/filestash/ (haproxy_path_backends, FILESTASH_BASE) ; sa
 # session dure 30 minutes d'inactivite. Valeurs partagees par le role (VM .89) et credentials-api
 # (cookie pose a l'ouverture de session) : une seule source.
-pomeguac_filestash_base: "/filestash"
+sportal_filestash_base: "/filestash"
 # Port d'ecoute de Filestash (general.port) : lu par le role, par l'app-proxy de l'agent de la VM et par la route
 # HAProxy du coeur (host_vars) — une seule source.
-pomeguac_filestash_port: 8334
-pomeguac_filestash_cookie_timeout: 30
+sportal_filestash_port: 8334
+sportal_filestash_cookie_timeout: 30
 # Nom public (celui du portail, Filestash est sous /filestash/) et connexions proposees par Filestash. Champs figes :
 # l'utilisateur ne saisit que son compte et son mot de passe AD, qui est aussi le compte
 # du NAS ; les ACL du NAS s'appliquent avec ce compte.
-pomeguac_filestash_hostname: "{{ pomeguac_portal_hostname }}"
-pomeguac_filestash_connections:
+sportal_filestash_hostname: "{{ sportal_portal_hostname }}"
+sportal_filestash_connections:
   - type: samba
     label: NAS
-    host: example-nas.{{ pomeguac_domain }}
+    host: example-nas.{{ sportal_domain }}
     share: portail
   # Serveur Windows d'essai (ACL Windows) : seul l'hote est fige, le partage se saisit.
   - type: samba
     label: Windows
     host: 10.10.0.5
 
-pomeguac_filestash_data_dir: /data/filestash
+sportal_filestash_data_dir: /data/filestash
 # Utilisateur du conteneur : identifiant dedie, hors des comptes de login de l'hote (1000 = compte
 # 'example'). Verifie libre sur les huit noeuds le 27/10/2026. Pose par ARG FILESTASH_UID de
 # environments/prod/filestash/Dockerfile : les deux valeurs bougent ensemble.
-pomeguac_filestash_uid: "1100"
-pomeguac_filestash_gid: "1100"
+sportal_filestash_uid: "1100"
+sportal_filestash_gid: "1100"
 # general.force_ssl : Filestash est servi en HTTPS par HAProxy ; sans lui il redirige vers http://<hote>
 # (bloque par le navigateur) et traite les cookies comme servis en clair. Avec general.host renseigne,
 # il refuse aussi les requetes d'API dont le Host n'est pas ce nom (SecureOrigin).
-pomeguac_filestash_force_ssl: true
+sportal_filestash_force_ssl: true
 # Edition bureautique (plugin plg_editor_wopi, features.office de config.json), active par
-# pomeguac_deploy_eurooffice. Trois adresses, une par point de vue :
+# sportal_deploy_eurooffice. Trois adresses, une par point de vue :
 #   office_server         : Euro-Office vu par Filestash (lecture de /hosting/discovery, flux 100)
 #   filestash_server      : Filestash vu par Euro-Office (WOPISrc, sans le prefixe /filestash
 #                           que le plugin ajoute lui-meme, flux 101)
 #   rewrite_discovery_url : Euro-Office vu par le navigateur (iframe, via HAProxy)
-pomeguac_filestash_office_server: "http://{{ pomeguac_eurooffice_backend_host }}:{{ pomeguac_eurooffice_port }}"
-pomeguac_filestash_office_filestash_server: "http://{{ hostvars[groups['pomeguac_filestash'] | first].ansible_host }}:{{ pomeguac_filestash_port }}"
-pomeguac_filestash_office_rewrite_url: "https://{{ pomeguac_eurooffice_hostname }}"
+sportal_filestash_office_server: "http://{{ sportal_eurooffice_backend_host }}:{{ sportal_eurooffice_port }}"
+sportal_filestash_office_filestash_server: "http://{{ hostvars[groups['sportal_filestash'] | first].ansible_host }}:{{ sportal_filestash_port }}"
+sportal_filestash_office_rewrite_url: "https://{{ sportal_eurooffice_hostname }}"
 
 # --- Sas antivirus des envois (meme mecanique que le drive Guacamole) -------------------------------
 # Un seul montage pour staging/clean/quarantine : le deplacement du scanner est un renommage atomique.
-pomeguac_filestash_airlock_dir: /data/filestash/airlock
-pomeguac_filestash_clamav_dir: /data/filestash/clamav
-pomeguac_filestash_clamav_version: "{{ pomeguac_guacamole_clamav_version | default('1.4') }}"
+sportal_filestash_airlock_dir: /data/filestash/airlock
+sportal_filestash_clamav_dir: /data/filestash/clamav
+sportal_filestash_clamav_version: "{{ sportal_guacamole_clamav_version | default('1.4') }}"
 # Passages rapides : l'utilisateur attend le verdict (le sas Guacamole est a 10 s / 3 s).
-pomeguac_filestash_scan_poll_seconds: 2
-pomeguac_filestash_scan_settle_seconds: 1
+sportal_filestash_scan_poll_seconds: 2
+sportal_filestash_scan_settle_seconds: 1
 # Delai d'attente du verdict par le plugin ; reste sous timeout server de HAProxy (60 s).
-pomeguac_filestash_airlock_timeout_seconds: 50
+sportal_filestash_airlock_timeout_seconds: 50
 # Plafond d'un envoi = StreamMaxLength de clamd (octets) ; valeurs de clamd laissees a celles du drive.
-pomeguac_filestash_airlock_max_bytes: 104857600
+sportal_filestash_airlock_max_bytes: 104857600
 # Journal de scan : table filetransfer_scan_log de la base Guacamole, lue par la vue "Transfert securise".
-pomeguac_filestash_scan_db_host: "{{ pomeguac_guacamole_backend_host }}"
-pomeguac_filestash_scan_db_port: 5432
-pomeguac_filestash_scan_db_name: guacamole_db
-pomeguac_filestash_scan_db_user: guacamole_user
+sportal_filestash_scan_db_host: "{{ sportal_guacamole_backend_host }}"
+sportal_filestash_scan_db_port: 5432
+sportal_filestash_scan_db_name: guacamole_db
+sportal_filestash_scan_db_user: guacamole_user
 
 # --- Bastion SELF-SERVICE (un navigateur PAR user, cree A LA DEMANDE) ----------
 # Chemin ADMIN (affectation manuelle) INCHANGE. Ici la personne cree/relance SON
 # navigateur depuis le portail (idempotent : un seul par user). Le cap GLOBAL reste
-# celui de l'agent .90 (pomeguac_bastion_max_sessions). Un reaper cote credentials-api
+# celui de l'agent .90 (sportal_bastion_max_sessions). Un reaper cote credentials-api
 # reconcilie carnet<->conteneurs et ferme les navigateurs self-service inactifs (TTL).
-pomeguac_bastion_selfservice_enabled: true           # true pour activer le bouton user
+sportal_bastion_selfservice_enabled: true           # true pour activer le bouton user
 # Site ouvert par le navigateur confiné. C'est L'INTRANET : cote portail, cette
 # porte se presente comme une application nommee simplement « Intranet ».
-pomeguac_bastion_selfservice_url: "http://intranet.example.lan"   # site ouvert dans le navigateur confiné
-pomeguac_bastion_selfservice_variant: "chromium"     # chromium (--disable-gpu, sans 3D) | firefox
+sportal_bastion_selfservice_url: "http://intranet.example.lan"   # site ouvert dans le navigateur confiné
+sportal_bastion_selfservice_variant: "chromium"     # chromium (--disable-gpu, sans 3D) | firefox
 # Filtre de navigation du navigateur confiné. VIDE, la valeur retombait sur le
-# defaut de la variante (pomeguac_bastion_chromium_allowed_domains) : la
+# defaut de la variante (sportal_bastion_chromium_allowed_domains) : la
 # restriction reellement appliquee n'etait donc pas celle qu'on croyait regler
 # ici. Declaree explicitement.
-pomeguac_bastion_selfservice_allowed_domains:
+sportal_bastion_selfservice_allowed_domains:
   - example.com
   - example.lan
-pomeguac_bastion_selfservice_custom_domains:         # plafond de la liste blanche saisie au lancement (admin/correspondant)
+sportal_bastion_selfservice_custom_domains:         # plafond de la liste blanche saisie au lancement (admin/correspondant)
   - example.com
   - example.lan
-pomeguac_bastion_selfservice_group: ""               # groupe Keycloak requis (vide = tout user authentifie)
-pomeguac_bastion_selfservice_ttl_minutes: 30         # menage : ferme un navigateur plus vieux que N min (0 = jamais)
-pomeguac_bastion_reaper_interval_seconds: 60         # periode du reaper (0 = desactive)
+sportal_bastion_selfservice_group: ""               # groupe Keycloak requis (vide = tout user authentifie)
+sportal_bastion_selfservice_ttl_minutes: 30         # menage : ferme un navigateur plus vieux que N min (0 = jamais)
+sportal_bastion_reaper_interval_seconds: 60         # periode du reaper (0 = desactive)
 
 # Guac Agent : service HTTP (port 9098) sur la VM Guacamole .86 pour gestion
 # des drives RDP. credentials-api l'appelle pour lister/purger les drives.
-# Le token vit dans secrets.yml (pomeguac_guac_agent_token).
-pomeguac_guac_agent_port: 9098
-pomeguac_guac_agent_listen_addr: "0.0.0.0"
-pomeguac_guac_agent_drive_path: "/data/guacamole/drive"
-pomeguac_guac_agent_script_path: "/data/guacamole/guac-agent.py"
-pomeguac_guac_agent_token_file: "/data/guacamole/guac-agent.token"
-pomeguac_guac_agent_log_dir: "/var/log/guacamole"
-pomeguac_guac_agent_url: "http://10.0.1.86:9098"
+# Le token vit dans secrets.yml (sportal_guac_agent_token).
+sportal_guac_agent_port: 9098
+sportal_guac_agent_listen_addr: "0.0.0.0"
+sportal_guac_agent_drive_path: "/data/guacamole/drive"
+sportal_guac_agent_script_path: "/data/guacamole/guac-agent.py"
+sportal_guac_agent_token_file: "/data/guacamole/guac-agent.token"
+sportal_guac_agent_log_dir: "/var/log/guacamole"
+sportal_guac_agent_url: "http://10.0.1.86:9098"
 # Agent UNIFIE de la VM Guacamole (9099, network_mode host). Derive de l'hote du
-# groupe pomeguac_guacamole plutot que fige : le plan d'adressage est herite du
+# groupe sportal_guacamole plutot que fige : le plan d'adressage est herite du
 # POC et bougera. Vide si le groupe est absent.
 # (La capability `rds-preflight` a ete retiree avec le prevol RDS.)
 # Adresse ECRITE, pour la meme raison que fileshare_host.
-pomeguac_guac_host_agent_url: "http://10.0.1.86:9099"
+sportal_guac_host_agent_url: "http://10.0.1.86:9099"
 
 # Nomenclature de l'arbre Guacamole : groupe parent (ORGANIZATIONAL) sous lequel
 # credentials-api cree le dossier personnel de chaque utilisateur (nomme par son
 # login). Ex: ROOT/UTILISATEURS/jdupont. Vide => dossiers a la racine (ROOT).
 # Le groupe doit exister dans Guacamole (sinon fallback ROOT). Bascule a froid
 # recommandee : les dossiers deja crees a ROOT ne sont pas deplaces automatiquement.
-pomeguac_guac_users_parent_group: "UTILISATEURS"
+sportal_guac_users_parent_group: "UTILISATEURS"
 
 # Vaultwarden satellite : 1.88, port host 8222 -> container 80.
-pomeguac_oidcwarden_backend_host: "10.0.1.88"
-pomeguac_oidcwarden_backend_port: 8222
+sportal_oidcwarden_backend_host: "10.0.1.88"
+sportal_oidcwarden_backend_port: 8222
 
 # OpenBao sur VM satellite DÉDIÉE (10.0.1.84), port 8200 (TLS).
 # HAProxy y route l'UI openbao.<domain> derriere oauth2-proxy (gate admin).
-pomeguac_openbao_backend_host: "10.0.1.84"
-pomeguac_openbao_port: 8200
-pomeguac_openbao_backend_port: "{{ pomeguac_openbao_port }}"
+sportal_openbao_backend_host: "10.0.1.84"
+sportal_openbao_port: 8200
+sportal_openbao_backend_port: "{{ sportal_openbao_port }}"
 # Adresse de l'API lue par Ansible et les services (directe, pas par le nom
 # public) : derivee de l'hote et du port ci-dessus.
-pomeguac_openbao_api_addr: "https://{{ pomeguac_openbao_backend_host }}:{{ pomeguac_openbao_port }}"
+sportal_openbao_api_addr: "https://{{ sportal_openbao_backend_host }}:{{ sportal_openbao_port }}"
 # Role PKI par defaut des certificats internes (bootstrap-openbao.sh).
-pomeguac_pki_role_name: internal
+sportal_pki_role_name: internal
 
 # Headscale + Headplane satellite : 1.89, ports host 8085 -> container 8080
 # (headscale) et 3000 (headplane). En stand-by 2026-05-13 : containers
 # stoppes, tailscaled local desinstalle (cf feedback_headscale_a_eviter).
-# Garder pomeguac_deploy_headscale=false tant que le sujet n'est pas
+# Garder sportal_deploy_headscale=false tant que le sujet n'est pas
 # repris -- evite que deploy-core regenere des blocs HAProxy qui pointent
 # vers un satellite eteint.
-pomeguac_headscale_backend_host: "10.0.1.89"
-pomeguac_headscale_backend_port: 8085
+sportal_headscale_backend_host: "10.0.1.89"
+sportal_headscale_backend_port: 8085
 # Port HTTP et interface d'ecoute de headscale sur sa VM (service retire).
-# 127.0.0.1 partout ; le groupe pomeguac_headscale passe a 0.0.0.0.
-pomeguac_headscale_http_port: 8085
-pomeguac_headscale_bind: "127.0.0.1"
-pomeguac_headplane_backend_host: "10.0.1.89"
-pomeguac_headplane_backend_port: 3000
+# 127.0.0.1 partout ; le groupe sportal_headscale passe a 0.0.0.0.
+sportal_headscale_http_port: 8085
+sportal_headscale_bind: "127.0.0.1"
+sportal_headplane_backend_host: "10.0.1.89"
+sportal_headplane_backend_port: 3000
 
 # Instances Guacamole ADDITIONNELLES (0..N). Chaque entree genere
 # ACL host, backend, routing OIDC-native dans HAProxy. Les clients
@@ -729,45 +729,45 @@ pomeguac_headplane_backend_port: 3000
 #   allowed_groups  (list[str], optionnel) — restriction acces par groupe
 #
 # Exemple :
-# pomeguac_guacamole_extra_instances:
+# sportal_guacamole_extra_instances:
 #   - name: guac16
 #     hostname: "guac16.example.com"
 #     backend_host: "10.1.2.3"
 #     backend_port: 8443
 #     ssl: true
 #     allowed_groups: ["GG-USER-GUACAMOLE"]
-pomeguac_guacamole_extra_instances: []
+sportal_guacamole_extra_instances: []
 
 # -----------------------------------------------------------------------------
 # Metrics / monitoring (Zabbix / Prometheus)
 # -----------------------------------------------------------------------------
 # HAProxy : endpoint /metrics (Prometheus) + /stats (HTML auth basic)
 # sur http://<host>:8404/. Scrape Zabbix HTTP agent ou Prometheus.
-pomeguac_haproxy_stats_bind: "0.0.0.0"
-pomeguac_haproxy_stats_port: 8404
-pomeguac_haproxy_stats_user: "monitoring"
-# password dans secrets.yml (pomeguac_haproxy_stats_password)
+sportal_haproxy_stats_bind: "0.0.0.0"
+sportal_haproxy_stats_port: 8404
+sportal_haproxy_stats_user: "monitoring"
+# password dans secrets.yml (sportal_haproxy_stats_password)
 
 # oauth2-proxy : Prometheus natif sur :9090. Binding 0.0.0.0 par defaut ;
 # restreindre a 127.0.0.1 si Zabbix agent local.
-pomeguac_oauth2_metrics_bind: "0.0.0.0"
+sportal_oauth2_metrics_bind: "0.0.0.0"
 
 # SMTP — relai interne EXAMPLE (port 25 + STARTTLS, pas d'auth), lu par Docs,
 # Fichiers et l'anti-bot.
 # Surcharger uniquement pour un relai externe nécessitant une authentification.
-pomeguac_smtp_host: "relaismtp.{{ pomeguac_domain }}"
-pomeguac_smtp_port: 25
-pomeguac_smtp_from: "noreply@{{ pomeguac_domain }}"
-pomeguac_smtp_tls: true
-pomeguac_smtp_auth: false
-# Vides tant que pomeguac_smtp_auth est false (relais sans authentification).
-pomeguac_smtp_user: ""
-pomeguac_smtp_password: ""
+sportal_smtp_host: "relaismtp.{{ sportal_domain }}"
+sportal_smtp_port: 25
+sportal_smtp_from: "noreply@{{ sportal_domain }}"
+sportal_smtp_tls: true
+sportal_smtp_auth: false
+# Vides tant que sportal_smtp_auth est false (relais sans authentification).
+sportal_smtp_user: ""
+sportal_smtp_password: ""
 
 # -----------------------------------------------------------------------------
 # Vaultwarden / OIDCWarden
 # -----------------------------------------------------------------------------
-pomeguac_oidcwarden_client_id: vaultwarden
+sportal_oidcwarden_client_id: vaultwarden
 # Secrets d'OIDCWarden : dans OpenBao (secret/apps/oidcwarden) depuis le
 # 04/11/2026, lus par l'AppRole ansible au moment du rendu, sur le controleur.
 # admin_token = ADMIN_TOKEN (page /admin) ; sso_client_secret = secret du client
@@ -775,57 +775,57 @@ pomeguac_oidcwarden_client_id: vaultwarden
 # OpenBao injoignable = echec explicite, jamais une valeur vide. Rotation :
 #   bao kv patch secret/apps/oidcwarden sso_client_secret=...   (ou admin_token=...)
 # puis configure-keycloak.yml (secret client) et deploy-oidcwarden.yml.
-pomeguac_oidcwarden_openbao_app: apps/oidcwarden
-pomeguac_oidcwarden_admin_token: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_oidcwarden_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_oidcwarden_openbao_app: apps/oidcwarden
+sportal_oidcwarden_admin_token: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_oidcwarden_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.admin_token }}"
-pomeguac_oidcwarden_client_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_oidcwarden_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_oidcwarden_client_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_oidcwarden_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.sso_client_secret }}"
-pomeguac_oidcwarden_signups_allowed: false
-pomeguac_oidcwarden_invitations_allowed: true
-pomeguac_oidcwarden_port: 8222
-pomeguac_oidcwarden_sso_only: false
-pomeguac_oidcwarden_roles_enabled: true
-pomeguac_oidcwarden_roles_token_path: "/resource_access/vaultwarden/roles"
-pomeguac_oidcwarden_orgs_enabled: true
-pomeguac_oidcwarden_orgs_revocation: true
-pomeguac_oidcwarden_orgs_token_path: "/groups"
+sportal_oidcwarden_signups_allowed: false
+sportal_oidcwarden_invitations_allowed: true
+sportal_oidcwarden_port: 8222
+sportal_oidcwarden_sso_only: false
+sportal_oidcwarden_roles_enabled: true
+sportal_oidcwarden_roles_token_path: "/resource_access/vaultwarden/roles"
+sportal_oidcwarden_orgs_enabled: true
+sportal_oidcwarden_orgs_revocation: true
+sportal_oidcwarden_orgs_token_path: "/groups"
 # Mapping groupes Keycloak -> orgs/collections vaultwarden (cf oidcwarden/GROUPS-MAPPING.md).
 # all_collections=true : tout membre de l'org voit TOUTES ses collections (modele simple).
 # Passer a false pour un acces FIN : groupe OIDC -> groupe d'org (ExternalId) -> collection(s).
-pomeguac_oidcwarden_orgs_all_collections: true
-pomeguac_oidcwarden_orgs_groups_enabled: true
+sportal_oidcwarden_orgs_all_collections: true
+sportal_oidcwarden_orgs_groups_enabled: true
 # Liste des groupes AD dedies vaultwarden (mapping + revocation scopes). Vide = tous les
 # ~300 groupes AD consideres. Ex quand mapping fin defini : "GG-INFRA,GG-APP,GG-SERVICE-A".
-pomeguac_oidcwarden_groups_allowlist: ""
+sportal_oidcwarden_groups_allowlist: ""
 
 # -----------------------------------------------------------------------------
 # Headscale
 # -----------------------------------------------------------------------------
-pomeguac_headscale_https_port: 9443
-pomeguac_headscale_metrics_port: 9091
-pomeguac_headplane_port: 3000
-pomeguac_headscale_ui_port: 8000
-pomeguac_headscale_oidc_client_id: "headscale"
-pomeguac_headplane_oidc_client_id: "headplane"
+sportal_headscale_https_port: 9443
+sportal_headscale_metrics_port: 9091
+sportal_headplane_port: 3000
+sportal_headscale_ui_port: 8000
+sportal_headscale_oidc_client_id: "headscale"
+sportal_headplane_oidc_client_id: "headplane"
 
 # Agent Headplane embarque (https://headplane.net/features/agent) : enrichit
 # l'UI avec les infos noeuds (OS, version Tailscale, hostname) et ouvre le
 # SSH web vers les noeuds du tailnet. Requiert Headscale >= 0.28 ; pre-auth
 # keys auto-generees via l'API key. L'utilisateur Headscale "headplane-agent"
 # est cree idempotemment par le role au deploy (tasks/deploy.yml).
-pomeguac_headplane_agent_enabled: true
+sportal_headplane_agent_enabled: true
 
 # DNS des clients VPN — PILOTÉ ICI, ET NULLE PART AILLEURS.
 #
@@ -846,8 +846,8 @@ pomeguac_headplane_agent_enabled: true
 #
 # Pour changer le DNS des clients VPN : modifier ci-dessous, puis
 # `ansible-playbook deploy-headscale.yml`.
-pomeguac_headscale_magic_dns: true
-pomeguac_headscale_base_domain: "tailscale.example.internal"
+sportal_headscale_magic_dns: true
+sportal_headscale_base_domain: "tailscale.example.internal"
 # Résolveurs INTERNES (contrôleurs de domaine AD, = les KDC Kerberos). Ils
 # résolvent aussi l'extérieur, donc pas besoin de DNS scindé : tout le DNS des
 # clients VPN passe par eux. Ce qui était servi avant — 10.10.1.254 (le
@@ -855,19 +855,19 @@ pomeguac_headscale_base_domain: "tailscale.example.internal"
 # envoyait les requêtes des clients VPN chez Google.
 # `override_local_dns` vaut true par défaut : ces serveurs remplacent le
 # résolveur du poste tant que le VPN est monté.
-pomeguac_headscale_nameservers_global:
+sportal_headscale_nameservers_global:
   - 10.10.0.2
   - 10.10.0.4
 
 # Split DNS — per-domain nameserver override.
 # Format: { "domaine.tld": ["ip_dns"] }. ATTENTION : les clés de dict ne sont
 # PAS templatées par Ansible — écrire le domaine en clair, jamais "{{ var }}".
-pomeguac_headscale_nameservers_split: {}
+sportal_headscale_nameservers_split: {}
 
 # Domaines de recherche ajoutés au resolv.conf des clients VPN. `example.lan`
 # permet de joindre un serveur interne par son nom court. Le template y ajoute
-# automatiquement pomeguac_domain et base_domain.
-pomeguac_headscale_search_domains:
+# automatiquement sportal_domain et base_domain.
+sportal_headscale_search_domains:
   - example.lan
 
 # Extra DNS records — statically defined but modifiable via Headplane API /api/v1/dns
@@ -878,15 +878,15 @@ pomeguac_headscale_search_domains:
 # ce chemin contournait Kemp (GeoIP+WAF). Le tailnet est un mesh entre postes
 # uniquement. Si un accès infra via VPN redevient un besoin : passerelle
 # subnet-router dédiée et firewallée, pas de client sur le core.
-pomeguac_headscale_dns_records: []
+sportal_headscale_dns_records: []
 
 # Exit node — for a specific VPN client to serve as exit node (e.g., for routing all traffic)
 # Leave empty to disable. Format: "hostname-from-tailnet-list"
-pomeguac_headscale_exit_node: ""
+sportal_headscale_exit_node: ""
 
 # Routes advertised by exit node(s) — auto-accepted or require approval via Headplane
 # Leave empty to disable route sharing
-pomeguac_headscale_exit_node_routes: []
+sportal_headscale_exit_node_routes: []
 
 # -----------------------------------------------------------------------------
 # ProConnect — Keycloak agit comme Fournisseur d'Identite (FI)
@@ -894,26 +894,26 @@ pomeguac_headscale_exit_node_routes: []
 # ProConnect (ex-AgentConnect) APPELLE ce realm pour authentifier les agents
 # EXAMPLE aupres d'autres services de l'Etat. Cf.
 # docs/04-modules/keycloak/KEYCLOAK-FI-PROCONNECT.md — client Keycloak declare
-# dans pomeguac_keycloak/defaults/configure.yml.
+# dans sportal_keycloak/defaults/configure.yml.
 #
 # STATUT au 24/09/2026 : formulaire FI (demarches-simplifiees.fr,
 # demande-creation-fi-fca) PAS ENCORE SOUMIS. PROCONNECT_DOMAIN ci-dessous
 # obtenus par ProConnect (via leur espace partenaires) mais l'idp_id / la
 # verification DNS TXT (proconnect-identity-provider-<idp_id> sur example.com)
 # restent a faire cote EXAMPLE avant que ProConnect appelle reellement ce realm.
-pomeguac_siret: "00000000000000"  # SIRET Example Org
+sportal_siret: "00000000000000"  # SIRET Example Org
 
 # Domaines ProConnect (reseau Internet, EXAMPLE n'est pas sur le RIE) : deux
 # environnements, un seul client Keycloak qui declare les deux redirect_uris.
-pomeguac_proconnect_domain_integration: "fca.integ01.dev-agentconnect.fr"
-pomeguac_proconnect_domain_production:  "auth.agentconnect.gouv.fr"
+sportal_proconnect_domain_integration: "fca.integ01.dev-agentconnect.fr"
+sportal_proconnect_domain_production:  "auth.agentconnect.gouv.fr"
 
-pomeguac_proconnect_redirect_uris:
-  - "https://{{ pomeguac_proconnect_domain_integration }}/api/v2/oidc-callback"
-  - "https://{{ pomeguac_proconnect_domain_production }}/api/v2/oidc-callback"
-pomeguac_proconnect_post_logout_redirect_uris:
-  - "https://{{ pomeguac_proconnect_domain_integration }}/api/v2/client/logout-callback"
-  - "https://{{ pomeguac_proconnect_domain_production }}/api/v2/client/logout-callback"
+sportal_proconnect_redirect_uris:
+  - "https://{{ sportal_proconnect_domain_integration }}/api/v2/oidc-callback"
+  - "https://{{ sportal_proconnect_domain_production }}/api/v2/oidc-callback"
+sportal_proconnect_post_logout_redirect_uris:
+  - "https://{{ sportal_proconnect_domain_integration }}/api/v2/client/logout-callback"
+  - "https://{{ sportal_proconnect_domain_production }}/api/v2/client/logout-callback"
 
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------
@@ -921,12 +921,12 @@ pomeguac_proconnect_post_logout_redirect_uris:
 # -----------------------------------------------------------------------------
 # Sync-in
 # -----------------------------------------------------------------------------
-pomeguac_syncin_oidc_client_id: sync-in
-pomeguac_syncin_db_user: syncin
-pomeguac_syncin_db_name: syncin
-pomeguac_puid: 1001
-pomeguac_pgid: 1001
-pomeguac_tz: Europe/Paris
+sportal_syncin_oidc_client_id: sync-in
+sportal_syncin_db_user: syncin
+sportal_syncin_db_name: syncin
+sportal_puid: 1001
+sportal_pgid: 1001
+sportal_tz: Europe/Paris
 
 # -----------------------------------------------------------------------------
 # Credentials API
@@ -936,32 +936,32 @@ pomeguac_tz: Europe/Paris
 # liste de choix user (Credentials.jsx). Modifiable par l'admin via l'API
 # /api/admin/settings/credential-ttl. Au-delà de 24h un credential expiré est
 # refusé au lancement (TTL_STRICT_THRESHOLD_HOURS).
-pomeguac_credentials_expiry_hours: 24
+sportal_credentials_expiry_hours: 24
 
 # -----------------------------------------------------------------------------
 # Keycloak (standalone, optional)
-# Activé via pomeguac_deploy_keycloak dans secrets.yml
+# Activé via sportal_deploy_keycloak dans secrets.yml
 # -----------------------------------------------------------------------------
-pomeguac_keycloak_admin: admin
-pomeguac_keycloak_db_name: keycloak
-pomeguac_keycloak_db_user: keycloak
-pomeguac_keycloak_hostname: "kc.{{ pomeguac_domain }}"
-pomeguac_keycloak_proxy_mode: edge
-pomeguac_keycloak_hostname_strict: false
-pomeguac_keycloak_http_enabled: true
-pomeguac_keycloak_http_port: 8080
-pomeguac_keycloak_import_realm: false
+sportal_keycloak_admin: admin
+sportal_keycloak_db_name: keycloak
+sportal_keycloak_db_user: keycloak
+sportal_keycloak_hostname: "kc.{{ sportal_domain }}"
+sportal_keycloak_proxy_mode: edge
+sportal_keycloak_hostname_strict: false
+sportal_keycloak_http_enabled: true
+sportal_keycloak_http_port: 8080
+sportal_keycloak_import_realm: false
 
 # -----------------------------------------------------------------------------
 # Portal API
 # -----------------------------------------------------------------------------
-pomeguac_keycloak_service_client_id: portal-api
-pomeguac_keycloak_realms: portal
+sportal_keycloak_service_client_id: portal-api
+sportal_keycloak_realms: portal
 
 # -----------------------------------------------------------------------------
 # Groups — noms AD/Keycloak, définis ICI et nulle part ailleurs
 # -----------------------------------------------------------------------------
-# Le reste du dépôt désigne un groupe par sa CLÉ (pomeguac_groups.portal_admin),
+# Le reste du dépôt désigne un groupe par sa CLÉ (sportal_groups.portal_admin),
 # jamais par son nom : matrice d'accès, routes HAProxy, groupes Keycloak,
 # gabarits. Renommer un groupe = changer une valeur ici, puis redéployer ce qui
 # le consomme (deploy-core.yml, configure-keycloak.yml, satellites concernés).
@@ -969,12 +969,12 @@ pomeguac_keycloak_realms: portal
 #
 # CASSE SIGNIFICATIVE : HAProxy, oauth2-proxy et credentials-api comparent la
 # chaîne exacte ; une divergence avec l'AD retire les droits sans message.
-pomeguac_groups:
+sportal_groups:
   portal_admin: GG-ADMIN-PORTAIL              # administrateurs du portail, accès transverse
   portal_admin_app: GG-ADMIN-PORTAIL-APP
   portal_user: GG-USER-PORTAIL                # utilisateurs du portail
   portal_correspondants: GG-CORRESPONDANTS-PORTAIL  # niveau 1, entre admins et utilisateurs
-  # Roles a perimetre (pomeguac_portal_roles) : groupe du role et population geree.
+  # Roles a perimetre (sportal_portal_roles) : groupe du role et population geree.
   portal_ssir: GG-SSIR-PORTAIL                # correspondants SSIR, gerent les prestataires (09/11/2026)
   portal_presta: GG-PRESTA-PORTAIL            # prestataires (aussi membres de GG-USER-PORTAIL)
   correspondants_sssm: GG-CORRESPONDANTS-SSSM-PORTAIL  # correspondants SSSM (09/11/2026)
@@ -993,18 +993,18 @@ pomeguac_groups:
   etherpad_admin: GG-ADMIN-ETHERPAD           # is_admin d'Etherpad (claim roles)
   pharmsap_user: GG-USER-PORTAIL-PHARMSAP
 
-pomeguac_admin_group: "{{ pomeguac_groups.portal_admin }}"
-pomeguac_admin_app_group: "{{ pomeguac_groups.portal_admin_app }}"
-pomeguac_user_group: "{{ pomeguac_groups.portal_user }}"
+sportal_admin_group: "{{ sportal_groups.portal_admin }}"
+sportal_admin_app_group: "{{ sportal_groups.portal_admin_app }}"
+sportal_user_group: "{{ sportal_groups.portal_user }}"
 # Groupes "cote portail" : derivent des groupes de base (une seule valeur
 # source). Levier distinct conserve : surcharger ici si le groupe admin/user
 # du portail doit un jour differer du groupe admin/user infra.
-pomeguac_portal_admin_group: "{{ pomeguac_admin_group }}"
+sportal_portal_admin_group: "{{ sportal_admin_group }}"
 # Seed initial de applications.json (servi par credentials-api). Les apps creees manuellement
 # dans l'UI admin gardent leurs propres groupes — ceci n'affecte que la
 # generation initiale du fichier lorsque /data/portal/applications.json
 # n'existe pas encore.
-pomeguac_portal_user_group: "{{ pomeguac_user_group }}"
+sportal_portal_user_group: "{{ sportal_user_group }}"
 # Correspondants (niveau 1, entre les admins et les utilisateurs) : publient les
 # connexions preparees par un admin aupres des groupes dont ils s'occupent, voient
 # qui est connecte, lisent les logs. Aucun perimetre technique : ils publient vers
@@ -1012,7 +1012,7 @@ pomeguac_portal_user_group: "{{ pomeguac_user_group }}"
 # d'organisation, pas une barriere.
 # CASSE SIGNIFICATIVE : la comparaison est faite sur la chaine brute (auth.py) ;
 # une divergence avec l'AD retire tous les droits sans le moindre message.
-pomeguac_portal_correspondants_group: "{{ pomeguac_groups.portal_correspondants }}"
+sportal_portal_correspondants_group: "{{ sportal_groups.portal_correspondants }}"
 
 # Audiences de l'affichage, DANS L'ORDRE. L'affichage (masquage, libelles, ordre)
 # est porte par le groupe : trois groupes = trois vues, jamais une fusion. Cette
@@ -1026,11 +1026,11 @@ pomeguac_portal_correspondants_group: "{{ pomeguac_groups.portal_correspondants 
 # -----------------------------------------------------------------------------
 # Des categories d'utilisateurs de meme nature que les correspondants : chacune
 # voit et gere une population donnee. Le mecanisme NE NOMME JAMAIS une
-# population : toute autre se declare par une entree de pomeguac_portal_roles.
+# population : toute autre se declare par une entree de sportal_portal_roles.
 # Liste FERMEE : aucune creation de role depuis l'interface.
 #
 # Regles (appliquees par l'API, etapes 2 et 3 de la spec) :
-#   - un role porte des CAPACITES (pomeguac_portal_capabilities) ; un endpoint
+#   - un role porte des CAPACITES (sportal_portal_capabilities) ; un endpoint
 #     teste une capacite ou la visibilite d'une cible, jamais l'id du role ;
 #   - `scope.only_groups` limite le role a ces groupes (sa population). Un groupe
 #     cite dans un only_groups est RESERVE : invisible aux roles SANS perimetre
@@ -1047,7 +1047,7 @@ pomeguac_portal_correspondants_group: "{{ pomeguac_groups.portal_correspondants 
 # !! ignore PORTAL_ROLES, AUCUN filtrage n'est applique.
 #
 # Catalogue FERME des capacites :
-pomeguac_portal_capabilities:
+sportal_portal_capabilities:
   - users.search          # rechercher des utilisateurs, groupes et membres, groupes d'un utilisateur, sync LDAP
   - sessions.view         # voir les sessions et tunnels (qui est connecte)
   - sessions.terminate    # deconnecter un utilisateur / terminer une session
@@ -1062,46 +1062,46 @@ pomeguac_portal_capabilities:
   - fleet.view            # voir la flotte, agents et VM (non filtres par population)
 
 # Socle des correspondants : toutes les capacites (aucune regression).
-pomeguac_portal_caps_correspondant: "{{ pomeguac_portal_capabilities }}"
+sportal_portal_caps_correspondant: "{{ sportal_portal_capabilities }}"
 # Socle d'un role a perimetre : celui des correspondants, sans ce qui n'est pas
 # filtrable par population.
-pomeguac_portal_caps_scoped: "{{ pomeguac_portal_caps_correspondant | reject('in', ['logs.read', 'fleet.view']) | list }}"
+sportal_portal_caps_scoped: "{{ sportal_portal_caps_correspondant | reject('in', ['logs.read', 'fleet.view']) | list }}"
 
 # Liste fermee des roles. Ordre = priorite des audiences d'affichage.
-pomeguac_portal_roles:
+sportal_portal_roles:
   - id: correspondants
-    group: "{{ pomeguac_portal_correspondants_group }}"
+    group: "{{ sportal_portal_correspondants_group }}"
     nav_section: Correspondants
-    capabilities: "{{ pomeguac_portal_caps_correspondant }}"
+    capabilities: "{{ sportal_portal_caps_correspondant }}"
   - id: correspondants-sssm
-    group: "{{ pomeguac_groups.correspondants_sssm }}"
+    group: "{{ sportal_groups.correspondants_sssm }}"
     nav_section: Correspondants SSSM
-    capabilities: "{{ pomeguac_portal_caps_scoped }}"
+    capabilities: "{{ sportal_portal_caps_scoped }}"
     scope:
-      only_groups: ["{{ pomeguac_groups.user_sssm }}", "{{ pomeguac_groups.correspondants_sssm }}"]
+      only_groups: ["{{ sportal_groups.user_sssm }}", "{{ sportal_groups.correspondants_sssm }}"]
   - id: ssir
-    group: "{{ pomeguac_groups.portal_ssir }}"
+    group: "{{ sportal_groups.portal_ssir }}"
     nav_section: Correspondants SSIR
-    capabilities: "{{ pomeguac_portal_caps_scoped }}"
+    capabilities: "{{ sportal_portal_caps_scoped }}"
     scope:
-      only_groups: ["{{ pomeguac_groups.portal_presta }}", "{{ pomeguac_groups.portal_ssir }}"]
+      only_groups: ["{{ sportal_groups.portal_presta }}", "{{ sportal_groups.portal_ssir }}"]
 
 # Derives (jamais saisis a la main) : matrice d'acces `portal`, audiences
 # d'affichage, groupes Keycloak.
-pomeguac_portal_role_groups: "{{ pomeguac_portal_roles | map(attribute='group') | list }}"
-pomeguac_portal_scope_groups: >-
-  {{ pomeguac_portal_roles | selectattr('scope', 'defined')
+sportal_portal_role_groups: "{{ sportal_portal_roles | map(attribute='group') | list }}"
+sportal_portal_scope_groups: >-
+  {{ sportal_portal_roles | selectattr('scope', 'defined')
      | map(attribute='scope.only_groups') | flatten | unique | list }}
 
-# DERIVEE de pomeguac_portal_roles : admin, groupe de chaque role (ordre de la
+# DERIVEE de sportal_portal_roles : admin, groupe de chaque role (ordre de la
 # liste), groupes de perimetre, puis groupe utilisateurs. Les groupes reserves
 # passent AVANT le groupe utilisateurs : un prestataire, aussi membre de
 # GG-USER-PORTAIL, arrive sur la vue de sa population.
-pomeguac_portal_view_audiences: >-
-  {{ ([pomeguac_portal_admin_group]
-      + pomeguac_portal_role_groups
-      + pomeguac_portal_scope_groups
-      + [pomeguac_portal_user_group]) | unique | list }}
+sportal_portal_view_audiences: >-
+  {{ ([sportal_portal_admin_group]
+      + sportal_portal_role_groups
+      + sportal_portal_scope_groups
+      + [sportal_portal_user_group]) | unique | list }}
 
 # -----------------------------------------------------------------------------
 # Matrice d'acces (source UNIQUE des groupes autorises par service core)
@@ -1114,10 +1114,10 @@ pomeguac_portal_view_audiences: >-
 #   en derive.
 #
 # QUI LA CONSOMME (ne jamais re-coder ces groupes ailleurs) :
-#   1. ENFORCEMENT  — roles/pomeguac_haproxy/templates/haproxy.cfg.j2
+#   1. ENFORCEMENT  — roles/sportal_haproxy/templates/haproxy.cfg.j2
 #        pour les services `enforced: true`, genere l'ACL `<service>_authorized`
 #        = (user_groups + admin_groups) ; deny 403 si aucun. Barriere reelle.
-#   2. AFFICHAGE    — roles/pomeguac_oauth2_proxy/templates/config.json.j2
+#   2. AFFICHAGE    — roles/sportal_oauth2_proxy/templates/config.json.j2
 #        serialise la matrice ENTIERE sous infrastructure.accessMatrix ; le
 #        portail (portal.js) la lit pour la table des groupes ACL, la detection
 #        admin (_connContext) et le filtrage des apps, au lieu de coder en dur.
@@ -1138,7 +1138,7 @@ pomeguac_portal_view_audiences: >-
 #     (presentation) ; ici on ne met que la donnee = noms de groupes + enforced.
 #   - Modifier ici PUIS `ansible-playbook ansible/deploy-core.yml` (re-render
 #     HAProxy + config.json). Editer le rendu sur la VM = perdu au prochain run.
-pomeguac_access_matrix:
+sportal_access_matrix:
   # Porte d'entree du portail lui-meme (host_portal, backend par defaut).
   # enforced:true ici ne veut PAS dire "HAProxy exact_group_acls" comme les
   # entrees ci-dessous : le gate est pose plus tot, dans oauth2-proxy meme
@@ -1148,12 +1148,12 @@ pomeguac_access_matrix:
   # perimetre. Declarer un role ouvre la porte du portail sans second edit ici.
   portal:
     enforced: true
-    user_groups: "{{ ([pomeguac_portal_user_group] + pomeguac_portal_role_groups + pomeguac_portal_scope_groups) | unique | list }}"
-    admin_groups: ["{{ pomeguac_groups.portal_admin }}"]
+    user_groups: "{{ ([sportal_portal_user_group] + sportal_portal_role_groups + sportal_portal_scope_groups) | unique | list }}"
+    admin_groups: ["{{ sportal_groups.portal_admin }}"]
   # --- enforced par HAProxy (force-portail) ---
-  guacamole:   { enforced: true,  user_groups: ["{{ pomeguac_groups.portal_user }}", "{{ pomeguac_groups.guacamole_user }}"], admin_groups: ["{{ pomeguac_groups.guacamole_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
-  vaultwarden: { enforced: true,  user_groups: ["{{ pomeguac_groups.portal_user }}"],     admin_groups: ["{{ pomeguac_groups.vaultwarden_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
-  openbao:     { enforced: true,  user_groups: [],                    admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  guacamole:   { enforced: true,  user_groups: ["{{ sportal_groups.portal_user }}", "{{ sportal_groups.guacamole_user }}"], admin_groups: ["{{ sportal_groups.guacamole_admin }}", "{{ sportal_groups.portal_admin }}"] }
+  vaultwarden: { enforced: true,  user_groups: ["{{ sportal_groups.portal_user }}"],     admin_groups: ["{{ sportal_groups.vaultwarden_admin }}", "{{ sportal_groups.portal_admin }}"] }
+  openbao:     { enforced: true,  user_groups: [],                    admin_groups: ["{{ sportal_groups.portal_admin }}"] }
   # privacyIDEA : administration du second facteur. Aucun groupe utilisateur —
   # les usagers ne s'y connectent jamais, ils présentent un code par RADIUS.
   #
@@ -1163,170 +1163,170 @@ pomeguac_access_matrix:
   # Angular porte `<base href="/">` en dur, donc elle ne peut pas être servie
   # sous un sous-chemin du portail (même empêchement qu'Oxidized) — d'où le
   # hostname dédié plutôt qu'une tuile de sous-chemin.
-  privacyidea: { enforced: true,  user_groups: [],                    admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  privacyidea: { enforced: true,  user_groups: [],                    admin_groups: ["{{ sportal_groups.portal_admin }}"] }
   # --- OIDC-natif / distant : affichage portail uniquement (pas de gate proxy) ---
-  grafana:     { enforced: false, user_groups: ["{{ pomeguac_groups.grafana_user }}"],     admin_groups: ["{{ pomeguac_groups.grafana_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
-  mss:         { enforced: false, user_groups: ["{{ pomeguac_groups.mss_user }}"],         admin_groups: ["{{ pomeguac_groups.mss_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
-  headplane:   { enforced: false, user_groups: [],                    admin_groups: ["{{ pomeguac_groups.vpn_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
+  grafana:     { enforced: false, user_groups: ["{{ sportal_groups.grafana_user }}"],     admin_groups: ["{{ sportal_groups.grafana_admin }}", "{{ sportal_groups.portal_admin }}"] }
+  mss:         { enforced: false, user_groups: ["{{ sportal_groups.mss_user }}"],         admin_groups: ["{{ sportal_groups.mss_admin }}", "{{ sportal_groups.portal_admin }}"] }
+  headplane:   { enforced: false, user_groups: [],                    admin_groups: ["{{ sportal_groups.vpn_admin }}", "{{ sportal_groups.portal_admin }}"] }
   # pingvin : eval (OIDC-natif, bypass auth-request HAProxy -> enforced:false) ;
   # ouvert aux groupes génériques du portail.
-  pingvin:     { enforced: false, user_groups: ["{{ pomeguac_groups.portal_user }}"],     admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  pingvin:     { enforced: false, user_groups: ["{{ sportal_groups.portal_user }}"],     admin_groups: ["{{ sportal_groups.portal_admin }}"] }
   # etherpad : OIDC-natif (ep_openid_connect), bypass auth-request HAProxy ->
   # enforced:false. Acces edition ouvert au groupe generique du portail ;
   # is_admin cote plugin (droits d'administration Etherpad, pas l'acces au
   # portail) resserre sur GG-ADMIN-ETHERPAD (decision operateur du 19/09/2026).
-  etherpad:    { enforced: false, user_groups: ["{{ pomeguac_groups.portal_user }}"],     admin_groups: ["{{ pomeguac_groups.etherpad_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
+  etherpad:    { enforced: false, user_groups: ["{{ sportal_groups.portal_user }}"],     admin_groups: ["{{ sportal_groups.etherpad_admin }}", "{{ sportal_groups.portal_admin }}"] }
   # Console d'administration Etherpad (/admin) : aucun groupe utilisateur,
   # admins seuls.
-  etherpad-admin: { enforced: false, user_groups: [],                 admin_groups: ["{{ pomeguac_groups.etherpad_admin }}", "{{ pomeguac_groups.portal_admin }}"] }
+  etherpad-admin: { enforced: false, user_groups: [],                 admin_groups: ["{{ sportal_groups.etherpad_admin }}", "{{ sportal_groups.portal_admin }}"] }
   # antibot : aucune URL utilisateur (service interne, relaye par api-v2 dont
   # le gate est deja admin). Entree = affichage/filtrage portail seulement.
-  antibot:     { enforced: false, user_groups: [],                    admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  antibot:     { enforced: false, user_groups: [],                    admin_groups: ["{{ sportal_groups.portal_admin }}"] }
   # akvorado : sous-chemin du portail, auth = auth-request oauth2-proxy du
   # coeur (pas de gate groupe supplementaire pour le moment). Outil admin.
-  akvorado:    { enforced: false, user_groups: [],                    admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
-  oxidized:    { enforced: false, user_groups: [],                    admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
-  webmail:     { enforced: false, user_groups: ["{{ pomeguac_groups.portal_user }}"],      admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  akvorado:    { enforced: false, user_groups: [],                    admin_groups: ["{{ sportal_groups.portal_admin }}"] }
+  oxidized:    { enforced: false, user_groups: [],                    admin_groups: ["{{ sportal_groups.portal_admin }}"] }
+  webmail:     { enforced: false, user_groups: ["{{ sportal_groups.portal_user }}"],      admin_groups: ["{{ sportal_groups.portal_admin }}"] }
   # filestash : chemin /filestash/ du portail derrière l'auth-request (enforced) ; la restriction
   # réelle des dossiers reste celle des ACL du NAS, appliquées avec le compte AD.
   # Docs : auth-request du portail puis OIDC natif de Docs (SSO transparent).
-  docs:        { enforced: true,  user_groups: ["{{ pomeguac_groups.portal_user }}"],      admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
-  drive:       { enforced: true,  user_groups: ["{{ pomeguac_groups.portal_user }}"],      admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
-  filestash:   { enforced: true,  user_groups: ["{{ pomeguac_groups.portal_user }}"],      admin_groups: ["{{ pomeguac_groups.portal_admin }}"] }
+  docs:        { enforced: true,  user_groups: ["{{ sportal_groups.portal_user }}"],      admin_groups: ["{{ sportal_groups.portal_admin }}"] }
+  drive:       { enforced: true,  user_groups: ["{{ sportal_groups.portal_user }}"],      admin_groups: ["{{ sportal_groups.portal_admin }}"] }
+  filestash:   { enforced: true,  user_groups: ["{{ sportal_groups.portal_user }}"],      admin_groups: ["{{ sportal_groups.portal_admin }}"] }
 
 # Catalogue d'apps du portail — SOURCE UNIQUE = inventaire (principe 0).
 # Métadonnées d'affichage uniquement ; les GROUPES sont dérivés de
-# pomeguac_access_matrix (clé = id) au rendu de applications.json (pas de drift).
+# sportal_access_matrix (clé = id) au rendu de applications.json (pas de drift).
 #
 # C'est AUSSI la liste des applications proposables à la publication dans
 # Configuration > Liens applicatifs (via arch.catalogue du policy-manifest).
 # Deux champs y servent :
 #   deployed — obligatoire pour toute app gouvernée par un flag
-#              pomeguac_deploy_*. `false` => l'app figure au catalogue mais
+#              sportal_deploy_*. `false` => l'app figure au catalogue mais
 #              n'est PAS éligible à la publication : pas déployée, pas publiable.
 #              Une entrée SANS ce champ est éligible (service que nous ne
 #              déployons pas : routé par Kemp, ex. Grafana, Webmail).
 #   category — 'app' par défaut ; 'proxysite' pour un site interne exposé en
 #              sous-chemin du portail. Le type descend jusqu'à l'accueil
 #              (section « Applications proxifiées ») et au lancement.
-#pomeguac_portal_apps:
+#sportal_portal_apps:
 #  # icon = nom d'icone Lucide (la nouvelle UI rend <i data-lucide="...">), pas un emoji.
-#  - { id: guacamole,   name: "Guacamole",     icon: "monitor",    order: 10, url: "https://guacamole.example.com/guacamole/", description: "Bastion RDP/SSH/VNC", deployed: "{{ pomeguac_deploy_guacamole | default(false) }}" }
+#  - { id: guacamole,   name: "Guacamole",     icon: "monitor",    order: 10, url: "https://guacamole.example.com/guacamole/", description: "Bastion RDP/SSH/VNC", deployed: "{{ sportal_deploy_guacamole | default(false) }}" }
 #  # Coffre-fort personnel (OIDCWarden) : chiffrement E2E -> le déchiffrement se fait
 #  # dans le web vault officiel (déverrouillage par mot de passe maître). On ne
 #  # déchiffre JAMAIS le coffre dans le portail : intégration par TUILE (nouvel
 #  # onglet, SSO Keycloak auto). Cf. évaluation 2026-06-19.
-#  - { id: vaultwarden, name: "Coffre-fort",   icon: "key-round",  order: 30, url: "https://vault.example.com/",               description: "Vos mots de passe — coffre-fort personnel (OIDCWarden)", deployed: "{{ pomeguac_deploy_oidcwarden | default(false) }}" }
+#  - { id: vaultwarden, name: "Coffre-fort",   icon: "key-round",  order: 30, url: "https://vault.example.com/",               description: "Vos mots de passe — coffre-fort personnel (OIDCWarden)", deployed: "{{ sportal_deploy_oidcwarden | default(false) }}" }
 #  # Pas d'entree « Tailnet (VPN) » : elle pointait sur https://tailnet.<domaine>/admin,
-#  # c'est-a-dire EXACTEMENT l'URL de `headplane` ci-dessous (pomeguac_headplane_url).
+#  # c'est-a-dire EXACTEMENT l'URL de `headplane` ci-dessous (sportal_headplane_url).
 #  # Deux tuiles pour la meme page. Une seule porte d'entree : Headplane.
-#  # Pas d'entree Sync-in : pomeguac_deploy_syncin vaut false, le service n'est pas
+#  # Pas d'entree Sync-in : sportal_deploy_syncin vaut false, le service n'est pas
 #  # deploye. Une tuile vers un service inexistant renvoie une erreur a l'usager.
 #  - { id: grafana,     name: "Grafana",       icon: "activity",   order: 60, url: "https://grafana.example.com",         description: "Monitoring (via Kemp)" }
-#  - { id: mss,         name: "MSS",           icon: "shield",     order: 70, url: "https://mss.example.com/",                 description: "Mes Services Sécurisés (ANSSI)", deployed: "{{ pomeguac_deploy_mss | default(false) }}" }
-#  - { id: openbao,     name: "OpenBao",       icon: "vault",      order: 80, url: "https://openbao.example.com/",             description: "Coffre de secrets", deployed: "{{ pomeguac_deploy_openbao | default(false) }}" }
-#  - { id: pingvin,     name: "Pingvin Share", icon: "share-2",    order: 90, url: "https://pingvin.example.com/",             description: "Partage de fichiers (eval)", deployed: "{{ pomeguac_deploy_pingvin | default(false) }}" }
-#  - { id: headplane,   name: "Headplane",    icon: "settings",   order: 100, url: "{{ pomeguac_headplane_url }}", description: "Gestion VPN Headscale (admin)", deployed: "{{ pomeguac_deploy_headscale | default(false) }}" }
-#  - { id: oxidized,    name: "Oxidized", icon: "git-compare", order: 115, url: "https://{{ pomeguac_oxidized_hostname | default('oxid.' + pomeguac_domain) }}/", description: "Sauvegarde et historique des configurations switches", deployed: "{{ pomeguac_deploy_oxidized | default(false) }}" }
-#  - { id: webmail,     name: "Webmail",      icon: "mail",       order: 120, url: "https://webmail.{{ pomeguac_domain }}", description: "Courrier électronique" }
-#  - { id: keycloak-account, name: "Compte Keycloak", icon: "key-round", order: 125, url: "{{ pomeguac_keycloak_issuer }}/account", description: "Mot de passe, MFA et sessions de votre compte" }
+#  - { id: mss,         name: "MSS",           icon: "shield",     order: 70, url: "https://mss.example.com/",                 description: "Mes Services Sécurisés (ANSSI)", deployed: "{{ sportal_deploy_mss | default(false) }}" }
+#  - { id: openbao,     name: "OpenBao",       icon: "vault",      order: 80, url: "https://openbao.example.com/",             description: "Coffre de secrets", deployed: "{{ sportal_deploy_openbao | default(false) }}" }
+#  - { id: pingvin,     name: "Pingvin Share", icon: "share-2",    order: 90, url: "https://pingvin.example.com/",             description: "Partage de fichiers (eval)", deployed: "{{ sportal_deploy_pingvin | default(false) }}" }
+#  - { id: headplane,   name: "Headplane",    icon: "settings",   order: 100, url: "{{ sportal_headplane_url }}", description: "Gestion VPN Headscale (admin)", deployed: "{{ sportal_deploy_headscale | default(false) }}" }
+#  - { id: oxidized,    name: "Oxidized", icon: "git-compare", order: 115, url: "https://{{ sportal_oxidized_hostname | default('oxid.' + sportal_domain) }}/", description: "Sauvegarde et historique des configurations switches", deployed: "{{ sportal_deploy_oxidized | default(false) }}" }
+#  - { id: webmail,     name: "Webmail",      icon: "mail",       order: 120, url: "https://webmail.{{ sportal_domain }}", description: "Courrier électronique" }
+#  - { id: keycloak-account, name: "Compte Keycloak", icon: "key-round", order: 125, url: "{{ sportal_keycloak_issuer }}/account", description: "Mot de passe, MFA et sessions de votre compte" }
 #  # Sites proxifiés : sites internes exposés en sous-chemin du portail. Chemins
 #  # réels servis par HAProxy (haproxy.cfg.j2 : path_beg /intranet, /PharmSapWeb).
-#  - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: proxysite, url: "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}/intranet/", description: "Site intranet interne", deployed: "{{ pomeguac_deploy_intranet_proxy | default(false) }}" }
-#  - { id: pharmsap,    name: "PharmSap",      icon: "globe",      order: 140, category: proxysite, url: "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}/PharmSapWeb", description: "Gestion pharmacie (site interne proxifié)", deployed: "{{ pomeguac_deploy_pharmsap | default(false) }}" }
+#  - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/intranet/", description: "Site intranet interne", deployed: "{{ sportal_deploy_intranet_proxy | default(false) }}" }
+#  - { id: pharmsap,    name: "PharmSap",      icon: "globe",      order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/PharmSapWeb", description: "Gestion pharmacie (site interne proxifié)", deployed: "{{ sportal_deploy_pharmsap | default(false) }}" }
 
-#pomeguac_guacamole_url: "https://guacamole.{{ pomeguac_domain }}/guacamole/"
+#sportal_guacamole_url: "https://guacamole.{{ sportal_domain }}/guacamole/"
 # URL d'appel serveur-a-serveur (credentials-api -> /guacamole/api/tokens au
 # lancement d'une session). DERIVEE du backend, jamais ecrite en dur : une
 # valeur figee « guacamole-web:8080 » suppose Guacamole colocalise avec le
 # coeur, ce qui n'est plus vrai depuis le passage en satellite (.86) — le nom
 # de conteneur ne resout pas et tout lancement tombe en 500.
-#pomeguac_guacamole_internal_url: "http://{{ pomeguac_guacamole_backend_host }}:{{ pomeguac_guacamole_backend_port }}"
-#pomeguac_vaultwarden_url: "https://vault.{{ pomeguac_domain }}"
-#pomeguac_pingvin_url: "https://pingvin.{{ pomeguac_domain }}"
-#pomeguac_mss_url: "https://{{ pomeguac_domain }}/mss/"
-#pomeguac_intranet_url: "https://{{ pomeguac_domain }}/intranetproxy/"
-#pomeguac_keycloak_account_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*', '') }}/realms/{{ pomeguac_keycloak_realm }}/account"
-#pomeguac_headscale_admin_url: "https://tailnet.{{ pomeguac_domain }}/admin"
-#pomeguac_grafana_url: "https://grafana.{{ pomeguac_domain }}"
-#pomeguac_openbao_url: "https://openbao.{{ pomeguac_domain }}"
-#pomeguac_webmail_url: "https://webmail.{{ pomeguac_domain }}"
-#pomeguac_oxidized_url: "https://{{ pomeguac_oxidized_hostname | default('oxid.' + pomeguac_domain) }}/"
-#pomeguac_headplane_url: "https://tailnet.{{ pomeguac_domain }}/admin"
+#sportal_guacamole_internal_url: "http://{{ sportal_guacamole_backend_host }}:{{ sportal_guacamole_backend_port }}"
+#sportal_vaultwarden_url: "https://vault.{{ sportal_domain }}"
+#sportal_pingvin_url: "https://pingvin.{{ sportal_domain }}"
+#sportal_mss_url: "https://{{ sportal_domain }}/mss/"
+#sportal_intranet_url: "https://{{ sportal_domain }}/intranetproxy/"
+#sportal_keycloak_account_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*', '') }}/realms/{{ sportal_keycloak_realm }}/account"
+#sportal_headscale_admin_url: "https://tailnet.{{ sportal_domain }}/admin"
+#sportal_grafana_url: "https://grafana.{{ sportal_domain }}"
+#sportal_openbao_url: "https://openbao.{{ sportal_domain }}"
+#sportal_webmail_url: "https://webmail.{{ sportal_domain }}"
+#sportal_oxidized_url: "https://{{ sportal_oxidized_hostname | default('oxid.' + sportal_domain) }}/"
+#sportal_headplane_url: "https://tailnet.{{ sportal_domain }}/admin"
 
 # -----------------------------------------------------------------------------
 # Services to deploy (feature flags)
-# Keycloak est géré via pomeguac_deploy_keycloak dans secrets.yml
+# Keycloak est géré via sportal_deploy_keycloak dans secrets.yml
 # -----------------------------------------------------------------------------
-pomeguac_deploy_oauth2_proxy: true
-pomeguac_deploy_guacamole: true
+sportal_deploy_oauth2_proxy: true
+sportal_deploy_guacamole: true
 # Sas antivirus du drive Guacamole : déployé sur la seule VM satellite Guacamole
-# (group_vars/pomeguac_guacamole.yml). false par défaut global.
-pomeguac_deploy_guacamole_drive_scan: false
-pomeguac_deploy_credentials_api: true
+# (group_vars/sportal_guacamole.yml). false par défaut global.
+sportal_deploy_guacamole_drive_scan: false
+sportal_deploy_credentials_api: true
 # LinShare abandonne (desactive le 19/08/2026, valeurs retirees de l'inventaire le
 # 12/11/2026) : les roles restent dans le depot, mais repasser ce drapeau a true
-# echouera au rendu tant que les variables pomeguac_linshare_* ne sont pas
+# echouera au rendu tant que les variables sportal_linshare_* ne sont pas
 # restaurees (git log). Le drapeau reste : les gabarits partages le lisent.
-pomeguac_deploy_linshare: false
+sportal_deploy_linshare: false
 # Déploiement foireux, à reprendre — désactivé (coupe les blocs HAProxy headscale
 # + le déploiement satellite ; la page portail headscale est conservée). Aligné
 # sur le stand-by documenté l.212-216. Remettre true quand le sujet sera repris.
-pomeguac_deploy_headscale: false
-pomeguac_deploy_syncin: false
+sportal_deploy_headscale: false
+sportal_deploy_syncin: false
 # false le 13/11/2026 : stack arretee, donnees gardees.
-pomeguac_deploy_oidcwarden: false
+sportal_deploy_oidcwarden: false
 # OpenBao (coffre de secrets) : OPTIONNEL, defaut false. Active uniquement sur
-# la VM satellite DEDIEE OpenBao via group_vars/pomeguac_openbao.yml.
+# la VM satellite DEDIEE OpenBao via group_vars/sportal_openbao.yml.
 # Tant que false : aucun bloc HAProxy/portail genere, role no-op.
-pomeguac_deploy_openbao: true
+sportal_deploy_openbao: true
 # pingvin-share-x : true au niveau plateforme
 # pour que le core l'expose dans config.json (matrice admin + clients OIDC) et
-# dans HAProxy. Le ROLE pomeguac_pingvin n'est appliqué que sur la VM satellite
-# .87 (groupe pomeguac_pingvin : deploy-pingvin.yml / satellite.yml) — aucun playbook core ne le
+# dans HAProxy. Le ROLE sportal_pingvin n'est appliqué que sur la VM satellite
+# .87 (groupe sportal_pingvin : deploy-pingvin.yml / satellite.yml) — aucun playbook core ne le
 # déploie, donc true global ne déclenche pas d'install pingvin sur 1.85.
-pomeguac_deploy_pingvin: true
+sportal_deploy_pingvin: true
 # Akvorado : true au niveau plateforme (comme pingvin) pour que le core rende
-# la route HAProxy /akvorado + l'entree catalogue. Le ROLE pomeguac_akvorado
+# la route HAProxy /akvorado + l'entree catalogue. Le ROLE sportal_akvorado
 # n'est applique que sur la VM satellite Headscale (deploy-akvorado.yml /
 # satellite.yml) — aucun playbook core ne le deploie.
 # false le 13/11/2026 : stack arretee sur .89, donnees /data/akvorado gardees.
-pomeguac_deploy_akvorado: false
+sportal_deploy_akvorado: false
 # Etherpad : true au niveau plateforme (comme pingvin) depuis le 13/11/2026. La VM
-# .87 porte Etherpad depuis le 21/09/2026 (groupe pomeguac_etherpad) ; a false, le
+# .87 porte Etherpad depuis le 21/09/2026 (groupe sportal_etherpad) ; a false, le
 # coeur le declarait non deploye (manifeste, catalogue). Le ROLE n'est applique
-# que sur le groupe pomeguac_etherpad.
+# que sur le groupe sportal_etherpad.
 # false le 13/11/2026 : stack arretee, donnees gardees.
-pomeguac_deploy_etherpad: false
+sportal_deploy_etherpad: false
 
-# Docs (La Suite numérique), rôle pomeguac_docs, playbook deploy-docs.yml.
+# Docs (La Suite numérique), rôle sportal_docs, playbook deploy-docs.yml.
 # Un seul flag, ici : il commande à la fois le déploiement sur la VM et la route
 # HAProxy du cœur (pas de surcharge de groupe, cf. défaut 21 d'Etherpad).
 # false le 13/11/2026 : stack arretee, donnees gardees.
-pomeguac_deploy_docs: false
+sportal_deploy_docs: false
 
-# Fichiers (Drive, La Suite numérique), rôle pomeguac_drive, playbook deploy-drive.yml.
+# Fichiers (Drive, La Suite numérique), rôle sportal_drive, playbook deploy-drive.yml.
 # Même principe que Docs : un seul flag pour la VM et la route HAProxy.
 # false le 13/11/2026 : stack arretee, donnees gardees.
-pomeguac_deploy_drive: false
+sportal_deploy_drive: false
 
-# Euro-Office, role pomeguac_eurooffice, playbook deploy-eurooffice.yml. Un seul flag : il
+# Euro-Office, role sportal_eurooffice, playbook deploy-eurooffice.yml. Un seul flag : il
 # commande le conteneur sur .91, la route HAProxy eof.<domaine> et l'edition WOPI de
 # Filestash (features.office). Essai prepare le 18/11/2026, pas encore deploye : false.
-pomeguac_deploy_eurooffice: false
+sportal_deploy_eurooffice: false
 
 # Flags references par les roles et jusqu'ici LAISSES IMPLICITES (`| default(false)`
 # dans les templates). Un false implicite ne se voit pas : on ne peut ni l'auditer,
 # ni le retrouver en lisant l'inventaire. Ils sont donc declares ici, a leur valeur
 # reelle, comme tous les autres.
-pomeguac_deploy_agent: true            # agent unifie (coeur + satellites)
-pomeguac_deploy_guac_agent: true       # agent des drives sur la VM Guacamole
-pomeguac_deploy_bastion_guac: false    # Guacamole DEDIE au bastion ephemere (VM .90)
-pomeguac_deploy_keycloak: false        # le serveur tourne hors de ce projet ; en revanche
-                                       # le projet le CONFIGURE (role pomeguac_keycloak :
+sportal_deploy_agent: true            # agent unifie (coeur + satellites)
+sportal_deploy_guac_agent: true       # agent des drives sur la VM Guacamole
+sportal_deploy_bastion_guac: false    # Guacamole DEDIE au bastion ephemere (VM .90)
+sportal_deploy_keycloak: false        # le serveur tourne hors de ce projet ; en revanche
+                                       # le projet le CONFIGURE (role sportal_keycloak :
                                        # realm, clients, groupes, scopes, federation LDAP)
                                        # et l'outille (backup/restore-keycloak.sh)
-pomeguac_deploy_grafana: false         # instance distante, routee par Kemp
+sportal_deploy_grafana: false         # instance distante, routee par Kemp
 # privacyIDEA : serveur de jetons et point RADIUS. Ce qui a ete ABANDONNE, c'est
 # de brancher un MFA RADIUS DANS le flux navigateur de Keycloak — inutile,
 # Keycloak fait le WebAuthn nativement. Ce qui reste A INSTRUIRE, c'est RADIUS
@@ -1345,24 +1345,24 @@ pomeguac_deploy_grafana: false         # instance distante, routee par Kemp
 # depuis le 17/09/2026 (cf commits f773e95b, docs/05-securite/MFA-RADIUS-NPS-
 # CONCEPTION.md) et tourne reellement sur .84. Consequence concrete du false :
 # la tuile catalogue et la route HAProxy (pi.example.com) n'etaient JAMAIS
-# rendues sur le coeur, meme apres l'ajout de privacyIDEA a pomeguac_portal_apps
+# rendues sur le coeur, meme apres l'ajout de privacyIDEA a sportal_portal_apps
 # et haproxy_extra_backends — angle mort pur inventaire, aucun symptome cote
 # code. true au niveau plateforme (meme mecanique que pingvin/akvorado/
-# etherpad) : le ROLE pomeguac_privacyidea n'est applique que sur le groupe
-# pomeguac_privacyidea (deploy-privacyidea.yml, jamais satellite.yml ni aucun
+# etherpad) : le ROLE sportal_privacyidea n'est applique que sur le groupe
+# sportal_privacyidea (deploy-privacyidea.yml, jamais satellite.yml ni aucun
 # playbook core) — true ici ne deploie rien de plus sur les autres VMs.
-pomeguac_deploy_privacyidea: true
+sportal_deploy_privacyidea: true
 # FreeRADIUS + plugin privacyidea_radius : le point RADIUS que NPS/Kemp ESP
 # joindront. Colocalise avec privacyIDEA sur .84, meme groupe d'inventaire.
 # Comme privacyIDEA, jamais deploye : role ecrit, active explicitement dans
-# deploy-freeradius.yml (pomeguac_deploy_freeradius: true en vars de play),
+# deploy-freeradius.yml (sportal_deploy_freeradius: true en vars de play),
 # pas par ce defaut global.
-pomeguac_deploy_freeradius: false
+sportal_deploy_freeradius: false
 # Clients RADIUS FreeRADIUS — le controleur (test) + NPS (passerelle RDS reelle).
 # Remplace la liste par defaut du role (controleur seul) : chaque entree a son
 # propre secret_var, engendre automatiquement dans OpenBao au deploiement.
 # IP NPS communiquee par l'utilisateur le 17/09/2026.
-pomeguac_freeradius_clients:
+sportal_freeradius_clients:
   - name: controleur
     ipaddr: 10.0.1.80
     secret_var: radius_secret_test
@@ -1389,12 +1389,12 @@ pomeguac_freeradius_clients:
     secret_var: radius_secret_kemp
     shortname: kemp
     require_message_authenticator: "no"
-pomeguac_deploy_tailscale_client: false  # jamais de tailscaled sur la VM Headscale
+sportal_deploy_tailscale_client: false  # jamais de tailscaled sur la VM Headscale
 
 # -----------------------------------------------------------------------------
 # Syslog
 # -----------------------------------------------------------------------------
-pomeguac_syslog_log_dir: "/data/syslog/logs"
+sportal_syslog_log_dir: "/data/syslog/logs"
 
 # -----------------------------------------------------------------------------
 # Hostnames public de chaque service
@@ -1409,184 +1409,184 @@ pomeguac_syslog_log_dir: "/data/syslog/logs"
 # Les commentaires correspondants dans setup-awx.sh extra_vars sont seulement
 # un catalogue visible dans l'UI AWX, pas a decommenter en operation normale.
 # -----------------------------------------------------------------------------
-pomeguac_portal_hostname:         "portail.{{ pomeguac_domain }}"
-pomeguac_guacamole_hostname:      "guacamole.{{ pomeguac_domain }}"
-pomeguac_oidcwarden_hostname:     "vault.{{ pomeguac_domain }}"
+sportal_portal_hostname:         "portail.{{ sportal_domain }}"
+sportal_guacamole_hostname:      "guacamole.{{ sportal_domain }}"
+sportal_oidcwarden_hostname:     "vault.{{ sportal_domain }}"
 # OpenBao UI (nouvel hostname public -> A DECLARER cote Kemp, sinon non route).
-pomeguac_openbao_hostname:        "openbao.{{ pomeguac_domain }}"
+sportal_openbao_hostname:        "openbao.{{ sportal_domain }}"
 # pingvin-share-x. A declarer cote Kemp.
-pomeguac_pingvin_hostname:        "pingvin.{{ pomeguac_domain }}"
+sportal_pingvin_hostname:        "pingvin.{{ sportal_domain }}"
 # Etherpad (edition collaborative de texte). A declarer cote Kemp — cf
 # haproxy_extra_backends plus bas (nouvelle route -> pas encore routee tant
 # que ce n'est pas fait).
-pomeguac_etherpad_hostname:       "etherp.{{ pomeguac_domain }}"
-# Docs (La Suite numérique). A declarer cote Kemp avant pomeguac_deploy_docs: true.
-pomeguac_docs_hostname:           "docs.{{ pomeguac_domain }}"
-# Adresse du backend dérivée de hosts.yml (groupe pomeguac_docs), jamais recopiée :
+sportal_etherpad_hostname:       "etherp.{{ sportal_domain }}"
+# Docs (La Suite numérique). A declarer cote Kemp avant sportal_deploy_docs: true.
+sportal_docs_hostname:           "docs.{{ sportal_domain }}"
+# Adresse du backend dérivée de hosts.yml (groupe sportal_docs), jamais recopiée :
 # déplacer Docs = changer l'hôte du groupe, rien d'autre.
-pomeguac_docs_backend_host: "{{ hostvars[groups['pomeguac_docs'] | first].ansible_host }}"
-pomeguac_docs_port: 8083
-pomeguac_docs_backend_port: "{{ pomeguac_docs_port }}"
+sportal_docs_backend_host: "{{ hostvars[groups['sportal_docs'] | first].ansible_host }}"
+sportal_docs_port: 8083
+sportal_docs_backend_port: "{{ sportal_docs_port }}"
 # Page d'accueil publique (presentation + bouton « Se connecter ») affichee
 # sans session Docs. false : connexion directe par Keycloak.
-pomeguac_docs_homepage_enabled: false
+sportal_docs_homepage_enabled: false
 # Connexion silencieuse (prompt=none) : une session Keycloak ouverte suffit,
 # sans clic.
-pomeguac_docs_silent_login_enabled: true
+sportal_docs_silent_login_enabled: true
 # Claims OIDC lus par Docs (Keycloak : given_name / family_name ; l'amont
 # attend le format ProConnect first_name / last_name).
-pomeguac_docs_oidc_scopes: "openid email profile"
-pomeguac_docs_oidc_fullname_fields: "given_name,family_name"
-pomeguac_docs_oidc_shortname_field: "given_name"
+sportal_docs_oidc_scopes: "openid email profile"
+sportal_docs_oidc_fullname_fields: "given_name,family_name"
+sportal_docs_oidc_shortname_field: "given_name"
 # Secrets internes de Docs : dans OpenBao (secret/apps/docs), jamais dans
 # secrets.yml. Champs django_secret_key, db_password, y_provider_api_key,
 # s3_secret_key (openssl rand -hex 32 chacun, une seule fois : db_password et
 # s3_secret_key sont figes dans les donnees au premier demarrage). Le secret du
 # client Keycloak docs reste dans secrets.yml (bloc gere par configure-keycloak).
-pomeguac_docs_openbao_app: apps/docs
-pomeguac_docs_django_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_docs_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_docs_openbao_app: apps/docs
+sportal_docs_django_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_docs_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.django_secret_key }}"
-pomeguac_docs_db_password: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_docs_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_docs_db_password: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_docs_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.db_password }}"
-pomeguac_docs_y_provider_api_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_docs_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_docs_y_provider_api_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_docs_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.y_provider_api_key }}"
-pomeguac_docs_s3_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_docs_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_docs_s3_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_docs_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.s3_secret_key }}"
-# Fichiers (Drive). A declarer cote Kemp avant pomeguac_deploy_drive: true.
-pomeguac_drive_hostname:          "fichiers.{{ pomeguac_domain }}"
-pomeguac_drive_backend_host: "{{ hostvars[groups['pomeguac_drive'] | first].ansible_host }}"
-pomeguac_drive_port: 8085
-pomeguac_drive_backend_port: "{{ pomeguac_drive_port }}"
+# Fichiers (Drive). A declarer cote Kemp avant sportal_deploy_drive: true.
+sportal_drive_hostname:          "fichiers.{{ sportal_domain }}"
+sportal_drive_backend_host: "{{ hostvars[groups['sportal_drive'] | first].ansible_host }}"
+sportal_drive_port: 8085
+sportal_drive_backend_port: "{{ sportal_drive_port }}"
 # Connexion silencieuse (prompt=none) : une session Keycloak ouverte suffit.
-pomeguac_drive_silent_login_enabled: true
-pomeguac_drive_oidc_scopes: "openid email profile"
-pomeguac_drive_oidc_fullname_fields: "given_name,family_name"
-pomeguac_drive_oidc_shortname_field: "given_name"
+sportal_drive_silent_login_enabled: true
+sportal_drive_oidc_scopes: "openid email profile"
+sportal_drive_oidc_fullname_fields: "given_name,family_name"
+sportal_drive_oidc_shortname_field: "given_name"
 # Menu « La Suite » (gaufre) : il pointe vers les services de l'Etat, pas
 # vers ceux du portail.
-pomeguac_drive_hide_gaufre: true
+sportal_drive_hide_gaufre: true
 # Recherche indexee : demande le service Find, non deploye.
-pomeguac_drive_indexed_search_enabled: false
+sportal_drive_indexed_search_enabled: false
 # Edition en ligne des documents bureautiques (Collabora). false : sans editeur.
-pomeguac_drive_collabora_enabled: true
+sportal_drive_collabora_enabled: true
 # API externe (serveur de ressources OIDC) : credentials-api y depose un
 # fichier au nom de l'utilisateur (« Transferer vers Fichiers »). Seuls les
 # jetons emis pour ces clients sont acceptes : le client oauth2-proxy du portail.
-pomeguac_drive_external_api_enabled: true
-pomeguac_drive_external_api_audiences:
-  - "{{ pomeguac_oidc_client_id }}"
+sportal_drive_external_api_enabled: true
+sportal_drive_external_api_audiences:
+  - "{{ sportal_oidc_client_id }}"
 # Taille maximale d'un fichier depose ou enregistre par Collabora (un PUT S3
 # simple est limite a 5 Go). Decision du 04/11/2026 : 200 Mo.
-pomeguac_drive_max_upload_size: "200m"
+sportal_drive_max_upload_size: "200m"
 # Antivirus ICAP + ClamAV (image drive-icap depuis v3.34.0, README du role).
-pomeguac_drive_antivirus_enabled: true
+sportal_drive_antivirus_enabled: true
 # Secrets internes de Fichiers : dans OpenBao (secret/apps/drive), jamais dans
 # secrets.yml. Champs django_secret_key, db_password, s3_secret_key (openssl
 # rand -hex 32, une seule fois : db_password et s3_secret_key sont figes dans les
 # donnees au premier demarrage). Le secret du client Keycloak drive reste dans
 # secrets.yml (bloc gere par configure-keycloak).
-pomeguac_drive_openbao_app: apps/drive
-pomeguac_drive_django_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_drive_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_drive_openbao_app: apps/drive
+sportal_drive_django_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_drive_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.django_secret_key }}"
-pomeguac_drive_db_password: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_drive_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_drive_db_password: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_drive_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.db_password }}"
-pomeguac_drive_s3_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_drive_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_drive_s3_secret_key: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_drive_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.s3_secret_key }}"
 # Euro-Office (edition bureautique WOPI pour Filestash). A declarer cote Kemp et dans le DNS
 # public avant le premier essai. Le navigateur charge l'editeur sur ce nom, dans une iframe
 # de Filestash ; Filestash et Euro-Office se parlent en direct (flux 100 et 101).
-pomeguac_eurooffice_hostname: "eof.{{ pomeguac_domain }}"
-pomeguac_eurooffice_backend_host: "{{ hostvars[groups['pomeguac_eurooffice'] | first].ansible_host }}"
-pomeguac_eurooffice_port: 8086
-pomeguac_eurooffice_data_dir: /data/eurooffice
+sportal_eurooffice_hostname: "eof.{{ sportal_domain }}"
+sportal_eurooffice_backend_host: "{{ hostvars[groups['sportal_eurooffice'] | first].ansible_host }}"
+sportal_eurooffice_port: 8086
+sportal_eurooffice_data_dir: /data/eurooffice
 # Seuls hotes WOPI que l'editeur peut joindre (ipfilter.rules d'Euro-Office, tout le reste refuse).
 # Sans cette liste, wopisrc vient du navigateur et .91 interroge n'importe quelle adresse interne.
-# Comparaison exacte avec l'hote de wopisrc : meme forme que pomeguac_filestash_office_filestash_server.
-pomeguac_eurooffice_wopi_hosts:
-  - "{{ hostvars[groups['pomeguac_filestash'] | first].ansible_host }}"
+# Comparaison exacte avec l'hote de wopisrc : meme forme que sportal_filestash_office_filestash_server.
+sportal_eurooffice_wopi_hosts:
+  - "{{ hostvars[groups['sportal_filestash'] | first].ansible_host }}"
 # Secret JWT de l'editeur : dans OpenBao (secret/apps/eurooffice, champ jwt_secret, 32
 # caracteres au moins), lu par l'AppRole ansible au rendu, sur le controleur. OpenBao
 # injoignable = echec explicite. Creation et rotation :
 #   bao kv put secret/apps/eurooffice jwt_secret="$(openssl rand -hex 32)"
 # puis deploy-eurooffice.yml.
-pomeguac_eurooffice_openbao_app: apps/eurooffice
-pomeguac_eurooffice_jwt_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
-    pomeguac_eurooffice_openbao_app,
-    url=pomeguac_openbao_api_addr,
+sportal_eurooffice_openbao_app: apps/eurooffice
+sportal_eurooffice_jwt_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
+    sportal_eurooffice_openbao_app,
+    url=sportal_openbao_api_addr,
     auth_method='approle',
-    role_id=pomeguac_openbao_approle_role_id,
-    secret_id=pomeguac_openbao_approle_secret_id,
+    role_id=sportal_openbao_approle_role_id,
+    secret_id=sportal_openbao_approle_secret_id,
     engine_mount_point='secret',
     validate_certs=false).secret.jwt_secret }}"
-pomeguac_headscale_hostname:      "tailnet.{{ pomeguac_domain }}"
-pomeguac_syncin_hostname:         "sync.{{ pomeguac_domain }}"
-# pomeguac_keycloak_hostname deja defini plus haut (section Keycloak, ligne ~188).
+sportal_headscale_hostname:      "tailnet.{{ sportal_domain }}"
+sportal_syncin_hostname:         "sync.{{ sportal_domain }}"
+# sportal_keycloak_hostname deja defini plus haut (section Keycloak, ligne ~188).
 # Realm POC (test) vs realm portal (prod) sur la meme instance keycloak.example.com.
-pomeguac_keycloak_proxy_hostname: "keycloak.{{ pomeguac_domain }}"
-pomeguac_mss_hostname:            "mss.{{ pomeguac_domain }}"
-pomeguac_intranet_hostname:       "intranet-proxy.{{ pomeguac_domain }}"
+sportal_keycloak_proxy_hostname: "keycloak.{{ sportal_domain }}"
+sportal_mss_hostname:            "mss.{{ sportal_domain }}"
+sportal_intranet_hostname:       "intranet-proxy.{{ sportal_domain }}"
 # Filestash : true au niveau plateforme (meme mecanique que privacyidea) ; le role n'est applique
-# que sur le groupe pomeguac_filestash. Un false global ici reproduirait le defaut 21 (etherpad).
+# que sur le groupe sportal_filestash. Un false global ici reproduirait le defaut 21 (etherpad).
 # false du 13/11 au 17/11/2026 (stack arretee sur .89, donnees gardees) ; relancee le 17/11/2026.
-pomeguac_deploy_filestash: true
+sportal_deploy_filestash: true
 # Akvorado (matrice de flux) — servi sous /akvorado/ du portail, pas de
 # hostname dedie ni de declaration Kemp.
-pomeguac_akvorado_hostname:       "portail.{{ pomeguac_domain }}"
+sportal_akvorado_hostname:       "portail.{{ sportal_domain }}"
 
 # -----------------------------------------------------------------------------
 # Docker settings
 # -----------------------------------------------------------------------------
-pomeguac_compose_parallel_limit: 4
+sportal_compose_parallel_limit: 4
 
 # -----------------------------------------------------------------------------
 # Host provisioning
 # -----------------------------------------------------------------------------
-pomeguac_remove_ufw: false
+sportal_remove_ufw: false
 
 # Packages to install on host
-pomeguac_packages:
+sportal_packages:
   - curl
   - wget
   - git
@@ -1605,55 +1605,55 @@ pomeguac_packages:
 # -----------------------------------------------------------------------------
 # Backup
 # -----------------------------------------------------------------------------
-# Répertoire cible (sur l'hôte de prod) où le rôle pomeguac_backup dépose
+# Répertoire cible (sur l'hôte de prod) où le rôle sportal_backup dépose
 # les dumps/archives par service. Ne pas pointer sur un chemin couvert par
 # une sauvegarde externe (risque de double-backup).
-pomeguac_backup_dir: /save/backups
+sportal_backup_dir: /save/backups
 
 # Rétention : les fichiers plus anciens que N jours sont purgés par un
 # cleanup task en début de chaque cron de backup.
-pomeguac_backup_retention_days: 30
+sportal_backup_retention_days: 30
 
 # Schedules cron par service (format standard : minute hour day month weekday).
-# Le rôle pomeguac_backup installe /etc/cron.d/pomeguac-<service> sur la VM
-# cible UNIQUEMENT si pomeguac_deploy_<service> = true. Décaler les heures
+# Le rôle sportal_backup installe /etc/cron.d/sportal-<service> sur la VM
+# cible UNIQUEMENT si sportal_deploy_<service> = true. Décaler les heures
 # pour éviter la contention I/O (ordre par défaut : guac, vault, vpn, kc, ls).
-pomeguac_backup_guacamole_cron: "0 2 * * *"
-pomeguac_backup_oidcwarden_cron: "30 2 * * *"
-pomeguac_backup_headscale_cron: "0 3 * * *"
-pomeguac_backup_keycloak_cron: "30 3 * * *"
-pomeguac_backup_openbao_cron: "15 3 * * *"
+sportal_backup_guacamole_cron: "0 2 * * *"
+sportal_backup_oidcwarden_cron: "30 2 * * *"
+sportal_backup_headscale_cron: "0 3 * * *"
+sportal_backup_keycloak_cron: "30 3 * * *"
+sportal_backup_openbao_cron: "15 3 * * *"
 # Akvorado : configuration seule (pas les flux). Decale des autres crons.
-pomeguac_backup_akvorado_cron: "45 4 * * *"
+sportal_backup_akvorado_cron: "45 4 * * *"
 # Pingvin et Etherpad (1.87) : decales des autres crons pour ne pas se disputer le disque.
-pomeguac_backup_pingvin_cron: "20 4 * * *"
-pomeguac_backup_etherpad_cron: "50 4 * * *"
-pomeguac_backup_arbtvlan_cron: "30 2 * * *"
+sportal_backup_pingvin_cron: "20 4 * * *"
+sportal_backup_etherpad_cron: "50 4 * * *"
+sportal_backup_arbtvlan_cron: "30 2 * * *"
 # Base du portail (coeur) : 1h00, avant tout le reste. C'est la donnee dont la
 # perte serait la plus lourde — elle passe en premier, sur une machine au repos.
-pomeguac_backup_portal_db_cron: "0 1 * * *"
+sportal_backup_portal_db_cron: "0 1 * * *"
 
 # -----------------------------------------------------------------------------
 # Applications distantes (proxiées par HAProxy, sans réseau Docker partagé)
 # -----------------------------------------------------------------------------
-pomeguac_glpi_backend_host: ""
-pomeguac_glpi_backend_port: 8080
-pomeguac_zabbix_backend_host: ""
-pomeguac_zabbix_backend_port: 8080
-pomeguac_grafana_backend_host: ""
-pomeguac_grafana_backend_port: 3000
+sportal_glpi_backend_host: ""
+sportal_glpi_backend_port: 8080
+sportal_zabbix_backend_host: ""
+sportal_zabbix_backend_port: 8080
+sportal_grafana_backend_host: ""
+sportal_grafana_backend_port: 3000
 
 # MSS (ANSSI compliance) — module optionnel
 # Les containers anssi-frontend/anssi-api peuvent être déployés indépendamment
 # via leur propre stack ou via DEPLOY_MSS=true (HAProxy les référence par nom de
-# container sur le réseau pomeguac-net, ou par IP distante).
-pomeguac_deploy_mss: false
-pomeguac_mss_backend_host: anssi-frontend
+# container sur le réseau sportal-net, ou par IP distante).
+sportal_deploy_mss: false
+sportal_mss_backend_host: anssi-frontend
 # Image prod nginx écoute sur 80 (vs 3000 en dev vite) — voir
 # ssi-example/architecture/frontend/Dockerfile target production.
-pomeguac_mss_backend_port: 80
-pomeguac_mss_api_host: anssi-api
-pomeguac_mss_api_port: 4000
+sportal_mss_backend_port: 80
+sportal_mss_api_host: anssi-api
+sportal_mss_api_port: 4000
 
 # -----------------------------------------------------------------------------
 # Intranet proxy (optionnel — DEPLOY_INTRANET_PROXY=true)
@@ -1666,10 +1666,10 @@ pomeguac_mss_api_port: 4000
 # NAVIGATEUR CONFINÉ (catalogue : id intranet, category bastion) — le trafic part
 # d'un conteneur ephemere, pas du poste. Ce drapeau ne concerne donc plus que le
 # proxy d'interception .rdp, s'il devait resservir.
-pomeguac_deploy_intranet_proxy: false
-# pomeguac_intranet_hostname defini plus haut avec les autres hostnames
-pomeguac_intranet_backend_host: "intranet.example.lan"   # site interne
-pomeguac_intranet_backend_port: 80
+sportal_deploy_intranet_proxy: false
+# sportal_intranet_hostname defini plus haut avec les autres hostnames
+sportal_intranet_backend_host: "intranet.example.lan"   # site interne
+sportal_intranet_backend_port: 80
 
 # Hostname public reecrit dans le HTML/redirects par l'intranet-proxy
 # (sub_filter + proxy_redirect). Depuis la bascule 2026-05-18, l'intranet
@@ -1677,14 +1677,14 @@ pomeguac_intranet_backend_port: 80
 # absolues de l'appli intranet (intranet.example.lan) doivent donc etre
 # reecrites vers portail.example.com/intranetproxy (sinon le formulaire de
 # login poste vers l'ancien hostname mort intranet-proxy.example.com).
-pomeguac_intranet_proxy_public_hostname: "portail.{{ pomeguac_domain }}/intranet"
+sportal_intranet_proxy_public_hostname: "portail.{{ sportal_domain }}/intranet"
 
-pomeguac_intranet_proxy_extra_aliases: []
+sportal_intranet_proxy_extra_aliases: []
 
 # Restriction d'accès par groupe (HAProxy deny 403 si authentifié mais pas membre).
 # Vide = tout utilisateur authentifié du portail.
-pomeguac_intranet_access_groups:
-  - "{{ pomeguac_groups.portal_user }}"
+sportal_intranet_access_groups:
+  - "{{ sportal_groups.portal_user }}"
 
 # --- PharmSap : 2e "proxy site" (site interne ASP.NET exposé au CHEMIN NATIF) ---
 # http://pharmsap.example.lan/PharmSapWeb  ->  portail.example.com/PharmSapWeb
@@ -1693,29 +1693,29 @@ pomeguac_intranet_access_groups:
 # gardant les MÊMES chemins côté portail, AUCUNE réécriture d'URL n'est nécessaire
 # (sub_filter fragile évité). Rendu par le conteneur intranet-proxy (server :81),
 # routé par HAProxy (les 2 préfixes -> bk_pharmsap, SANS strip), sous l'auth portail.
-pomeguac_deploy_pharmsap: false
-pomeguac_pharmsap_backend_host: "pharmsap.example.lan"
-pomeguac_pharmsap_backend_port: 80
-pomeguac_pharmsap_public_hostname: "portail.{{ pomeguac_domain }}"
+sportal_deploy_pharmsap: false
+sportal_pharmsap_backend_host: "pharmsap.example.lan"
+sportal_pharmsap_backend_port: 80
+sportal_pharmsap_public_hostname: "portail.{{ sportal_domain }}"
 
 # CRPlus — site interne proxifie, dans SON PROPRE conteneur (crplus-proxy).
 # On ne mutualise pas les proxys : un site = un proxy, comme PharmSap. Un site
 # qui tombe ou dont la config change n'entraine pas les autres.
-pomeguac_deploy_crplus: false
-pomeguac_crplus_backend_host: "crplus.example.lan"
-pomeguac_crplus_backend_port: 80
-pomeguac_crplus_public_hostname: "{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}"
-pomeguac_crplus_access_groups: []
+sportal_deploy_crplus: false
+sportal_crplus_backend_host: "crplus.example.lan"
+sportal_crplus_backend_port: 80
+sportal_crplus_public_hostname: "{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}"
+sportal_crplus_access_groups: []
 # Prefixes de chemin NATIFS de l'application, routes sans strip (comme
 # /PharmSapWeb pour PharmSap). VIDE = rien n'est route : un prefixe vide
 # capturerait tout le portail, ce qui est pire que de ne rien exposer.
 # Source : http://crplus/CR_EAU_WEB/
-pomeguac_crplus_path_prefixes: ["/CR_EAU_WEB"]
-pomeguac_pharmsap_listen_port: 81
+sportal_crplus_path_prefixes: ["/CR_EAU_WEB"]
+sportal_pharmsap_listen_port: 81
 # Restriction d'accès par groupe (HAProxy deny 403 si authentifié mais pas membre).
 # Vide = tout utilisateur authentifié du portail. Groupe dédié PharmSap (à créer).
-pomeguac_pharmsap_access_groups:
-  - "{{ pomeguac_groups.pharmsap_user }}"
+sportal_pharmsap_access_groups:
+  - "{{ sportal_groups.pharmsap_user }}"
 
 # =============================================================================
 # SECRETS & VALEURS SENSIBLES — catalogue (non définis ici)
@@ -1725,25 +1725,25 @@ pomeguac_pharmsap_access_groups:
 #
 # 1. group_vars/all/secrets.yml — GITIGNORED, défini à la main ou injecté
 #    par le playbook `configure-keycloak.yml` (bloc ANSIBLE MANAGED) :
-#      pomeguac_oidc_client_secret           (client oauth2-proxy)
-#      pomeguac_oidcwarden_client_secret     (client vaultwarden)
-#      pomeguac_headscale_oidc_client_secret (client headscale)
-#      pomeguac_syncin_oidc_client_secret    (client sync-in)
+#      sportal_oidc_client_secret           (client oauth2-proxy)
+#      sportal_oidcwarden_client_secret     (client vaultwarden)
+#      sportal_headscale_oidc_client_secret (client headscale)
+#      sportal_syncin_oidc_client_secret    (client sync-in)
 #
 # 2. AWX Credential "tls-wildcard-example" (custom type 32) attaché aux JT.
 #    Injecte le contenu des certs à la volée, PAS de fichier sur disque :
-#      pomeguac_tls_cert_content
-#      pomeguac_tls_key_content
-#    Pour usage CLI hors AWX : surcharger pomeguac_tls_cert_src_path /
-#    pomeguac_tls_key_src_path vers un chemin local (voir section TLS).
+#      sportal_tls_cert_content
+#      sportal_tls_key_content
+#    Pour usage CLI hors AWX : surcharger sportal_tls_cert_src_path /
+#    sportal_tls_key_src_path vers un chemin local (voir section TLS).
 #
 # 3. Auto-générés par les rôles au premier run, persistés dans
-#    {{ pomeguac_project_dir }}/.generated_secrets (lu en priorité les runs
+#    {{ sportal_project_dir }}/.generated_secrets (lu en priorité les runs
 #    suivants). **Ne PAS les définir** sauf besoin explicite de rotation :
-#      pomeguac_cookie_secret              (oauth2-proxy cookie encryption)
-#      pomeguac_redis_password             (Redis AUTH entre services)
-#      pomeguac_guacamole_db_password      (PostgreSQL guacamole)
-#      pomeguac_credentials_encryption_key (chiffrement tokens credentials-api)
+#      sportal_cookie_secret              (oauth2-proxy cookie encryption)
+#      sportal_redis_password             (Redis AUTH entre services)
+#      sportal_guacamole_db_password      (PostgreSQL guacamole)
+#      sportal_credentials_encryption_key (chiffrement tokens credentials-api)
 #
 # Catalogue côté AWX : voir les blocs EXTRA_* dans
 # ansible-toolbox/awx/setup-awx.sh (fonction deploy_portail_jts).
@@ -1751,20 +1751,20 @@ pomeguac_pharmsap_access_groups:
 
 # -----------------------------------------------------------------------------
 # Cible syslog distante (Loki/Alloy/Promtail) — receveur central de l'archi.
-# Format "host:port" (UDP). Le rôle pomeguac_syslog (core only) relaie tout
+# Format "host:port" (UDP). Le rôle sportal_syslog (core only) relaie tout
 # ce qu'il reçoit des satellites vers cette cible. HAProxy duplique en plus
-# ses propres logs en direct (pomeguac_haproxy_remote_log_target).
+# ses propres logs en direct (sportal_haproxy_remote_log_target).
 # Vide = pas de forward, logs uniquement stockés en local sur le core.
 # -----------------------------------------------------------------------------
-pomeguac_syslog_remote_target: "10.10.0.231:514"
-pomeguac_haproxy_remote_log_target: "{{ pomeguac_syslog_remote_target }}"
+sportal_syslog_remote_target: "10.10.0.231:514"
+sportal_haproxy_remote_log_target: "{{ sportal_syslog_remote_target }}"
 # Logs de session (credentials-api) -> rsyslog du CŒUR (stockage local
 # /data/syslog/logs relu par /api/logs + forward Loki via le relais), au lieu
 # d'un envoi direct a Loki qui court-circuitait le store. ansible_host sur
 # portal-core.example.lan = IP du coeur (10.0.1.85) : inventaire = source, pas de hardcode.
-pomeguac_session_trace_syslog_target: "{{ ansible_host }}:514"
-pomeguac_session_trace_syslog_hostname: portail-session-trace
-pomeguac_deploy_syslog: true
+sportal_session_trace_syslog_target: "{{ ansible_host }}:514"
+sportal_session_trace_syslog_hostname: portail-session-trace
+sportal_deploy_syslog: true
 
 # Vérification DNS des noms exposés (GET /api/dns/check) : une seule VIP Kemp
 # porte tous les noms publiés par le portail. Cibles ATTENDUES, comparées à ce
@@ -1773,78 +1773,78 @@ pomeguac_deploy_syslog: true
 # la VIP FortiGate qui la traduit.
 # Seuils de l'inventaire des certificats (jours restants avant échéance) ;
 # valeurs proposées, à valider (cf. GESTION-CERTIFICATS.md §4).
-pomeguac_certs_threshold_info_days: 45
-pomeguac_certs_threshold_plan_days: 30
-pomeguac_certs_threshold_critical_days: 14
-pomeguac_dns_expected_internal: "10.0.1.218"   # VIP Kemp (confirmé)
+sportal_certs_threshold_info_days: 45
+sportal_certs_threshold_plan_days: 30
+sportal_certs_threshold_critical_days: 14
+sportal_dns_expected_internal: "10.0.1.218"   # VIP Kemp (confirmé)
 # VIP FortiGate vers 10.0.1.218 (objet « vip-203.0.113.30-10.0.1.218-mut-ssl »),
 # confirmée par l'export des VIP du FortiGate du 26/10/2026.
-pomeguac_dns_expected_public: "203.0.113.30"
+sportal_dns_expected_public: "203.0.113.30"
 # Capability dns de l'agent (GET dns/check) : zone suivie, serveurs de noms
 # faisant autorité (ns3 et ns4 ne répondent pas en UDP/53 au 23/10/2026 : ils
 # sont déclarés pour que l'agent le dise), résolveur interne.
-pomeguac_dns_zone: "{{ pomeguac_domain }}"
+sportal_dns_zone: "{{ sportal_domain }}"
 # Résolveur public en DNS sur HTTPS (port 443) : le firewall détourne le DNS 53 sortant.
-pomeguac_dns_doh_url: "https://dns.google/resolve"
-pomeguac_dns_internal_resolver: "10.10.0.2"
+sportal_dns_doh_url: "https://dns.google/resolve"
+sportal_dns_internal_resolver: "10.10.0.2"
 # Fichier AppRole de lecture de la clé d'API DNS (policy dns-reader). Présent
 # seulement sur portal-sat0 : la capability n'y est déclarée que là.
-pomeguac_agent_dns_approle_file: "/data/openbao/.approle-dns-reader"
+sportal_agent_dns_approle_file: "/data/openbao/.approle-dns-reader"
 
 # Arbtvlan — parcours de décision VLAN : NON déployé (flag false). Le dossier
 # environments/prod/arbtvlan/ est conservé pour ses scripts de collecte
 # (scripts/, spec docs/spec-agent-extraction-vlan.md). Aucune route HAProxy ni
 # tuile de catalogue tant que le flag est faux.
-pomeguac_deploy_arbtvlan: false
-pomeguac_arbtvlan_port: 3000
-pomeguac_arbtvlan_host: 127.0.0.1
-pomeguac_arbtvlan_data_dir: /data/vlan/decisions
-pomeguac_arbtvlan_depot_dir: /data/vlan/depot
-pomeguac_arbtvlan_dns_servers: "10.10.0.2,10.10.0.4"
-pomeguac_arbtvlan_dns_servers_externe: "ns1.altinea.fr"
-pomeguac_arbtvlan_phpipam_url: "{{ pomeguac_phpipam_url }}"
-pomeguac_arbtvlan_phpipam_app: "{{ pomeguac_phpipam_app }}"
-pomeguac_arbtvlan_phpipam_user: "{{ pomeguac_phpipam_user }}"
-pomeguac_arbtvlan_phpipam_pass: "{{ pomeguac_phpipam_pass }}"
-pomeguac_arbtvlan_kemp_url: "https://10.0.1.200"
-pomeguac_arbtvlan_fgt_url: "https://10.10.1.254"
-pomeguac_arbtvlan_fgt_vdom: "root"
-pomeguac_arbtvlan_net_allow_public: "0"
-pomeguac_arbtvlan_loki_url: "http://10.10.0.231:3100"
-pomeguac_arbtvlan_url: ""
+sportal_deploy_arbtvlan: false
+sportal_arbtvlan_port: 3000
+sportal_arbtvlan_host: 127.0.0.1
+sportal_arbtvlan_data_dir: /data/vlan/decisions
+sportal_arbtvlan_depot_dir: /data/vlan/depot
+sportal_arbtvlan_dns_servers: "10.10.0.2,10.10.0.4"
+sportal_arbtvlan_dns_servers_externe: "ns1.altinea.fr"
+sportal_arbtvlan_phpipam_url: "{{ sportal_phpipam_url }}"
+sportal_arbtvlan_phpipam_app: "{{ sportal_phpipam_app }}"
+sportal_arbtvlan_phpipam_user: "{{ sportal_phpipam_user }}"
+sportal_arbtvlan_phpipam_pass: "{{ sportal_phpipam_pass }}"
+sportal_arbtvlan_kemp_url: "https://10.0.1.200"
+sportal_arbtvlan_fgt_url: "https://10.10.1.254"
+sportal_arbtvlan_fgt_vdom: "root"
+sportal_arbtvlan_net_allow_public: "0"
+sportal_arbtvlan_loki_url: "http://10.10.0.231:3100"
+sportal_arbtvlan_url: ""
 
 # Anti-bot — tests psychotechniques (captcha / puzzle / quiz) imposés aux accès
-# externes. Cœur, interne à pomeguac-net : aucune route HAProxy dédiée, aucun
+# externes. Cœur, interne à sportal-net : aucune route HAProxy dédiée, aucun
 # port hôte. Piloté depuis Administration › Anti-bot du portail par l'API
 # unifiée : /api/applications/antibot/api/* -> api-v2 -> agent du cœur
-# (pomeguac_host_agent_app_proxy, host_vars du cœur) -> antibot:5000.
+# (sportal_host_agent_app_proxy, host_vars du cœur) -> antibot:5000.
 # Secrets dans OpenBao (apps/antibot, écrits par le rôle). Déploiement :
 # deploy-antibot.yml ; exploitation : manage.yml --tags "<action>,antibot".
 # Changer de backend de stockage = redéploiement (tokens en cours perdus).
-pomeguac_deploy_antibot: false
-pomeguac_antibot_port: 5000
-pomeguac_antibot_storage: redis
-pomeguac_antibot_redis_version: "7.4-alpine"
-pomeguac_antibot_data_dir: /data/antibot
-pomeguac_antibot_session_duration: 86400
-pomeguac_antibot_internal_cidr: "10.0.0.0/8,172.16.0.0/12"
+sportal_deploy_antibot: false
+sportal_antibot_port: 5000
+sportal_antibot_storage: redis
+sportal_antibot_redis_version: "7.4-alpine"
+sportal_antibot_data_dir: /data/antibot
+sportal_antibot_session_duration: 86400
+sportal_antibot_internal_cidr: "10.0.0.0/8,172.16.0.0/12"
 # Destinataires des alertes attaque (virgules). Vide = pas d'envoi.
-pomeguac_antibot_alert_email: ""
+sportal_antibot_alert_email: ""
 # Oxidized — configs réseau (backup switches), interface native sous oxid.<domaine>.
 # Sur le cœur (10.0.1.85) pour le moment. Moteur jamais exposé ; l'UI
-# régénère router.db depuis phpIPAM (compte phpIPAM partagé, cf. `pomeguac_phpipam_*`).
+# régénère router.db depuis phpIPAM (compte phpIPAM partagé, cf. `sportal_phpipam_*`).
 # Compte de sauvegarde switches dédié : secrets.yml (principe 7).
-# Montages : /data/oxidized/{config,inventory,data} — cf. roles/pomeguac_oxidized/
+# Montages : /data/oxidized/{config,inventory,data} — cf. roles/sportal_oxidized/
 # defaults/main.yml. Rien n'est monté
 # depuis le dossier du docker-compose.
-pomeguac_deploy_oxidized: false
+sportal_deploy_oxidized: false
 # Hostname DÉDIÉ : l'interface native d'Oxidized ne supporte pas les
 # sous-chemins (ytti/oxidized#839). À déclarer côté Kemp comme URL autorisée.
-pomeguac_oxidized_hostname: "oxid.{{ pomeguac_domain }}"
+sportal_oxidized_hostname: "oxid.{{ sportal_domain }}"
 
-pomeguac_oxidized_engine_port: 8888
-pomeguac_oxidized_engine_host: 127.0.0.1
-pomeguac_oxidized_root_dir: /data/oxidized
+sportal_oxidized_engine_port: 8888
+sportal_oxidized_engine_host: 127.0.0.1
+sportal_oxidized_root_dir: /data/oxidized
 # L'inventaire des switches (router.db) est écrit par un CRON quotidien qui
 # interroge phpIPAM (scripts/sync-router-db.js). Le moteur, lui, ne lit qu'un
 # fichier : cabler un jeton dans sa configuration le ferait tomber six heures
@@ -1856,22 +1856,22 @@ pomeguac_oxidized_root_dir: /data/oxidized
 # 09/11/2026 : service redeploye VIDE. Synchro coupee = router.db ne contient
 # qu'un noeud factice (le moteur refuse une source vide). Remettre a true pour
 # charger les switches depuis phpIPAM.
-pomeguac_oxidized_sync_enabled: false
-pomeguac_oxidized_sync_cron_hour: "5"
-pomeguac_oxidized_sync_cron_minute: "40"
+sportal_oxidized_sync_enabled: false
+sportal_oxidized_sync_cron_hour: "5"
+sportal_oxidized_sync_cron_minute: "40"
 # Unique ligne de router.db quand la synchro est coupee (nom:ip:modele:groupe).
 # Adresse TEST-NET-1 (RFC 5737), jamais joignable.
-pomeguac_oxidized_placeholder_node: "aucun-switch:192.0.2.1:ios:"
+sportal_oxidized_placeholder_node: "aucun-switch:192.0.2.1:ios:"
 # Type d'appareil phpIPAM retenu par la synchro (1 = « Switch »).
-pomeguac_oxidized_device_type: 1
-pomeguac_oxidized_image: oxidized/oxidized:latest
+sportal_oxidized_device_type: 1
+sportal_oxidized_image: oxidized/oxidized:latest
 # 0 = aucune sauvegarde automatique ; lancement a la demande depuis l'interface.
-pomeguac_oxidized_backup_interval: 0
+sportal_oxidized_backup_interval: 0
 # Comptes de sauvegarde switches : OpenBao secret/<app> (principe 7).
-pomeguac_oxidized_switch_openbao_app: apps/oxidized-switch
-pomeguac_oxidized_default_credential: caserne
+sportal_oxidized_switch_openbao_app: apps/oxidized-switch
+sportal_oxidized_default_credential: caserne
 # Compte par groupe (section phpIPAM -> prefixe de champ du secret). Vide = compte par defaut partout.
-pomeguac_oxidized_group_credentials: {}
+sportal_oxidized_group_credentials: {}
 
 # phpIPAM : SOURCE DE VÉRITÉ de l'existant (DI-1). Sans ces valeurs, /api/inventory
 # répond 503 — l'appli n'a pas de mode hors ligne et ne sert aucune photo périmée.
@@ -1883,9 +1883,9 @@ pomeguac_oxidized_group_credentials: {}
 # Violation » (403) ; la même requête adressée à l'IP passe et rend un token.
 # Vérifié le 2026-08-02, à identifiants et chemin identiques. À remettre sur le
 # nom dès que le profil de filtrage exempte cet hôte.
-pomeguac_phpipam_url: "http://10.10.0.38"
-pomeguac_phpipam_app: "syncipam"
-pomeguac_phpipam_user: "apiuser"
+sportal_phpipam_url: "http://10.10.0.38"
+sportal_phpipam_app: "syncipam"
+sportal_phpipam_user: "apiuser"
 
 # HAProxy path-based routing configuration (strip = rewrite path prefix)
 # Applications servies sous un chemin du portail (ex: /vlan/, /mss/, /intranetproxy/)
@@ -1910,12 +1910,12 @@ haproxy_path_backends: []
 #
 # Ordre de la liste = ordre d'evaluation HAProxy (premier match gagne).
 # `backend` est un nom logique -> `bk_<backend>`.
-pomeguac_api_routes:
+sportal_api_routes:
   - { id: haproxy_agent,    match: { type: path_beg, value: /api/applications/haproxy/api/ }, backend: agent }
   # privacyIDEA : relayé par api-v2 vers l'agent de .84 (APP_PROXY). C'est la
   # première application servie par ce mécanisme.
   - { id: privacyidea_api,  match: { type: path_beg, value: /api/applications/privacyidea/api/ }, backend: api_v2 }
-  # Etherpad : meme mecanique (APP_PROXY de l'agent, group_vars/pomeguac_etherpad.yml).
+  # Etherpad : meme mecanique (APP_PROXY de l'agent, group_vars/sportal_etherpad.yml).
   # Redondant avec app_ctrl ci-dessous (meme backend) — garde explicite pour
   # la meme raison que privacyidea_api : documenter chaque app relayee, pas
   # seulement le motif generique.
@@ -1973,7 +1973,7 @@ pomeguac_api_routes:
   - { id: health,           match: { type: path,     value: /api/health }, backend: credentials_api }
   - { id: credapi_docs,     match: { type: path,     value: [/api/docs, /api/openapi.yaml] }, backend: credentials_api }
   - { id: api_user,         match: { type: path,     value: /api/user }, backend: oauth2_userinfo }
-  # Filestash (APP_PROXY de l'agent de .89, group_vars/pomeguac_filestash.yml) : ouverture de la session
+  # Filestash (APP_PROXY de l'agent de .89, group_vars/sportal_filestash.yml) : ouverture de la session
   # par credentials-api (cible des liens libres du portail) et relais de la revocation des sessions
   # Filestash a la deconnexion du portail, par api-v2 puis l'agent.
   - { id: filestash_open,   match: { type: path_beg, value: /api/applications/filestash/open/ }, backend: credentials_api }
@@ -1991,7 +1991,7 @@ pomeguac_api_routes:
 # - LECTURE : oui. Le Data Plane API demarre, s'authentifie (userlist defini
 #   dans haproxy.cfg) et expose des objets structures coherents avec notre
 #   config reelle (backends/frontends vus via l'API == catalogue
-#   pomeguac_api_routes, aux services desactives pres).
+#   sportal_api_routes, aux services desactives pres).
 # - ECRITURE (transactions) : NON, bloque structurellement. Le commit d'une
 #   transaction echoue TOUJOURS des que le fichier contient
 #   `http-request lua.auth-request ...` (notre mecanisme central d'auth,
@@ -2011,79 +2011,79 @@ pomeguac_api_routes:
 #
 # Voir ansible/verify-haproxy-dataplane.yml pour la verification complete
 # (rendu + boot local sur le controleur, aucune VM geree touchee).
-pomeguac_haproxy_dataplane_enabled: false
-pomeguac_haproxy_dataplane_port: 5555
-pomeguac_haproxy_dataplane_user: "dataplane_eval"
-# password dans secrets.yml (pomeguac_haproxy_dataplane_password)
+sportal_haproxy_dataplane_enabled: false
+sportal_haproxy_dataplane_port: 5555
+sportal_haproxy_dataplane_user: "dataplane_eval"
+# password dans secrets.yml (sportal_haproxy_dataplane_password)
 # Image HAProxy effective : bascule automatiquement vers l'image officielle
 # HAProxy Technologies (HAProxy + Data Plane API embarques via S6) quand le
 # flag est actif. Inchangee (haproxy:{{ haproxy_version }}, defaults du role)
 # tant que le flag est false.
-haproxy_image: "{{ 'haproxytech/haproxy-alpine:s6-3.4' if (pomeguac_haproxy_dataplane_enabled | default(false)) else ('haproxy:' + haproxy_version) }}"
+haproxy_image: "{{ 'haproxytech/haproxy-alpine:s6-3.4' if (sportal_haproxy_dataplane_enabled | default(false)) else ('haproxy:' + haproxy_version) }}"
 ####
 ##
 
-pomeguac_portal_apps:
+sportal_portal_apps:
   # icon = nom d'icone Lucide (la nouvelle UI rend <i data-lucide="...">), pas un emoji.
-  - { id: guacamole,   name: "Guacamole",     icon: "monitor",    order: 10, url: "https://guacamole.{{ pomeguac_domain }}/guacamole/", description: "Bastion RDP/SSH/VNC", deployed: "{{ pomeguac_deploy_guacamole | default(false) }}", backend: bk_guacamole, dns: externe, bypass: false }
+  - { id: guacamole,   name: "Guacamole",     icon: "monitor",    order: 10, url: "https://guacamole.{{ sportal_domain }}/guacamole/", description: "Bastion RDP/SSH/VNC", deployed: "{{ sportal_deploy_guacamole | default(false) }}", backend: bk_guacamole, dns: externe, bypass: false }
   # Coffre-fort personnel (OIDCWarden) : chiffrement E2E -> le déchiffrement se fait
   # dans le web vault officiel (déverrouillage par mot de passe maître). On ne
   # déchiffre JAMAIS le coffre dans le portail : intégration par TUILE (nouvel
   # onglet, SSO Keycloak auto). Cf. évaluation 2026-06-19.
-  - { id: vaultwarden, name: "Coffre-fort",   icon: "key-round",  order: 30, url: "https://vault.{{ pomeguac_domain }}/",               description: "Vos mots de passe — coffre-fort personnel (OIDCWarden)", deployed: "{{ pomeguac_deploy_oidcwarden | default(false) }}", backend: bk_vaultwarden, dns: externe, bypass: false }
-  - { id: grafana,     name: "Grafana",       icon: "activity",   order: 60, url: "https://grafana.{{ pomeguac_domain }}",         description: "Monitoring (via Kemp)" }
-  - { id: openbao,     name: "OpenBao",       icon: "vault",      order: 80, url: "https://openbao.{{ pomeguac_domain }}/",             description: "Coffre de secrets", deployed: "{{ pomeguac_deploy_openbao | default(false) }}", backend: bk_openbao, dns: interne, bypass: false }
-  - { id: pingvin,     name: "Pingvin Share", icon: "share-2",    order: 90, url: "https://pingvin.{{ pomeguac_domain }}/",             description: "Partage de fichiers (eval)", deployed: "{{ pomeguac_deploy_pingvin | default(false) }}", backend: bk_pingvin, dns: externe, bypass: true }
-  - { id: etherpad,    name: "Etherpad",     icon: "file-pen",   order: 95, url: "{{ pomeguac_etherpad_url }}",             description: "Édition collaborative de texte", deployed: "{{ pomeguac_deploy_etherpad | default(false) }}", backend: bk_etherpad, dns: externe, bypass: true }
-  - { id: docs,        name: "Docs",          icon: "file-text",  order: 94, url: "https://{{ pomeguac_docs_hostname }}/", description: "Documents collaboratifs (La Suite)", deployed: "{{ pomeguac_deploy_docs | default(false) }}", backend: bk_docs, dns: externe, bypass: false }
-  - { id: drive,       name: "Fichiers",      icon: "folder",     order: 93, url: "https://{{ pomeguac_drive_hostname }}/", description: "Partage de fichiers (La Suite)", deployed: "{{ pomeguac_deploy_drive | default(false) }}", backend: bk_drive, dns: externe, bypass: false }
-  - { id: etherpad-admin, name: "Etherpad (administration)", icon: "file-cog", order: 96, url: "{{ pomeguac_etherpad_url }}/admin", description: "Console d'administration Etherpad", deployed: "{{ pomeguac_deploy_etherpad | default(false) }}", backend: bk_etherpad, dns: externe, bypass: true }
-  - { id: privacyidea, name: "privacyIDEA", icon: "shield-check", order: 117, url: "https://{{ pomeguac_privacyidea_hostname | default('pi.' + pomeguac_domain) }}/", description: "Administration du second facteur (RADIUS)", deployed: "{{ pomeguac_deploy_privacyidea | default(false) }}", backend: bk_privacyidea, dns: externe, bypass: false }
-  - { id: webmail,     name: "Webmail",      icon: "mail",       order: 120, url: "https://webmail.{{ pomeguac_domain }}", description: "Courrier électronique" }
-  - { id: keycloak-account, name: "Compte Keycloak", icon: "key-round", order: 125, url: "{{ pomeguac_keycloak_issuer }}/account", description: "Mot de passe, MFA et sessions de votre compte" }
+  - { id: vaultwarden, name: "Coffre-fort",   icon: "key-round",  order: 30, url: "https://vault.{{ sportal_domain }}/",               description: "Vos mots de passe — coffre-fort personnel (OIDCWarden)", deployed: "{{ sportal_deploy_oidcwarden | default(false) }}", backend: bk_vaultwarden, dns: externe, bypass: false }
+  - { id: grafana,     name: "Grafana",       icon: "activity",   order: 60, url: "https://grafana.{{ sportal_domain }}",         description: "Monitoring (via Kemp)" }
+  - { id: openbao,     name: "OpenBao",       icon: "vault",      order: 80, url: "https://openbao.{{ sportal_domain }}/",             description: "Coffre de secrets", deployed: "{{ sportal_deploy_openbao | default(false) }}", backend: bk_openbao, dns: interne, bypass: false }
+  - { id: pingvin,     name: "Pingvin Share", icon: "share-2",    order: 90, url: "https://pingvin.{{ sportal_domain }}/",             description: "Partage de fichiers (eval)", deployed: "{{ sportal_deploy_pingvin | default(false) }}", backend: bk_pingvin, dns: externe, bypass: true }
+  - { id: etherpad,    name: "Etherpad",     icon: "file-pen",   order: 95, url: "{{ sportal_etherpad_url }}",             description: "Édition collaborative de texte", deployed: "{{ sportal_deploy_etherpad | default(false) }}", backend: bk_etherpad, dns: externe, bypass: true }
+  - { id: docs,        name: "Docs",          icon: "file-text",  order: 94, url: "https://{{ sportal_docs_hostname }}/", description: "Documents collaboratifs (La Suite)", deployed: "{{ sportal_deploy_docs | default(false) }}", backend: bk_docs, dns: externe, bypass: false }
+  - { id: drive,       name: "Fichiers",      icon: "folder",     order: 93, url: "https://{{ sportal_drive_hostname }}/", description: "Partage de fichiers (La Suite)", deployed: "{{ sportal_deploy_drive | default(false) }}", backend: bk_drive, dns: externe, bypass: false }
+  - { id: etherpad-admin, name: "Etherpad (administration)", icon: "file-cog", order: 96, url: "{{ sportal_etherpad_url }}/admin", description: "Console d'administration Etherpad", deployed: "{{ sportal_deploy_etherpad | default(false) }}", backend: bk_etherpad, dns: externe, bypass: true }
+  - { id: privacyidea, name: "privacyIDEA", icon: "shield-check", order: 117, url: "https://{{ sportal_privacyidea_hostname | default('pi.' + sportal_domain) }}/", description: "Administration du second facteur (RADIUS)", deployed: "{{ sportal_deploy_privacyidea | default(false) }}", backend: bk_privacyidea, dns: externe, bypass: false }
+  - { id: webmail,     name: "Webmail",      icon: "mail",       order: 120, url: "https://webmail.{{ sportal_domain }}", description: "Courrier électronique" }
+  - { id: keycloak-account, name: "Compte Keycloak", icon: "key-round", order: 125, url: "{{ sportal_keycloak_issuer }}/account", description: "Mot de passe, MFA et sessions de votre compte" }
   # Intranet : l'utilisateur ouvre l'intranet, il ne « lance pas un bastion ».
   # category: bastion => la tuile n'est pas un lien, elle DEMANDE au portail de
   # creer le navigateur confiné et suit l'adresse renvoyee. L'url ci-dessous dit
   # ou l'utilisateur atterrit (elle est aussi la page d'accueil du kiosque, cf.
-  # pomeguac_bastion_selfservice_url), pas ce que le clic ouvre.
+  # sportal_bastion_selfservice_url), pas ce que le clic ouvre.
   # L'ancienne entree passait par le proxy interne (path_beg /intranet), qui n'est
   # plus deploye : la tuile designait une porte fermee.
   # Exemple de site proxifié (category: proxysite), servi en sous-chemin par un
-  # proxy OpenResty du cœur (cf. pomeguac_pharmsap_* / pomeguac_crplus_*) :
-  # - { id: appinterne, name: "Application interne", icon: "globe", order: 140, category: proxysite, url: "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}/AppWeb", description: "Site interne proxifié", deployed: "{{ pomeguac_deploy_pharmsap | default(false) }}", backend: bk_pharmsap, dns: interne, bypass: false }
-  - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: bastion, url: "{{ pomeguac_bastion_selfservice_url }}", description: "Site intranet, ouvert dans un navigateur confiné", deployed: "{{ pomeguac_bastion_selfservice_enabled | default(false) }}" }
+  # proxy OpenResty du cœur (cf. sportal_pharmsap_* / sportal_crplus_*) :
+  # - { id: appinterne, name: "Application interne", icon: "globe", order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/AppWeb", description: "Site interne proxifié", deployed: "{{ sportal_deploy_pharmsap | default(false) }}", backend: bk_pharmsap, dns: interne, bypass: false }
+  - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: bastion, url: "{{ sportal_bastion_selfservice_url }}", description: "Site intranet, ouvert dans un navigateur confiné", deployed: "{{ sportal_bastion_selfservice_enabled | default(false) }}" }
 
 
-pomeguac_guacamole_url: "https://guacamole.{{ pomeguac_domain }}/guacamole/"
+sportal_guacamole_url: "https://guacamole.{{ sportal_domain }}/guacamole/"
 # URL d'appel serveur-a-serveur (credentials-api -> /guacamole/api/tokens au
 # lancement d'une session). DERIVEE du backend, jamais ecrite en dur : une
 # valeur figee « guacamole-web:8080 » suppose Guacamole colocalise avec le
 # coeur, ce qui n'est plus vrai depuis le passage en satellite (.86) — le nom
 # de conteneur ne resout pas et tout lancement tombe en 500.
-pomeguac_guacamole_internal_url: "http://{{ pomeguac_guacamole_backend_host }}:{{ pomeguac_guacamole_backend_port }}"
-pomeguac_vaultwarden_url: "https://vault.{{ pomeguac_domain }}"
-pomeguac_pingvin_url: "https://pingvin.{{ pomeguac_domain }}"
-pomeguac_etherpad_url: "https://{{ pomeguac_etherpad_hostname | default('etherp.' + pomeguac_domain) }}"
-pomeguac_akvorado_url: "https://{{ pomeguac_portal_hostname | default('portail.' + pomeguac_domain) }}/akvorado/"
-pomeguac_mss_url: "https://{{ pomeguac_domain }}/mss/"
-pomeguac_intranet_url: "https://{{ pomeguac_domain }}/intranetproxy/"
-pomeguac_keycloak_account_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*', '') }}/realms/{{ pomeguac_keycloak_realm }}/account"
-pomeguac_headscale_admin_url: "https://tailnet.{{ pomeguac_domain }}/admin"
-pomeguac_grafana_url: "https://grafana.{{ pomeguac_domain }}"
+sportal_guacamole_internal_url: "http://{{ sportal_guacamole_backend_host }}:{{ sportal_guacamole_backend_port }}"
+sportal_vaultwarden_url: "https://vault.{{ sportal_domain }}"
+sportal_pingvin_url: "https://pingvin.{{ sportal_domain }}"
+sportal_etherpad_url: "https://{{ sportal_etherpad_hostname | default('etherp.' + sportal_domain) }}"
+sportal_akvorado_url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/akvorado/"
+sportal_mss_url: "https://{{ sportal_domain }}/mss/"
+sportal_intranet_url: "https://{{ sportal_domain }}/intranetproxy/"
+sportal_keycloak_account_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*', '') }}/realms/{{ sportal_keycloak_realm }}/account"
+sportal_headscale_admin_url: "https://tailnet.{{ sportal_domain }}/admin"
+sportal_grafana_url: "https://grafana.{{ sportal_domain }}"
 # Dashboards Grafana integres en iframe dans Surveillance > Grafana (admin). Lus par
 # le manifeste de politique (GET /api/policy/grafana-dashboards). Cote Grafana (hors
 # depot) : allow_embedding = true ; l'affichage depend de la session Keycloak/Grafana.
-pomeguac_grafana_dashboards:
+sportal_grafana_dashboards:
   - id: portail-flux
     title: "Portail — flux"
-    url: "{{ pomeguac_grafana_url }}/d/portail-flux/60-portail-e28094-flux?orgId=1&from=now-6h&to=now&timezone=browser&refresh=1m"
+    url: "{{ sportal_grafana_url }}/d/portail-flux/60-portail-e28094-flux?orgId=1&from=now-6h&to=now&timezone=browser&refresh=1m"
   - id: portail-haproxy
     title: "Portail — HAProxy"
-    url: "{{ pomeguac_grafana_url }}/d/portail-haproxy/61-portail-e28094-haproxy?orgId=1&from=now-6h&to=now&timezone=browser&var-recherche=&refresh=1m"
-pomeguac_openbao_url: "https://openbao.{{ pomeguac_domain }}"
-pomeguac_webmail_url: "https://webmail.{{ pomeguac_domain }}"
-pomeguac_oxidized_url: "https://{{ pomeguac_oxidized_hostname | default('oxid.' + pomeguac_domain) }}/"
-pomeguac_headplane_url: "https://tailnet.{{ pomeguac_domain }}/admin"
+    url: "{{ sportal_grafana_url }}/d/portail-haproxy/61-portail-e28094-haproxy?orgId=1&from=now-6h&to=now&timezone=browser&var-recherche=&refresh=1m"
+sportal_openbao_url: "https://openbao.{{ sportal_domain }}"
+sportal_webmail_url: "https://webmail.{{ sportal_domain }}"
+sportal_oxidized_url: "https://{{ sportal_oxidized_hostname | default('oxid.' + sportal_domain) }}/"
+sportal_headplane_url: "https://tailnet.{{ sportal_domain }}/admin"
 
 
 # =============================================================================
@@ -2103,43 +2103,43 @@ pomeguac_headplane_url: "https://tailnet.{{ pomeguac_domain }}/admin"
 # Prerequis : declarer pingvin.example.com cote Kemp (URL autorisee).
 haproxy_extra_backends:
   - name: pingvin
-    hostname: "{{ pomeguac_pingvin_hostname | default('pingvin.' + pomeguac_domain) }}"
-    backend_host: "{{ pomeguac_pingvin_backend_host | default('10.0.1.87') }}"
-    backend_port: "{{ pomeguac_pingvin_backend_port | default(3000) }}"
+    hostname: "{{ sportal_pingvin_hostname | default('pingvin.' + sportal_domain) }}"
+    backend_host: "{{ sportal_pingvin_backend_host | default('10.0.1.87') }}"
+    backend_port: "{{ sportal_pingvin_backend_port | default(3000) }}"
     oidc_native: true
   # Etherpad : colocalise sur .87 (avec Pingvin), decommente le
   # 21/09/2026 — VM assignee (hosts.yml) et etherp.example.com declare cote Kemp.
   - name: etherpad
-    hostname: "{{ pomeguac_etherpad_hostname | default('etherp.' + pomeguac_domain) }}"
-    backend_host: "{{ pomeguac_etherpad_backend_host | default('10.0.1.87') }}"
-    backend_port: "{{ pomeguac_etherpad_port | default(9001) }}"
+    hostname: "{{ sportal_etherpad_hostname | default('etherp.' + sportal_domain) }}"
+    backend_host: "{{ sportal_etherpad_backend_host | default('10.0.1.87') }}"
+    backend_port: "{{ sportal_etherpad_port | default(9001) }}"
     oidc_native: true
     # Route rendue seulement si Etherpad est deploye (stack arretee sinon).
-    enabled: "{{ pomeguac_deploy_etherpad }}"
+    enabled: "{{ sportal_deploy_etherpad }}"
   # privacyIDEA : hostname DÉDIÉ, même empêchement qu'Oxidized (index Angular
   # `<base href="/">` en dur, pas de sous-chemin possible). Pas d'`oidc_native` :
   # son UI ne parle pas OIDC (cf. role README) — l'auth du portail s'applique en
   # amont, groups_authorized conserve le default-deny. Backend sur .84, comme
   # pingvin sur .87. Prerequis : declarer pi.example.com cote Kemp (URL autorisee).
   - name: privacyidea
-    hostname: "{{ pomeguac_privacyidea_hostname | default('pi.' + pomeguac_domain) }}"
-    backend_host: "{{ pomeguac_privacyidea_backend_host | default('10.0.1.84') }}"
-    backend_port: "{{ pomeguac_privacyidea_port | default(8083) }}"
-    groups_authorized: ["{{ pomeguac_groups.portal_admin }}"]
+    hostname: "{{ sportal_privacyidea_hostname | default('pi.' + sportal_domain) }}"
+    backend_host: "{{ sportal_privacyidea_backend_host | default('10.0.1.84') }}"
+    backend_port: "{{ sportal_privacyidea_port | default(8083) }}"
+    groups_authorized: ["{{ sportal_groups.portal_admin }}"]
   # Euro-Office : hostname DÉDIÉ, chargé par le navigateur dans l'iframe d'édition de
   # Filestash. Auth du portail (cookie oauth2-proxy du domaine), mêmes groupes que la route
   # /filestash. Backend sur .91. Prerequis : eof.<domaine> declare cote Kemp.
   - name: eurooffice
-    hostname: "{{ pomeguac_eurooffice_hostname }}"
-    backend_host: "{{ pomeguac_eurooffice_backend_host }}"
-    backend_port: "{{ pomeguac_eurooffice_port }}"
-    groups_authorized: ["{{ pomeguac_groups.portal_user }}", "{{ pomeguac_groups.portal_admin }}"]
+    hostname: "{{ sportal_eurooffice_hostname }}"
+    backend_host: "{{ sportal_eurooffice_backend_host }}"
+    backend_port: "{{ sportal_eurooffice_port }}"
+    groups_authorized: ["{{ sportal_groups.portal_user }}", "{{ sportal_groups.portal_admin }}"]
     # Filestash lit le discovery en direct sur .91 (flux 100) : inutile au nom public.
     deny_paths: ["/hosting/discovery"]
     # L'editeur ne s'affiche que dans une page de Filestash (meme regle que
     # net.frame_ancestors de Collabora dans Fichiers).
-    frame_ancestors: "https://{{ pomeguac_filestash_hostname }}"
-    enabled: "{{ pomeguac_deploy_eurooffice }}"
+    frame_ancestors: "https://{{ sportal_filestash_hostname }}"
+    enabled: "{{ sportal_deploy_eurooffice }}"
   # Bastion éphémère : PAS un backend hostname ici. Il est servi en PATH-BASED sous
   # portail.<domain>/ephnav/* (bypass auth oauth2-proxy, JSON-auth Guac) -> route
   # dédiée dans haproxy.cfg.j2 vers 10.0.1.90:8080. Zéro Kemp, zéro sous-domaine.
@@ -2151,68 +2151,68 @@ haproxy_extra_backends:
 # Adresse = VM du groupe de l'application dans hosts.yml, jamais recopiee :
 # deplacer une application = changer l'hote de son groupe. Le coeur est joint par
 # le reseau Docker (agent:<port>). antibot, application du coeur, n'est
-# declare que si pomeguac_deploy_antibot (sinon api-v2 repond « app inconnue »).
-pomeguac_api_v2_agent_groups:
-  guacamole: pomeguac_guacamole
-  oidcwarden: pomeguac_oidcwarden
-  openbao: pomeguac_openbao
-  privacyidea: pomeguac_privacyidea
-  bastion-guac: pomeguac_bastion_guac
-  etherpad: pomeguac_etherpad
-  filestash: pomeguac_filestash
-  drive: pomeguac_drive
-  docs: pomeguac_docs
-  eurooffice: pomeguac_eurooffice
-pomeguac_api_v2_agents: >-
-  {%- set _agents = ['portail-ansible=http://agent:' ~ pomeguac_agent_port] -%}
-  {%- for _app, _group in pomeguac_api_v2_agent_groups.items() -%}
-  {%-   set _ = _agents.append(_app ~ '=http://' ~ hostvars[groups[_group] | first].ansible_host ~ ':' ~ pomeguac_agent_port) -%}
+# declare que si sportal_deploy_antibot (sinon api-v2 repond « app inconnue »).
+sportal_api_v2_agent_groups:
+  guacamole: sportal_guacamole
+  oidcwarden: sportal_oidcwarden
+  openbao: sportal_openbao
+  privacyidea: sportal_privacyidea
+  bastion-guac: sportal_bastion_guac
+  etherpad: sportal_etherpad
+  filestash: sportal_filestash
+  drive: sportal_drive
+  docs: sportal_docs
+  eurooffice: sportal_eurooffice
+sportal_api_v2_agents: >-
+  {%- set _agents = ['portail-ansible=http://agent:' ~ sportal_agent_port] -%}
+  {%- for _app, _group in sportal_api_v2_agent_groups.items() -%}
+  {%-   set _ = _agents.append(_app ~ '=http://' ~ hostvars[groups[_group] | first].ansible_host ~ ':' ~ sportal_agent_port) -%}
   {%- endfor -%}
-  {%- if pomeguac_deploy_antibot | bool -%}
-  {%-   set _ = _agents.append('antibot=http://agent:' ~ pomeguac_agent_port) -%}
+  {%- if sportal_deploy_antibot | bool -%}
+  {%-   set _ = _agents.append('antibot=http://agent:' ~ sportal_agent_port) -%}
   {%- endif -%}
   {{ _agents | join(',') }}
 
-# (rapatrie depuis group_vars/pomeguac_guacamole.yml)
+# (rapatrie depuis group_vars/sportal_guacamole.yml)
 # Allow-list du variant CHROMIUM (Google Chrome). Format Chromium (URLAllowlist) :
 # domaines nus, sous-domaines + chemins inclus. Vide [] = navigation libre. Le
 # confinement du bastion passe par CETTE liste (pas par --kiosk qui casse les
 # liens en onglet / PDF). Tout ce qui n'est pas liste est bloque (URLBlocklist:["*"]).
-pomeguac_bastion_chromium_allowed_domains:
-  - "portail.{{ pomeguac_domain }}"
+sportal_bastion_chromium_allowed_domains:
+  - "portail.{{ sportal_domain }}"
   - "example.lan"
 
-# (rapatrie depuis group_vars/pomeguac_bastion_guac.yml)
-# Mode satellite : empêche pomeguac_config de déployer credentials-api
-# (services CORE de 1.85 uniquement) et pose POMEGUAC_SATELLITE_MODE=true dans .env.
-# DERIVE de l'inventaire : vrai partout SAUF sur le coeur (groupe `pomeguac`).
+# (rapatrie depuis group_vars/sportal_bastion_guac.yml)
+# Mode satellite : empêche sportal_config de déployer credentials-api
+# (services CORE de 1.85 uniquement) et pose SPORTAL_SATELLITE_MODE=true dans .env.
+# DERIVE de l'inventaire : vrai partout SAUF sur le coeur (groupe `sportal`).
 # Fige a `true` dans le socle, le coeur basculait en mode satellite et
-# pomeguac_config y sautait le recreate de credentials-api.
-pomeguac_config_satellite_mode: "{{ not (pomeguac_is_core | bool) }}"
+# sportal_config y sautait le recreate de credentials-api.
+sportal_config_satellite_mode: "{{ not (sportal_is_core | bool) }}"
 
-# (rapatrie depuis group_vars/pomeguac_bastion_guac.yml)
+# (rapatrie depuis group_vars/sportal_bastion_guac.yml)
 # Réseau Docker local à cette VM.
-pomeguac_docker_networks:
-  - pomeguac-net
+sportal_docker_networks:
+  - sportal-net
 
-# (rapatrie depuis group_vars/pomeguac_bastion_guac.yml)
-pomeguac_fileshare_mount_gid: 64200
+# (rapatrie depuis group_vars/sportal_bastion_guac.yml)
+sportal_fileshare_mount_gid: 64200
 
-# (rapatrie depuis group_vars/pomeguac_bastion_guac.yml)
-pomeguac_fileshare_mount_uid: 64200
+# (rapatrie depuis group_vars/sportal_bastion_guac.yml)
+sportal_fileshare_mount_uid: 64200
 
 
 
-# (rapatrie depuis group_vars/pomeguac_satellites.yml)
+# (rapatrie depuis group_vars/sportal_satellites.yml)
 # Docker daemon : pousser tous les logs des containers vers le rsyslog
 # natif du core via UDP/514, en format RFC5424 avec le nom du container
-# comme tag. Remplace le defaut json-file de pomeguac_host.
+# comme tag. Remplace le defaut json-file de sportal_host.
 #
 # IMPORTANT : appliquer ce daemon.json necessite `systemctl restart docker`
 # (reload insuffisant) puis recreate des containers pour qu'ils prennent
-# le nouveau driver. Le rôle pomeguac_host gere le restart, mais la
+# le nouveau driver. Le rôle sportal_host gere le restart, mais la
 # recreation des containers se fait au prochain deploy-<service>.yml.
-pomeguac_host_docker_daemon_config:
+sportal_host_docker_daemon_config:
   data-root: /data/docker
   storage-driver: overlay2
   log-driver: syslog

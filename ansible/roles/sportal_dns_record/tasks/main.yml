@@ -1,0 +1,125 @@
+---
+# =============================================================================
+# Enregistrements de l'AD (sportal_dns_records), écrits DEPUIS LE CONTRÔLEUR.
+#
+# 1. Lecture de l'état sur le DC d'écriture (dig, sans authentification).
+# 2. Seulement s'il y a un écart, et hors --check : keytab de svc-dns-update lu
+#    dans OpenBao, posé dans un dossier temporaire (0700), une mise à jour
+#    sportal-dns-update par écart, puis keytab effacé (shred). Coffre fermé ou
+#    DC injoignable = échec, aucune écriture partielle silencieuse.
+#
+# Aucune tâche sur l'hôte du play : tout est délégué au contrôleur. Un play sur
+# plusieurs hôtes traite la liste de chacun (pas de run_once).
+# =============================================================================
+
+- name: Check the DNS record entries
+  ansible.builtin.assert:
+    that:
+      - item.zone is defined and item.name is defined and item.type is defined
+      - item.type in ['A', 'CNAME', 'TXT']
+      - (item.name | lower | regex_replace('\.$', '')) == (item.zone | lower)
+        or (item.name | lower | regex_replace('\.$', '')).endswith('.' ~ (item.zone | lower))
+      - item.state | default('present') in ['present', 'absent']
+      - item.state | default('present') == 'absent' or item.value is defined
+    fail_msg: "Entrée DNS invalide : {{ item }}"
+  loop: "{{ sportal_dns_records }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: Read the current values on the update server
+  ansible.builtin.command:
+    argv: [dig, +short, +norecurse, "@{{ sportal_dns_update_server }}", "{{ item.name }}", "{{ item.type }}"]
+  loop: "{{ sportal_dns_records }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.type }}"
+  register: _dns_current
+  changed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+# Valeur attendue sous la forme rendue par dig +short : CNAME terminé par un
+# point, TXT entre guillemets. A et CNAME comparés sans casse.
+- name: List the records that differ
+  ansible.builtin.set_fact:
+    _dns_changes: >-
+      {%- set out = [] -%}
+      {%- for r in _dns_current.results -%}
+        {%- set e = r.item -%}
+        {%- set v = e.value | default('') | string -%}
+        {%- if e.type == 'TXT' -%}
+          {%- set want = ['"' ~ v ~ '"'] -%}
+          {%- set have = r.stdout_lines -%}
+        {%- else -%}
+          {%- set want = [(v | regex_replace('\.$', '') ~ '.') if e.type == 'CNAME' else v] | map('lower') | list -%}
+          {%- set have = r.stdout_lines | map('lower') | list -%}
+        {%- endif -%}
+        {%- if (e.state | default('present') == 'absent' and have | length > 0)
+               or (e.state | default('present') == 'present' and have != want) -%}
+          {%- set _ = out.append(e) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Records to change
+  ansible.builtin.debug:
+    msg: "{{ _dns_changes | map(attribute='name') | list }}"
+  when: _dns_changes | length > 0
+
+- name: Write the records that differ
+  when: _dns_changes | length > 0 and not ansible_check_mode
+  delegate_to: localhost
+  become: false
+  vars:
+    _dns_secret: "{{ lookup('community.hashi_vault.vault_kv2_get',
+        sportal_dns_record_openbao_app,
+        url=sportal_openbao_api_addr,
+        auth_method='approle',
+        role_id=sportal_openbao_approle_role_id,
+        secret_id=sportal_openbao_approle_secret_id,
+        engine_mount_point='secret',
+        validate_certs=false).secret }}"
+  block:
+    - name: Create the temporary working directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .dns-update
+      register: _dns_tmp
+
+    - name: Render the Kerberos configuration
+      ansible.builtin.template:
+        src: krb5.conf.j2
+        dest: "{{ _dns_tmp.path }}/krb5.conf"
+        mode: "0600"
+
+    - name: Write the keytab read from OpenBao
+      ansible.builtin.shell: "umask 077 && base64 -d > {{ _dns_tmp.path | quote }}/keytab"
+      args:
+        stdin: "{{ _dns_secret.keytab_b64 }}"
+      no_log: true
+      changed_when: false
+
+    - name: Apply each change
+      ansible.builtin.command:
+        argv: >-
+          {{ [role_path ~ '/files/sportal-dns-update']
+             + (['delete', item.zone, item.name, item.type]
+                if item.state | default('present') == 'absent'
+                else ['set', item.zone, item.name, item.type, item.value | string,
+                      item.ttl | default(sportal_dns_record_ttl) | string]) }}
+      environment:
+        DNS_UPDATE_SERVER: "{{ sportal_dns_update_server }}"
+        DNS_UPDATE_PRINCIPAL: "{{ _dns_secret.principal }}"
+        DNS_UPDATE_KEYTAB: "{{ _dns_tmp.path }}/keytab"
+        KRB5_CONFIG: "{{ _dns_tmp.path }}/krb5.conf"
+      loop: "{{ _dns_changes }}"
+      loop_control:
+        label: "{{ item.name }} {{ item.type }} {{ item.state | default('present') }}"
+      changed_when: true
+
+  always:
+    - name: Erase the keytab and the working directory
+      ansible.builtin.shell: >-
+        [ -z "{{ _dns_tmp.path | default('') }}" ] ||
+        { shred -u {{ _dns_tmp.path | default('') | quote }}/keytab 2>/dev/null; rm -rf {{ _dns_tmp.path | default('') | quote }}; }
+      changed_when: false

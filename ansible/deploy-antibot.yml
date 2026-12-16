@@ -4,14 +4,14 @@
 # =============================================================================
 #
 # Playbook AUTONOME : deploie `antibot` + `antibot-redis` sur le coeur, interne
-# a pomeguac-net. Ne touche ni HAProxy ni oauth2-proxy ni l'agent.
+# a sportal-net. Ne touche ni HAProxy ni oauth2-proxy ni l'agent.
 #
 # Prerequis :
 #   - deploy-core.yml a ete execute au moins une fois
-#   - pomeguac_deploy_antibot: true dans l'inventaire
+#   - sportal_deploy_antibot: true dans l'inventaire
 #   - OpenBao joignable depuis le controleur avec l'AppRole d'ecriture
-#     (pomeguac_openbao_write_approle_*) : les secrets vivent dans apps/antibot
-#   - image ghcr.io/<owner>/pomeguac/antibot:<pomeguac_release_version>
+#     (sportal_openbao_write_approle_*) : les secrets vivent dans apps/antibot
+#   - image ghcr.io/<owner>/sportal/antibot:<sportal_release_version>
 #     publiee par release.yml
 #
 # Apres le premier deploiement, repasser l'agent du coeur (capability
@@ -20,11 +20,11 @@
 #
 # Usage :
 #   ansible-playbook ansible/deploy-antibot.yml
-#   ansible-playbook ansible/deploy-antibot.yml -e pomeguac_antibot_recreate=always
+#   ansible-playbook ansible/deploy-antibot.yml -e sportal_antibot_recreate=always
 # =============================================================================
 
 - name: Deploy anti-bot service
-  hosts: pomeguac
+  hosts: sportal
   become: true
   gather_facts: false
 
@@ -32,19 +32,19 @@
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (controleur = source unique de verite) vers la cible +
     # rendu du .env (DEPLOY_ANTIBOT pour les capabilities du portail). Sans
     # cette etape les modifs cote controleur ne se propagent pas -> drift.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_antibot
+    - role: sportal_antibot
       tags:
         - antibot
         - deploy

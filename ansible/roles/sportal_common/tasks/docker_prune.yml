@@ -1,0 +1,39 @@
+---
+# =============================================================================
+# sportal_common — purge hebdomadaire des images Docker inutilisees
+#
+# `docker image prune -af --filter until=<Nh>` : supprime les images sans
+# conteneur (actif ou arrete) les referencant, ET plus vieilles que la marge
+# de retention. Jamais une image en cours d'usage. Log dedie pour trace.
+# =============================================================================
+
+- name: Ensure docker prune log file exists
+  ansible.builtin.file:
+    path: /var/log/sportal-docker-prune.log
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  when: sportal_docker_prune_enabled | bool
+  tags:
+    - common
+    - docker_prune
+
+- name: Configure Docker image prune cron
+  ansible.builtin.cron:
+    name: sportal-docker-prune
+    user: root
+    job: >-
+      docker image prune -af --filter "until={{ sportal_docker_prune_retention_hours }}h"
+      >> /var/log/sportal-docker-prune.log 2>&1
+    minute: "{{ sportal_docker_prune_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_docker_prune_schedule.split(' ')[1] }}"
+    day: "{{ sportal_docker_prune_schedule.split(' ')[2] }}"
+    month: "{{ sportal_docker_prune_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_docker_prune_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_docker_prune_enabled | bool else 'absent' }}"
+  tags:
+    - common
+    - docker_prune

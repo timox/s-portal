@@ -1,0 +1,60 @@
+---
+# =============================================================================
+# Deploiement de privacyIDEA
+# =============================================================================
+# Le compose est RENDU ici depuis le gabarit du role : il n'existe pas dans le
+# depot. C'est la lecon du defaut 16 — un compose a la fois versionne et rendu
+# est pousse par le rsync par-dessus le rendu, puis re-rendu, et le conteneur
+# est recree a chaque deploiement.
+# =============================================================================
+
+- name: privacyIDEA | Rendre le docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ sportal_privacyidea_data_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _pi_compose
+  tags: [privacyidea, privacyidea-deploy]
+
+- name: privacyIDEA | Deployer la pile
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_privacyidea_data_dir }}"
+    project_name: privacyidea
+    state: present
+    pull: missing
+    # Recreation UNIQUEMENT si le compose a change. Les secrets sont montes en
+    # FICHIERS : un changement de contenu est vu sans recreer.
+    recreate: "{{ 'always' if _pi_compose is changed else sportal_privacyidea_recreate }}"
+  tags: [privacyidea, privacyidea-deploy]
+
+# pi-init cree les tables, joue les migrations et amorce l'admin, PUIS SORT.
+# Un code de sortie non nul signifie que la base n'est pas prete : inutile
+# d'attendre que `pi` reponde, il ne repondra jamais.
+- name: privacyIDEA | Verifier que l'initialisation a reussi
+  ansible.builtin.command:
+    argv: [docker, inspect, privacyidea-init, --format, '{{ "{{" }}.State.ExitCode{{ "}}" }}']
+  register: _pi_init_code
+  changed_when: false
+  failed_when: _pi_init_code.stdout | trim != "0"
+  tags: [privacyidea, privacyidea-deploy]
+
+- name: privacyIDEA | Attendre que le service reponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ sportal_privacyidea_port }}/healthz/readyz"
+    status_code: 200
+  register: _pi_pret
+  until: _pi_pret is succeeded
+  retries: 20
+  delay: 3
+  tags: [privacyidea, privacyidea-deploy]
+
+- name: privacyIDEA | Etat du deploiement
+  ansible.builtin.debug:
+    msg: >-
+      privacyIDEA {{ sportal_privacyidea_image | regex_replace('^.*:', '') }}
+      en service sur le port {{ sportal_privacyidea_port }} —
+      amont epingle {{ sportal_privacyidea_upstream_ref }}
+      ({{ sportal_privacyidea_upstream_date }}, preversion)
+  tags: [privacyidea]

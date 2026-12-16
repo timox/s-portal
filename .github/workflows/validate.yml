@@ -57,8 +57,8 @@ jobs:
           VAULT_ROOT_TOKEN=test
           # Tag des 11 images du lot : OBLIGATOIRE a l'execution (${VAR:?} dans les
           # composes, pas de fallback silencieux). Valeur factice pour la validation.
-          POMEGUAC_GITHUB_OWNER=example
-          POMEGUAC_IMAGE_TAG=validate
+          SPORTAL_GITHUB_OWNER=example
+          SPORTAL_IMAGE_TAG=validate
           EOF
 
           # Create dummy external networks for validation

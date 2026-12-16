@@ -1,8 +1,0 @@
----
-galaxy_info:
-  role_name: pomeguac_ca_distrust
-  description: Retire des autorités de la confiance du magasin système Debian
-  min_ansible_version: "2.15"
-  platforms:
-    - name: Debian
-dependencies: []

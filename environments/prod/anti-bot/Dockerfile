@@ -1,6 +1,6 @@
 # Service anti-bot du portail (tests psychotechniques : captcha, puzzle, quiz).
 # Image construite par la CI (release.yml) et publiee sur ghcr.io — aucun
-# build ni `npm install` sur les VMs (POMEGUAC_IMAGE_TAG, cf. dot_env.j2).
+# build ni `npm install` sur les VMs (SPORTAL_IMAGE_TAG, cf. dot_env.j2).
 #
 # bookworm-slim plutot qu'alpine : better-sqlite3 fournit des binaires
 # precompiles glibc, ce qui evite d'embarquer python3/make/g++ dans l'image.

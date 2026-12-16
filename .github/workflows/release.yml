@@ -12,7 +12,7 @@
 # de `sha-<commit>`.
 #
 # DEPLOIEMENT : `git pull` sur le controleur (recupere le tag), puis lancer les
-# playbooks — pomeguac_release_version derive du dernier tag du checkout
+# playbooks — sportal_release_version derive du dernier tag du checkout
 # (git describe), aucune saisie manuelle.
 # =============================================================================
 
@@ -26,7 +26,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository_owner }}/pomeguac
+  IMAGE_PREFIX: ${{ github.repository_owner }}/sportal
 
 jobs:
   build-and-push:
@@ -77,7 +77,7 @@ jobs:
           - image: etherpad
             context: environments/prod/etherpad
             dockerfile: environments/prod/etherpad/Dockerfile
-          # Anti-bot du portail (coeur, interne a pomeguac-net) : tests
+          # Anti-bot du portail (coeur, interne a sportal-net) : tests
           # psychotechniques imposes aux acces externes.
           - image: antibot
             context: environments/prod/anti-bot
@@ -136,7 +136,7 @@ jobs:
   # Le deploiement Docker amont n'est PAS PUBLIE : les versions v3.13.x ne
   # portent qu'un squelette dont l'entrypoint se resume a lancer gunicorn, avec
   # un TODO. La pile complete est portee par la preversion v3.14dev4. On epingle
-  # donc ce TAG — la meme valeur que pomeguac_privacyidea_upstream_ref dans le
+  # donc ce TAG — la meme valeur que sportal_privacyidea_upstream_ref dans le
   # role ; les deux doivent bouger ensemble.
   #
   # fetch-depth: 0 est necessaire : le Dockerfile amont utilise setuptools-scm,
@@ -213,14 +213,14 @@ jobs:
             echo ""
             echo "## Images"
             echo ""
-            echo "Deployer : \`pomeguac_release_version: ${TAG}\` dans"
+            echo "Deployer : \`sportal_release_version: ${TAG}\` dans"
             echo "\`ansible/inventory/group_vars/all/main.yml\`, puis les playbooks."
             echo ""
             echo '```'
             for img in guacamole-web guacamole-daemon guacamole-drive-scanner \
                        portal-web credentials-api api-v2 agent \
                        intranet-proxy bastion-kiosk bastion-kiosk-chromium; do
-              echo "ghcr.io/${OWNER}/pomeguac/${img}:${TAG}"
+              echo "ghcr.io/${OWNER}/sportal/${img}:${TAG}"
             done
             echo '```'
             echo "RELEASE_EOF"

@@ -2,8 +2,8 @@
 # =============================================================================
 # deploy-dns-records.yml — enregistrements permanents du DNS interne (AD)
 # =============================================================================
-# Tient pomeguac_dns_records (group_vars/all/main.yml) dans les zones AD, par
-# nsupdate en GSS-TSIG depuis le contrôleur (rôle pomeguac_dns_record). Keytab de
+# Tient sportal_dns_records (group_vars/all/main.yml) dans les zones AD, par
+# nsupdate en GSS-TSIG depuis le contrôleur (rôle sportal_dns_record). Keytab de
 # svc-dns-update lu dans OpenBao (apps/dns-update) seulement s'il y a un écart.
 # Aucune machine du portail n'est touchée.
 #
@@ -15,4 +15,4 @@
   connection: local
   gather_facts: false
   roles:
-    - pomeguac_dns_record
+    - sportal_dns_record

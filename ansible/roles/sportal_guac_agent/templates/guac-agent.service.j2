@@ -1,0 +1,12 @@
+[Unit]
+Description=Sportal Guac Agent (Guacamole RDP drive management API)
+After=docker.service
+Wants=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 {{ sportal_guac_agent_script_path }}
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target

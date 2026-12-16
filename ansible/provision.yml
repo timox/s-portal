@@ -11,11 +11,11 @@
 #   --tags directories  Create /data directory structure
 # =============================================================================
 
-- name: Provision host OS for pomeguac
-  # Meta-groupe : toute VM ajoutee a un groupe pomeguac_<service> est provisionnee
+- name: Provision host OS for sportal
+  # Meta-groupe : toute VM ajoutee a un groupe sportal_<service> est provisionnee
   # sans qu on ait a la nommer ici (une liste nominative laissait des VM sans
   # arborescence /data quand on oubliait de les y ajouter).
-  hosts: "pomeguac:pomeguac_satellites"
+  hosts: "sportal:sportal_satellites"
   become: true
   gather_facts: true
 
@@ -23,4 +23,4 @@
     - provision
 
   roles:
-    - role: pomeguac_host
+    - role: sportal_host

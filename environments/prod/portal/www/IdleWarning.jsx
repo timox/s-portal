@@ -42,12 +42,12 @@
   const TICK_MS = 1000;    // horloge locale d'inactivité
   const MAX_LIFESPAN_WARNING_SECS = 60;   // préavis avant la borne absolue Keycloak
   // Activité des apps SŒURS sans client OIDC (akvorado, GLPI…) : elles
-  // posent un cookie horodaté `pomeguac_activity` sur le domaine parent via
+  // posent un cookie horodaté `sportal_activity` sur le domaine parent via
   // activity-beacon.js. Si ce cookie est FRAIS, l'utilisateur est actif ailleurs
   // -> on ne verrouille pas (même logique que les tunnels Guacamole actifs).
   const BEACON_FRESH_MS = 30000;
   function beaconActivityTs() {
-    const m = document.cookie.match(/(?:^|;\s*)pomeguac_activity=(\d+)/);
+    const m = document.cookie.match(/(?:^|;\s*)sportal_activity=(\d+)/);
     return m ? Number(m[1]) : 0;
   }
 

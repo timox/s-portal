@@ -1,0 +1,20 @@
+---
+# =============================================================================
+# Create host directories required by oidcwarden.
+#
+# /data/oidcwarden is mounted into the container for persistent storage
+# (SQLite database, attachments, sends, config files).
+# Ownership is root:root — the container runs as a non-root UID but Docker
+# bind-mount permissions are managed at the volume level.
+# =============================================================================
+
+- name: Create oidcwarden data directory
+  ansible.builtin.file:
+    path: "{{ sportal_oidcwarden_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  become: true
+  tags:
+    - oidcwarden

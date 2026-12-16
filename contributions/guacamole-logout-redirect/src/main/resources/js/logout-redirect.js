@@ -94,7 +94,7 @@ angular.module('index').run(['authenticationService', function(authenticationSer
 }]);
 
 // Lien jeton Guacamole <-> compte portail (cf. 3 en tete de fichier).
-var _OWNER_KEY = 'pomeguac.tokenOwner';
+var _OWNER_KEY = 'sportal.tokenOwner';
 
 angular.module('index').run(['$http', '$rootScope', '$window', 'authenticationService',
         function($http, $rootScope, $window, authenticationService) {
@@ -116,12 +116,12 @@ angular.module('index').run(['$http', '$rootScope', '$window', 'authenticationSe
     var drop = function() {
         $window.localStorage.removeItem(_OWNER_KEY);
         authenticationService.invalidateLocal()['finally'](function() {
-            var last = Number($window.sessionStorage.getItem('pomeguac.dropAt')) || 0;
+            var last = Number($window.sessionStorage.getItem('sportal.dropAt')) || 0;
             if (Date.now() - last < 30000) {
                 $window.console.error('logout-redirect : identite Guacamole differente du portail apres reconnexion');
                 return;
             }
-            $window.sessionStorage.setItem('pomeguac.dropAt', String(Date.now()));
+            $window.sessionStorage.setItem('sportal.dropAt', String(Date.now()));
             $window.location.reload();
         });
     };

@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: sportal
+  description: Anti-bot service (captcha / puzzle / quiz) for the portal, core-hosted
+  license: MIT
+
+dependencies: []

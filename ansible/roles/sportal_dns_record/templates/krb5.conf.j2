@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# Configuration Kerberos propre aux écritures DNS (KRB5_CONFIG), sans rapport avec
+# /etc/krb5.conf. KDC épinglés, aucune découverte par le DNS.
+[libdefaults]
+  default_realm = {{ sportal_ad_realm }}
+  dns_lookup_kdc = false
+  dns_lookup_realm = false
+  rdns = false
+[realms]
+  {{ sportal_ad_realm }} = {
+{% for kdc in sportal_ad_kdcs %}
+    kdc = {{ kdc }}
+{% endfor %}
+  }
+[domain_realm]
+  .{{ sportal_ad_realm | lower }} = {{ sportal_ad_realm }}
+  {{ sportal_ad_realm | lower }} = {{ sportal_ad_realm }}

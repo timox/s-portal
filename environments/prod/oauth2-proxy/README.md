@@ -13,13 +13,13 @@ Par Ansible, jamais à la main :
 ansible-playbook ansible/deploy-core.yml --tags oauth2_proxy
 ```
 
-Le rôle `ansible/roles/pomeguac_oauth2_proxy/` rend la configuration depuis
+Le rôle `ansible/roles/sportal_oauth2_proxy/` rend la configuration depuis
 `templates/oauth2-proxy.cfg.j2` et déploie la stack (oauth2-proxy + Redis).
-Les valeurs viennent de l'inventaire (`pomeguac_oauth2_*`).
+Les valeurs viennent de l'inventaire (`sportal_oauth2_*`).
 
 ## Ce dossier
 
-Il est synchronisé depuis le contrôleur par `pomeguac_config` : les fichiers
+Il est synchronisé depuis le contrôleur par `sportal_config` : les fichiers
 présents sur la VM sont des **rendus**, ils ne s'éditent pas sur place — la
 modification serait perdue au déploiement suivant.
 

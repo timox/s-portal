@@ -1,0 +1,31 @@
+---
+# =============================================================================
+# Variables du groupe sportal_bastion_guac (VM satellite dédiée bastion, .90)
+# =============================================================================
+# Ex-rustguac. Cette VM porte le NAVIGATEUR CONFINÉ :
+#   - un Guacamole DÉDIÉ (guacd + guacamole-web contexte /ephnav + postgres local),
+#     en JSON-auth (pas d'OIDC : l'utilisateur n'y logue pas, credentials-api émet
+#     le token signé) ;
+#   - le spawner kiosk (capability `bastion` de l'agent) qui fait `docker run` EN
+#     LOCAL et écrit les connexions dans le postgres LOCAL (docker exec).
+# Tout est co-localisé -> 127.0.0.1 pour le bind, guacd->kiosk et la DB. Zéro
+# cross-node. Hérite de sportal_satellites.yml (log-driver syslog vers le core).
+# =============================================================================
+
+# Stack Guacamole dédiée au bastion (rôle sportal_bastion_guac).
+sportal_deploy_bastion_guac: true
+
+# Capability `bastion` (spawner kiosk) de l'agent unifié : true ICI uniquement.
+# Le défaut global (group_vars/all/main.yml) est false — cf. revert.
+sportal_deploy_bastion: true
+
+
+
+
+# ---------------------------------------------------------------------------
+# Drive utilisateur : monté depuis le serveur Samba fileshare de la VM Guacamole
+# (.86, drive RÉEL). Le kiosk (uid 64200) bind-monte /data/guacamole/drive/$user.
+# Reciblage du consommateur fileshare (avant : rustguac /data/rustguac/drive,996).
+# ---------------------------------------------------------------------------
+# Entrées /etc/hosts des conteneurs kiosk du navigateur confiné ("nom:ip").
+sportal_bastion_extra_hosts: []

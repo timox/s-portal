@@ -1,0 +1,28 @@
+---
+# Remove UFW — firewall is delegated to infrastructure (Fortinet/Kemp)
+
+- name: Check if UFW is installed
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Status}' ufw
+  register: sportal_host_ufw_check
+  changed_when: false
+  failed_when: false
+
+- name: Disable UFW service before removal
+  ansible.builtin.systemd:
+    name: ufw
+    enabled: false
+    state: stopped
+  when:
+    - sportal_host_ufw_check.rc == 0
+    - "'install ok installed' in sportal_host_ufw_check.stdout"
+  failed_when: false
+
+- name: Remove UFW package
+  ansible.builtin.apt:
+    name: ufw
+    state: absent
+    purge: true
+  when:
+    - sportal_host_ufw_check.rc == 0
+    - "'install ok installed' in sportal_host_ufw_check.stdout"

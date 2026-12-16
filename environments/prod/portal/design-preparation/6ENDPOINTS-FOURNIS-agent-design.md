@@ -42,7 +42,7 @@ toi, ce n'est pas un arbitrage.
 // réponse 200 (lecture seule — à afficher : diff + inventoryYaml copiable)
 { "proposal": true, "applied": false, "changeCount": 2,
   "changes": [ { "service":"guacamole", "type":"changed", "from":{…}, "to":{…} } ],
-  "inventoryYaml": "pomeguac_access_matrix:\n  guacamole: { … }\n",
+  "inventoryYaml": "sportal_access_matrix:\n  guacamole: { … }\n",
   "current": {…}, "proposed": {…} }
 ```
 > v1 = matrice de groupes par service. L'édition de la *chaîne de règles* = plus tard.

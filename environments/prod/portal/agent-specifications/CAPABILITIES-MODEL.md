@@ -31,7 +31,7 @@
 ---
 
 ## 2. Enveloppe COMMUNE (agent ⟷ cœur)
-Requête : `GET <path>`, en-tête `X-Pomeguac-Token: <token>`.
+Requête : `GET <path>`, en-tête `X-Sportal-Token: <token>`.
 ```json
 {
   "schemaVersion": "1.0",

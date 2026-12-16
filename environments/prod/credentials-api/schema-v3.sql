@@ -10,12 +10,12 @@
 -- Rollback vers v2 : voir rollback-v3.sql
 
 -- ============================================================================
--- 1. pomeguac_credential_account : Identités indépendantes
+-- 1. sportal_credential_account : Identités indépendantes
 -- ============================================================================
 -- Un credential représente un login/password chiffré détenu par un utilisateur.
 -- Indépendant de toute connexion spécifique.
 
-CREATE TABLE IF NOT EXISTS pomeguac_credential_account (
+CREATE TABLE IF NOT EXISTS sportal_credential_account (
     id SERIAL PRIMARY KEY,
     owner_username VARCHAR(255) NOT NULL,
     label VARCHAR(100) NOT NULL,
@@ -31,9 +31,9 @@ CREATE TABLE IF NOT EXISTS pomeguac_credential_account (
     CONSTRAINT unique_owner_label UNIQUE (owner_username, label)
 );
 
-CREATE INDEX IF NOT EXISTS idx_pca_owner ON pomeguac_credential_account(owner_username);
-CREATE INDEX IF NOT EXISTS idx_pca_active ON pomeguac_credential_account(is_active);
-CREATE INDEX IF NOT EXISTS idx_pca_owner_active ON pomeguac_credential_account(owner_username, is_active);
+CREATE INDEX IF NOT EXISTS idx_pca_owner ON sportal_credential_account(owner_username);
+CREATE INDEX IF NOT EXISTS idx_pca_active ON sportal_credential_account(is_active);
+CREATE INDEX IF NOT EXISTS idx_pca_owner_active ON sportal_credential_account(owner_username, is_active);
 
 -- Trigger pour updated_at
 CREATE OR REPLACE FUNCTION update_pca_updated_at()
@@ -44,14 +44,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trigger_pca_updated_at ON pomeguac_credential_account;
+DROP TRIGGER IF EXISTS trigger_pca_updated_at ON sportal_credential_account;
 CREATE TRIGGER trigger_pca_updated_at
-    BEFORE UPDATE ON pomeguac_credential_account
+    BEFORE UPDATE ON sportal_credential_account
     FOR EACH ROW
     EXECUTE FUNCTION update_pca_updated_at();
 
 -- ============================================================================
--- 2. pomeguac_credential_binding : Associations credential ↔ connexion
+-- 2. sportal_credential_binding : Associations credential ↔ connexion
 -- ============================================================================
 -- Un binding associe un credential à une connexion pour un utilisateur.
 -- Permet à l'utilisateur d'exprimer une préférence sans écrire dans Guacamole.
@@ -60,12 +60,12 @@ CREATE TRIGGER trigger_pca_updated_at
 --   - default : marqué comme défaut pour cette connexion
 --   - last_used : dernièrement utilisé (optionnel, pour UX)
 
-CREATE TABLE IF NOT EXISTS pomeguac_credential_binding (
+CREATE TABLE IF NOT EXISTS sportal_credential_binding (
     id SERIAL PRIMARY KEY,
     owner_username VARCHAR(255) NOT NULL,
     source VARCHAR(100) NOT NULL,
     connection_id INTEGER NOT NULL,
-    credential_account_id INTEGER NOT NULL REFERENCES pomeguac_credential_account(id) ON DELETE CASCADE,
+    credential_account_id INTEGER NOT NULL REFERENCES sportal_credential_account(id) ON DELETE CASCADE,
     binding_type VARCHAR(32) NOT NULL DEFAULT 'explicit',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -74,9 +74,9 @@ CREATE TABLE IF NOT EXISTS pomeguac_credential_binding (
     CONSTRAINT unique_user_source_connection UNIQUE (owner_username, source, connection_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_pcb_owner ON pomeguac_credential_binding(owner_username);
-CREATE INDEX IF NOT EXISTS idx_pcb_source_connection ON pomeguac_credential_binding(source, connection_id);
-CREATE INDEX IF NOT EXISTS idx_pcb_credential ON pomeguac_credential_binding(credential_account_id);
+CREATE INDEX IF NOT EXISTS idx_pcb_owner ON sportal_credential_binding(owner_username);
+CREATE INDEX IF NOT EXISTS idx_pcb_source_connection ON sportal_credential_binding(source, connection_id);
+CREATE INDEX IF NOT EXISTS idx_pcb_credential ON sportal_credential_binding(credential_account_id);
 
 -- Trigger pour updated_at
 CREATE OR REPLACE FUNCTION update_pcb_updated_at()
@@ -87,20 +87,20 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trigger_pcb_updated_at ON pomeguac_credential_binding;
+DROP TRIGGER IF EXISTS trigger_pcb_updated_at ON sportal_credential_binding;
 CREATE TRIGGER trigger_pcb_updated_at
-    BEFORE UPDATE ON pomeguac_credential_binding
+    BEFORE UPDATE ON sportal_credential_binding
     FOR EACH ROW
     EXECUTE FUNCTION update_pcb_updated_at();
 
 -- ============================================================================
--- 3. pomeguac_connection_ownership : Preuve de clone personnel modifiable
+-- 3. sportal_connection_ownership : Preuve de clone personnel modifiable
 -- ============================================================================
 -- Une ownership prouve qu'une connexion Guacamole est un clone personnel.
 -- SANS cette entrée, credentials-api ne peut PAS modifier une connexion.
 -- Cela évite les écritures accidentelles sur des connexions partagées.
 
-CREATE TABLE IF NOT EXISTS pomeguac_connection_ownership (
+CREATE TABLE IF NOT EXISTS sportal_connection_ownership (
     id SERIAL PRIMARY KEY,
     source VARCHAR(100) NOT NULL,
     connection_id INTEGER NOT NULL,
@@ -115,8 +115,8 @@ CREATE TABLE IF NOT EXISTS pomeguac_connection_ownership (
     CONSTRAINT unique_source_connection UNIQUE (source, connection_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_pco_owner ON pomeguac_connection_ownership(owner_username);
-CREATE INDEX IF NOT EXISTS idx_pco_source_connection ON pomeguac_connection_ownership(source, connection_id);
+CREATE INDEX IF NOT EXISTS idx_pco_owner ON sportal_connection_ownership(owner_username);
+CREATE INDEX IF NOT EXISTS idx_pco_source_connection ON sportal_connection_ownership(source, connection_id);
 
 -- ============================================================================
 -- LEGACY TABLE (conservée pour audit, à supprimer après validation)
@@ -132,7 +132,7 @@ CREATE INDEX IF NOT EXISTS idx_pco_source_connection ON pomeguac_connection_owne
 -- SEQUENCE POUR GESTION DES VERSIONS
 -- ============================================================================
 -- Optionnel : tracker la version du schéma pour un health check applicatif
-CREATE TABLE IF NOT EXISTS pomeguac_schema_version (
+CREATE TABLE IF NOT EXISTS sportal_schema_version (
     id SERIAL PRIMARY KEY,
     version INTEGER NOT NULL,
     description VARCHAR(255),
@@ -140,6 +140,6 @@ CREATE TABLE IF NOT EXISTS pomeguac_schema_version (
 );
 
 -- Insérer la version actuelle (v3) si elle n'existe pas
-INSERT INTO pomeguac_schema_version (version, description)
+INSERT INTO sportal_schema_version (version, description)
 SELECT 3, 'Séparation credential/binding/ownership - 2026-06-12'
-WHERE NOT EXISTS (SELECT 1 FROM pomeguac_schema_version WHERE version = 3);
+WHERE NOT EXISTS (SELECT 1 FROM sportal_schema_version WHERE version = 3);

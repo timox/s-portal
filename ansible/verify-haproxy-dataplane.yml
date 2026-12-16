@@ -2,7 +2,7 @@
 # =============================================================================
 # Bascule HAProxy actuel ⇄ HAProxy + Data Plane API — vérification locale
 # =============================================================================
-# Pilote 2026-08 (suite du catalogue pomeguac_api_routes, cf. plan de session
+# Pilote 2026-08 (suite du catalogue sportal_api_routes, cf. plan de session
 # melodic-weaving-beaver). Question unique : le Data Plane API peut-il
 # cohabiter avec notre haproxy.cfg rendu par Ansible ? EXCLUSIVEMENT en local
 # sur le contrôleur (delegate_to: localhost, docker compose local) : aucune
@@ -13,14 +13,14 @@
 #   1. Diff texte des deux rendus haproxy.cfg (flag false vs true) — ne doit
 #      montrer QUE les ajouts (socket admin dédié + userlist), rien d'autre.
 #   2. Objets structurés renvoyés par le Data Plane API (GET .../backends)
-#      compares aux backends attendus du catalogue pomeguac_api_routes.
+#      compares aux backends attendus du catalogue sportal_api_routes.
 #
 # Usage : ansible-playbook verify-haproxy-dataplane.yml -i inventory/hosts.yml
 #         --limit portal-core.example.lan
 # =============================================================================
 
 - name: Verify HAProxy Data Plane API cohabitation (local boot, no VM touched)
-  hosts: pomeguac
+  hosts: sportal
   gather_facts: false
   become: false
   # Meme piege que verify-haproxy-catalog.yml : ne PAS charger les defaults du
@@ -46,9 +46,9 @@
     haproxy_rate_limit_auth: 30
     haproxy_rate_limit_api: 120
     haproxy_stats_port: 8404
-    dp_port: "{{ pomeguac_haproxy_dataplane_port | default(5555) }}"
-    dp_user: "{{ pomeguac_haproxy_dataplane_user | default('admin') }}"
-    dp_pass: "{{ pomeguac_haproxy_dataplane_password }}"
+    dp_port: "{{ sportal_haproxy_dataplane_port | default(5555) }}"
+    dp_user: "{{ sportal_haproxy_dataplane_user | default('admin') }}"
+    dp_pass: "{{ sportal_haproxy_dataplane_password }}"
 
   tasks:
     - name: Créer le répertoire de travail local
@@ -60,7 +60,7 @@
 
     - name: Copier les scripts Lua réels (source, pas régénérés)
       ansible.builtin.copy:
-        src: "roles/pomeguac_haproxy/files/lua/"
+        src: "roles/sportal_haproxy/files/lua/"
         dest: "{{ _dir }}/lua/"
       delegate_to: localhost
 
@@ -80,19 +80,19 @@
 
     - name: "Render #1 — haproxy.cfg flag DÉSACTIVÉ (comportement actuel)"
       ansible.builtin.template:
-        src: roles/pomeguac_haproxy/templates/haproxy.cfg.j2
+        src: roles/sportal_haproxy/templates/haproxy.cfg.j2
         dest: "{{ _dir }}/haproxy.legacy.cfg"
       delegate_to: localhost
       vars:
-        pomeguac_haproxy_dataplane_enabled: false
+        sportal_haproxy_dataplane_enabled: false
 
     - name: "Render #2 — haproxy.cfg flag ACTIVÉ (pilote Data Plane API)"
       ansible.builtin.template:
-        src: roles/pomeguac_haproxy/templates/haproxy.cfg.j2
+        src: roles/sportal_haproxy/templates/haproxy.cfg.j2
         dest: "{{ _dir }}/haproxy.cfg"
       delegate_to: localhost
       vars:
-        pomeguac_haproxy_dataplane_enabled: true
+        sportal_haproxy_dataplane_enabled: true
 
     - name: Comparaison #1 — diff texte des deux rendus
       ansible.builtin.shell: |
@@ -137,11 +137,11 @@
 
     - name: "Render dataplaneapi.yml (nom EXACT attendu par l'image, dans le dossier dédié)"
       ansible.builtin.template:
-        src: roles/pomeguac_haproxy/templates/dataplaneapi.yaml.j2
+        src: roles/sportal_haproxy/templates/dataplaneapi.yaml.j2
         dest: "{{ haproxy_dataplane_config_dir }}/dataplaneapi.yml"
       delegate_to: localhost
       vars:
-        pomeguac_haproxy_dataplane_enabled: true
+        sportal_haproxy_dataplane_enabled: true
 
     - name: "Créer le dossier socket runtime (mime /data/haproxy/run en prod)"
       ansible.builtin.file:
@@ -228,11 +228,11 @@
           delegate_to: localhost
           register: _dp_backends
 
-        - name: "Résultat comparaison #2 — backends vus par l'API vs catalogue pomeguac_api_routes"
+        - name: "Résultat comparaison #2 — backends vus par l'API vs catalogue sportal_api_routes"
           ansible.builtin.debug:
             msg:
               - "Backends vus par le Data Plane API (objets structurés) : {{ _dp_backends.json | map(attribute='name') | sort | list }}"
-              - "Backends attendus du catalogue (bk_<backend> uniques) : {{ (pomeguac_api_routes | map(attribute='backend') | unique | map('regex_replace', '^(.*)$', 'bk_\\1') | list | sort) }}"
+              - "Backends attendus du catalogue (bk_<backend> uniques) : {{ (sportal_api_routes | map(attribute='backend') | unique | map('regex_replace', '^(.*)$', 'bk_\\1') | list | sort) }}"
 
         - name: "Aperçu — frontends (objets structurés)"
           ansible.builtin.uri:

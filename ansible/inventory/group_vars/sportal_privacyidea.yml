@@ -1,0 +1,24 @@
+---
+# =============================================================================
+# privacyIDEA — variables du noeud qui le porte (.84, avec OpenBao)
+# =============================================================================
+# PoC du second facteur hors du web : la passerelle RDS via NPS et le VPN
+# FortiGate parlent RADIUS, privacyIDEA valide le meme TOTP que Keycloak valide
+# dans le flux navigateur. Conception :
+# docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# L'agent relaie l'API de privacyIDEA
+# -----------------------------------------------------------------------------
+# Rend /api/applications/privacyidea/api/* joignable depuis le coeur, A TRAVERS
+# L'AGENT — jamais en direct : « le coeur (api-v2) n'accede JAMAIS l'app en
+# direct » (agent.py). Sans cette declaration, privacyIDEA serait un ANGLE MORT
+# au sens du modele d'objets : ni observable ni pilotable.
+#
+# PREMIERE UTILISATION du mecanisme APP_PROXY : il est ecrit dans agent.py
+# depuis l'origine mais aucune application ne s'en servait. Sur un satellite
+# l'agent tourne en `network_mode: host`, donc 127.0.0.1 designe bien la boucle
+# de l'HOTE, ou privacyIDEA publie son port.
+sportal_host_agent_app_proxy: "privacyidea=http://127.0.0.1:{{ sportal_privacyidea_port | default(8083) }}"
+

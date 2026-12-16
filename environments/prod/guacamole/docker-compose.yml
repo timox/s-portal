@@ -28,7 +28,7 @@ services:
       - /data/logs/postgres:/var/log/postgresql
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U guacamole_user -d guacamole_db"]
       interval: 30s
@@ -37,7 +37,7 @@ services:
 
   guacamole-daemon:
     # guacd compile WITH_GSSAPI : notre build, pas une image amont.
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-daemon:${POMEGUAC_IMAGE_TAG}
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/guacamole-daemon:${SPORTAL_IMAGE_TAG}
     container_name: guacamole-daemon
     # network_mode: host permet à guacd d'accéder au réseau local pour RDP/SSH/VNC
     network_mode: host
@@ -77,8 +77,8 @@ services:
 
   guacamole-web:
     # Image publiee par .github/workflows/build.yml puis promue par release.yml.
-    # Auth : pomeguac_common/tasks/ghcr_login.yml (docker login ghcr.io).
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-web:${POMEGUAC_IMAGE_TAG}
+    # Auth : sportal_common/tasks/ghcr_login.yml (docker login ghcr.io).
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/guacamole-web:${SPORTAL_IMAGE_TAG}
     container_name: guacamole-web
     ports:
       - "${GUACAMOLE_HTTP_PORT:-8081}:8080"
@@ -95,8 +95,8 @@ services:
       POSTGRES_PASSWORD: ${GUACAMOLE_DB_PASSWORD}
       # JMX pour supervision (Zabbix, Prometheus jmx_exporter, VisualVM) : TLS sur
       # le registre et sur la connexion, mot de passe obligatoire. Fichiers dans
-      # /data/guacamole/jmx, poses par roles/pomeguac_guacamole (tasks/jmx.yml) et,
-      # pour le keystore, par pomeguac_acme_client au renouvellement. Keystore
+      # /data/guacamole/jmx, poses par roles/sportal_guacamole (tasks/jmx.yml) et,
+      # pour le keystore, par sportal_acme_client au renouvellement. Keystore
       # absent ou illisible = la JVM refuse de demarrer : echec visible.
       CATALINA_OPTS: >-
         -Dcom.sun.management.jmxremote
@@ -137,7 +137,7 @@ services:
       - /data/guacamole/jmx:/jmx:ro
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     depends_on:
       guacamole-db:
         condition: service_healthy
@@ -154,5 +154,5 @@ services:
       retries: 3
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

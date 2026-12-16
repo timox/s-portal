@@ -919,7 +919,7 @@ $(echo -e "$GIT_LOG")
 | OIDC groups Headscale | Groupes Keycloak inutilisables dans ACLs | Groupes manuels dans Headscale |
 | guacd network_mode host | Isolation reduite du daemon Guacamole | Firewall hote |
 | LinShare domain_discriminator | Mapper Keycloak obligatoire | Script configure-linshare-oidc.sh |
-| Certificats auto-signes (POC) | Erreurs PKIX si CA non distribue | Ansible (pomeguac_certs) copie wildcard comme ca.crt |
+| Certificats auto-signes (POC) | Erreurs PKIX si CA non distribue | Ansible (sportal_certs) copie wildcard comme ca.crt |
 
 ### 9.2 Recommandations
 

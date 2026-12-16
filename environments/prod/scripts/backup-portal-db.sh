@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Sauvegarde de la base du PORTAIL (pomeguac-postgres)
+# Sauvegarde de la base du PORTAIL (sportal-postgres)
 # =============================================================================
 # Usage :
 #   ./backup-portal-db.sh               # Sauvegarde complete
@@ -8,22 +8,22 @@
 #   ./backup-portal-db.sh --list        # Lister les sauvegardes
 #
 # Ce que porte cette base, et pourquoi sa perte serait la plus lourde du parc :
-#   - pomeguac_credential_account / _binding  les identifiants d'acces des
+#   - sportal_credential_account / _binding  les identifiants d'acces des
 #       utilisateurs (le SECRET, lui, est dans OpenBao — cette base porte le
 #       lien, le compte et son etat)
-#   - pomeguac_connection_ownership           qui a droit a quelle connexion
-#   - pomeguac_connection_pack_*              les paquets de connexions
-#   - pomeguac_bastion_assignment             les affectations de navigateur confine
-#   - pomeguac_settings                       les reglages du portail (seuils de
+#   - sportal_connection_ownership           qui a droit a quelle connexion
+#   - sportal_connection_pack_*              les paquets de connexions
+#   - sportal_bastion_assignment             les affectations de navigateur confine
+#   - sportal_settings                       les reglages du portail (seuils de
 #       session, affichage) — modifies depuis l'interface, donc ABSENTS d'Ansible
-#   - pomeguac_schema_version                 la version de schema
+#   - sportal_schema_version                 la version de schema
 #
 # Une reconstruction sans cette base rendrait un portail qui demarre et ne sait
 # plus qui a droit a quoi.
 #
 # Restauration :
-#   gunzip -c portal-db_TIMESTAMP.sql.gz | docker exec -i pomeguac-postgres \
-#       psql -U pomeguac -d pomeguac_portal
+#   gunzip -c portal-db_TIMESTAMP.sql.gz | docker exec -i sportal-postgres \
+#       psql -U sportal -d sportal_portal
 # =============================================================================
 
 set -euo pipefail
@@ -39,9 +39,9 @@ log_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
 # --- Configuration ---
 BACKUP_DIR="${PORTAL_DB_BACKUP_DIR:-/save/backups/portal-db}"
-PG_CONTAINER="${PORTAL_DB_CONTAINER:-pomeguac-postgres}"
-PG_USER="${PORTAL_DB_USER:-pomeguac}"
-PG_DB="${PORTAL_DB_NAME:-pomeguac_portal}"
+PG_CONTAINER="${PORTAL_DB_CONTAINER:-sportal-postgres}"
+PG_USER="${PORTAL_DB_USER:-sportal}"
+PG_DB="${PORTAL_DB_NAME:-sportal_portal}"
 RETENTION_DAYS="${PORTAL_DB_RETENTION_DAYS:-30}"
 
 usage() { echo "Usage: $0 [--cleanup DAYS] [--list] [--help]"; exit 0; }
@@ -86,9 +86,9 @@ backup_portal_db() {
     # 3. La table de version de schema doit y etre : sa presence distingue un
     #    dump du portail d'un dump vide ou d'une autre base.
     local marker
-    marker=$(zcat "$outfile" | grep -c 'pomeguac_schema_version' || true)
+    marker=$(zcat "$outfile" | grep -c 'sportal_schema_version' || true)
     if [ "$marker" -eq 0 ]; then
-        log_error "Dump sans pomeguac_schema_version — base inattendue"
+        log_error "Dump sans sportal_schema_version — base inattendue"
         rm -f "$outfile"; exit 1
     fi
 

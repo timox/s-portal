@@ -132,7 +132,7 @@ list_admins() {
 
 # Fonction mode Keycloak (API Admin)
 sync_from_keycloak() {
-    local ADMIN_GROUP="${GUACAMOLE_ADMIN_GROUP:-GG-POM-ADMINS-GUAC}"
+    local ADMIN_GROUP="${GUACAMOLE_ADMIN_GROUP:-GG-ADMIN-GUACAMOLE}"
     # Extraire l'URL de base Keycloak depuis KEYCLOAK_ISSUER (enlever /realms/xxx)
     local KEYCLOAK_BASE_URL="${KEYCLOAK_ISSUER%/realms/*}"
 

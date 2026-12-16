@@ -1,7 +1,7 @@
 services:
   bastion-kiosk-xpra-poc:
     build: .
-    image: pomeguac/bastion-kiosk-xpra:poc
+    image: sportal/bastion-kiosk-xpra:poc
     container_name: bastion-kiosk-xpra-poc
     ports:
       - "9877:9877"

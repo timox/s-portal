@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pomeguac agent — service uniforme par VM (cf AGENT-SPEC.md).
+"""sportal agent — service uniforme par VM (cf AGENT-SPEC.md).
 
 Modèle URL-par-objet (un seul modèle, zéro traduction) : l'agent parle
 l'object-URL de bout en bout. Namespaces NATIFs (PAS des relais) :
@@ -17,7 +17,7 @@ routes non publiques ; erreurs {error,code} (S4) ; aucun secret (S9, Config.Env
 jamais exposé) ; pas de cache.
 
 NOTE déploiement : pour que /host/properties reflète l'HÔTE (disques, uptime),
-l'agent doit tourner en service hôte (comme pomeguac_guac_agent). En conteneur
+l'agent doit tourner en service hôte (comme sportal_guac_agent). En conteneur
 (instance test) les champs hôte sont la vue du conteneur — le MODÈLE est validé,
 le portage host-service est l'étape prod (P2b).
 
@@ -97,7 +97,7 @@ def real_hostname():
     `network_mode: host` (qui ne "marche par accident" que sur les satellites
     et pas du tout sur le cœur en bridge). AGENT_HOSTNAME est fourni
     explicitement par Ansible (commande `hostname` sur l'hôte, PARTOUT, cf.
-    pomeguac_agent/tasks/main.yml) et prime toujours quand présent.
+    sportal_agent/tasks/main.yml) et prime toujours quand présent.
 
     Fallback (satellites uniquement, avant le passage à AGENT_HOSTNAME
     universel) : la commande `hostname` DANS le conteneur -- vérifié par

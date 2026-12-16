@@ -29,9 +29,9 @@
   vars:
     fixtures_state: present
 
-    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
-    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
-    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+    fixtures_auth_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ sportal_keycloak_admin_user | default('admin') }}"
 
     fixtures_username: test-idle-p002
     fixtures_password: "{{ lookup('env', 'P0_02_TEST_PASSWORD') | default('T4qXn8wRkLpVdYc3', true) }}"
@@ -40,11 +40,11 @@
     - name: Valider que le mot de passe admin Keycloak est disponible
       ansible.builtin.assert:
         that:
-          - pomeguac_keycloak_admin_password is defined
-          - pomeguac_keycloak_admin_password | length > 0
+          - sportal_keycloak_admin_password is defined
+          - sportal_keycloak_admin_password | length > 0
         fail_msg: >
-          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
-          depuis /data/pomeguac/ansible.
+          sportal_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/sportal/ansible.
 
   tasks:
     - name: "P0-02 fixtures | Compte de test ({{ fixtures_state }}), sans groupe, sans privilege"
@@ -52,7 +52,7 @@
         auth_keycloak_url: "{{ fixtures_auth_url }}"
         auth_realm: master
         auth_username: "{{ fixtures_admin_user }}"
-        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        auth_password: "{{ sportal_keycloak_admin_password }}"
         validate_certs: false
         realm: "{{ fixtures_realm }}"
         username: "{{ fixtures_username }}"

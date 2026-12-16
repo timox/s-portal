@@ -11,7 +11,7 @@
 # OpenBao lui-même n'est PAS client ACME (son moteur PKI ne fait QUE serveur
 # ACME) : c'est `lego` qui parle à Let's Encrypt. Ce script ne fait que
 # déposer le résultat dans le coffre — la distribution vers les hôtes se fait
-# ensuite par pomeguac_certs (Ansible), pas par ce script.
+# ensuite par sportal_certs (Ansible), pas par ce script.
 #
 # Pré-requis :
 #   - Docker (déjà présent — principe provision.yml = OS + Docker uniquement,
@@ -25,10 +25,10 @@
 #
 # Usage :
 #   ssh root@10.0.1.84
-#   EMAIL=admin@example.com /data/pomeguac/environments/prod/openbao/renew-letsencrypt.sh
+#   EMAIL=admin@example.com /data/sportal/environments/prod/openbao/renew-letsencrypt.sh
 #
-# Après succès : redéployer pomeguac_certs (tag `certs`) sur chaque hôte en
-# pomeguac_tls_cert_source: openbao pour qu'il relise le KV — écrire dans
+# Après succès : redéployer sportal_certs (tag `certs`) sur chaque hôte en
+# sportal_tls_cert_source: openbao pour qu'il relise le KV — écrire dans
 # OpenBao ne pousse rien automatiquement (modèle pull, comme dot_env.j2).
 # =============================================================================
 set -euo pipefail
@@ -103,4 +103,4 @@ dexec -e BAO_TOKEN="$token" "$OPENBAO_CONTAINER" \
 dexec "$OPENBAO_CONTAINER" rm -f /tmp/wildcard.crt /tmp/wildcard.key
 
 echo "$(date -Is) cert wildcard $DOMAIN écrit dans $KV_PATH."
-echo "  -> redéployer pomeguac_certs (tag certs) sur les hôtes en pomeguac_tls_cert_source: openbao."
+echo "  -> redéployer sportal_certs (tag certs) sur les hôtes en sportal_tls_cert_source: openbao."

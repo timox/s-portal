@@ -293,7 +293,7 @@ def admin_get_credential_ttl():
         conn.commit()
         cur.execute("""
             SELECT value, updated_at, updated_by
-            FROM pomeguac_settings
+            FROM sportal_settings
             WHERE key = 'credential_ttl_hours'
         """)
         row = cur.fetchone()
@@ -342,7 +342,7 @@ def admin_set_credential_ttl():
         cur = conn.cursor()
         _ensure_settings_table(cur)
         cur.execute("""
-            INSERT INTO pomeguac_settings (key, value, updated_at, updated_by)
+            INSERT INTO sportal_settings (key, value, updated_at, updated_by)
             VALUES ('credential_ttl_hours', %s, CURRENT_TIMESTAMP, %s)
             ON CONFLICT (key) DO UPDATE
               SET value = EXCLUDED.value,

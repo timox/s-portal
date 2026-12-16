@@ -8,7 +8,7 @@
  *
  * Pour rendre une nouvelle zone éditable : (1) wrapper le texte dans le composant
  * avec window.t('ma.cle', 'Texte par défaut'), (2) ajouter l'entrée ici. Rien
- * d'autre — l'override vit en base (pomeguac_settings 'content_texts'), édité
+ * d'autre — l'override vit en base (sportal_settings 'content_texts'), édité
  * depuis l'onglet Contenus, résolu au chargement par window.t.
  */
 window.PORTAL_CONTENT_KEYS = [

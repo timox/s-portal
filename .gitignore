@@ -78,21 +78,21 @@ __pycache__/
 # .env dedie du partage Samba (mot de passe compte service)
 environments/prod/fileshare/.env
 
-# Nommage des reseaux genere sur la cible depuis phpIPAM (cf. pomeguac_akvorado)
+# Nommage des reseaux genere sur la cible depuis phpIPAM (cf. sportal_akvorado)
 environments/prod/akvorado/config/networks.yaml
 
-# Rendu par pomeguac_haproxy SUR LA CIBLE, au meme titre que haproxy.cfg.
+# Rendu par sportal_haproxy SUR LA CIBLE, au meme titre que haproxy.cfg.
 # Il a ete versionne par erreur jusqu'au 24/08/2026 : le rsync de
-# pomeguac_config poussait alors la copie du depot par-dessus le rendu, le
+# sportal_config poussait alors la copie du depot par-dessus le rendu, le
 # gabarit le re-rendait dans la foulee, la tache se declarait « modifiee » et
 # HAProxy etait RECREE — ce qui tue tous les tunnels Guacamole en cours.
 environments/prod/haproxy/docker-compose.yml
 
 # Meme motif que le compose HAProxy ci-dessus : rendus sur la cible par
-# pomeguac_oxidized. Versionne par erreur jusqu'au
+# sportal_oxidized. Versionne par erreur jusqu'au
 # 24/08/2026, il etait pousse par le rsync par-dessus le rendu — d'ou un
 # conteneur recree a chaque deploiement.
 environments/prod/arbtvlan/docker-compose.yml
 environments/prod/oxidized/docker-compose.yml
-# Rendu par pomeguac_antibot depuis l'inventaire (secrets inclus) : jamais versionne.
+# Rendu par sportal_antibot depuis l'inventaire (secrets inclus) : jamais versionne.
 environments/prod/anti-bot/docker-compose.yml

@@ -1,7 +1,0 @@
----
-- name: Remove intranet proxy
-  community.docker.docker_compose_v2:
-    project_src: "{{ pomeguac_intranet_proxy_compose_dir }}"
-    project_name: intranet-proxy
-    state: absent
-  become: true

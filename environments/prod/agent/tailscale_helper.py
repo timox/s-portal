@@ -1,4 +1,4 @@
-"""Tailscale client management functions for pomeguac agent."""
+"""Tailscale client management functions for sportal agent."""
 
 import json
 import subprocess

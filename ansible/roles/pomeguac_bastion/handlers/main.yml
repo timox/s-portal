@@ -1,9 +1,0 @@
----
-- name: restart bastion-agent
-  ansible.builtin.systemd:
-    name: pomeguac-bastion-agent
-    state: restarted
-    daemon_reload: true
-  become: true
-  tags:
-    - bastion

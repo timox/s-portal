@@ -96,7 +96,7 @@ def _inventory_apps():
 
     CE QUI EST AU MANIFESTE EST PUBLIE : aucun filtre ici. Un lien qui ne
     fonctionne pas se corrige dans l'inventaire, pas en le masquant a la lecture.
-    Les groupes viennent de pomeguac_access_matrix, deja fusionnes au manifeste.
+    Les groupes viennent de sportal_access_matrix, deja fusionnes au manifeste.
 
     Leve si le manifeste est absent/illisible : chaque route decide de son code
     d'erreur, aucun catalogue de repli n'est invente."""
@@ -138,7 +138,7 @@ def get_applications():
     """Liste des applications declarees par l'inventaire.
 
     LECTURE SEULE. Il n'y a plus de POST : le catalogue se modifie dans
-    l'inventaire (pomeguac_portal_apps) puis au deploiement. Une ecriture ici
+    l'inventaire (sportal_portal_apps) puis au deploiement. Une ecriture ici
     reecrivait un fichier rendu par Ansible — perdue au deploiement suivant, et
     mensongere entre-temps."""
     try:

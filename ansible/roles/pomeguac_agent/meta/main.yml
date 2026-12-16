@@ -1,5 +1,0 @@
----
-# Dépendances meta minimales (cf. principe 4 : chaque playbook inclut les rôles
-# dont il a besoin). L'agent suppose : réseau pomeguac-net présent, socket stats
-# HAProxy exposé (pomeguac_haproxy), .env rendu (pomeguac_config).
-dependencies: []

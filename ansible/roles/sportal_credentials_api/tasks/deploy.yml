@@ -1,0 +1,192 @@
+---
+# =============================================================================
+# CREDENTIALS API - Déploiement via Docker Compose
+# =============================================================================
+
+- name: Check Credentials API directory exists
+  ansible.builtin.stat:
+    path: "{{ credentials_api_compose_dir }}"
+  register: credentials_api_dir
+  tags:
+    - credentials-api-deploy
+
+- name: Fail if Credentials API directory does not exist
+  ansible.builtin.fail:
+    msg: "Credentials API directory not found: {{ credentials_api_compose_dir }}"
+  when: not credentials_api_dir.stat.exists
+  tags:
+    - credentials-api-deploy
+
+- name: Initialize Credentials API database schema (first run)
+  ansible.builtin.shell: |
+    docker run --rm --log-driver none --network sportal-net \
+      -e PGPASSWORD='{{ sportal_guacamole_db_password }}' \
+      -v {{ credentials_api_compose_dir }}/schema.sql:/tmp/schema.sql:ro \
+      postgres:{{ sportal_postgres_version | default('15-alpine') }} \
+      psql -h {{ sportal_guacamole_db_host | default(credentials_api_db_host) }} \
+           -p {{ sportal_guacamole_db_port | default(credentials_api_db_port) }} \
+           -U {{ credentials_api_db_user }} \
+           -d {{ credentials_api_db_name }} \
+           -v ON_ERROR_STOP=1 \
+           -f /tmp/schema.sql
+  register: schema_init
+  changed_when: "'CREATE TABLE' in schema_init.stdout"
+  failed_when:
+    - schema_init.rc != 0
+    - "'already exists' not in schema_init.stderr"
+  when:
+    - credentials_api_init_schema | bool
+    - not ansible_check_mode
+  tags:
+    - credentials-api-deploy
+    - credentials-api-config
+
+- name: Ensure policy manifest directory exists
+  ansible.builtin.file:
+    path: "{{ credentials_api_policy_manifest_dir }}"
+    state: directory
+    mode: '0755'
+  tags:
+    - credentials-api-deploy
+    - credentials-api-config
+
+- name: Generate policy manifest (GET /api/policy/manifest source)
+  ansible.builtin.template:
+    src: policy-manifest.json.j2
+    dest: "{{ credentials_api_policy_manifest_host }}"
+    owner: root
+    group: root
+    mode: '0644'
+  vars:
+    build_date: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+  tags:
+    - credentials-api-deploy
+    - credentials-api-config
+
+- name: Generate infra map (GET /api/admin/infra source) from inventory
+  ansible.builtin.template:
+    src: infra-map.json.j2
+    dest: "{{ credentials_api_infra_map_host }}"
+    owner: root
+    group: root
+    mode: '0644'
+  vars:
+    build_date: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+  tags:
+    - credentials-api-deploy
+    - credentials-api-config
+
+- name: Build the credentials-api image on the target (local test, no CI)
+  # credentials_api_build_local : essai LOCAL, sans release (-e, jamais dans l'inventaire). L'image
+  # est construite SUR LA CIBLE a partir du projet synchronise par sportal_config (jamais sur le
+  # controleur) et prend le tag local-filestash ; le deploiement suivant la retient via
+  # credentials_api_image_tag_override. Sans l'option : image de la release. A retirer a la fin des essais.
+  community.docker.docker_image:
+    name: "ghcr.io/{{ sportal_github_owner }}/sportal/credentials-api"
+    tag: local-filestash
+    source: build
+    build:
+      path: "{{ credentials_api_compose_dir }}"
+      pull: false
+    force_source: true
+  when: credentials_api_build_local | default(false) | bool
+  tags:
+    - credentials-api-deploy
+
+- name: Use the image built on the target
+  ansible.builtin.set_fact:
+    credentials_api_image_tag_override: local-filestash
+  when: credentials_api_build_local | default(false) | bool
+  tags:
+    - credentials-api-deploy
+
+- name: Deploy Credentials API via Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ credentials_api_compose_dir }}"
+    project_name: "{{ credentials_api_project_name }}"
+    env_files:
+      - "{{ credentials_api_env_file }}"
+    state: present
+    # Image produite par la CI (build.yml), tiree sur sportal_release_version.
+    # Le build sur la VM a ete supprime : il ne produisait ni tag tracable ni
+    # image promouvable, et laissait des dizaines de couches dangling.
+    pull: missing
+    build: never
+    recreate: "{{ credentials_api_recreate | default('always') }}"
+  register: credentials_api_deploy
+  tags:
+    - credentials-api-deploy
+  # credentials_api_image_tag_override : tag d'un essai LOCAL, sans release (pose par
+  # credentials_api_build_local, ou en extra var). La variable d'environnement prime sur
+  # SPORTAL_IMAGE_TAG du .env pour CE compose seulement. Absente : tag de la release.
+  environment: >-
+    {{ {'DOCKER_BUILDKIT': '1'} | combine({'SPORTAL_IMAGE_TAG': credentials_api_image_tag_override}
+       if credentials_api_image_tag_override is defined else {}) }}
+
+- name: Wait for Credentials API to be healthy
+  # Sonde /health DANS le conteneur : le port {{ credentials_api_port }} n'est
+  # pas publie sur l'hote (reseau Docker uniquement), donc un uri vers
+  # localhost echouerait toujours. urlopen leve une exception si HTTP != 2xx,
+  # ce qui met rc != 0 -> on reessaie.
+  ansible.builtin.command:
+    cmd: >-
+      docker exec {{ credentials_api_container_name }}
+      python -c "import urllib.request;
+      urllib.request.urlopen('http://localhost:{{ credentials_api_port }}{{ credentials_api_health_path }}').read()"
+  register: credentials_api_health
+  until: credentials_api_health.rc == 0
+  retries: "{{ credentials_api_health_retries }}"
+  delay: "{{ credentials_api_health_delay }}"
+  when: not ansible_check_mode
+  changed_when: false
+  tags:
+    - credentials-api-deploy
+
+- name: Display Credentials API deployment status
+  ansible.builtin.debug:
+    msg: |
+      ✓ Credentials API déployé avec succès
+      - Port: {{ credentials_api_port }}
+      - Réseau: {{ credentials_api_network }}
+      - BDD: {{ credentials_api_db_host }}:{{ credentials_api_db_port }}/{{ credentials_api_db_name }}
+  tags:
+    - credentials-api-deploy
+    - credentials-api-config
+
+- name: Ensure retention purge log file exists
+  ansible.builtin.file:
+    path: /var/log/sportal-credentials-purge.log
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  when: credentials_api_retention_purge_enabled | bool
+  tags:
+    - credentials-api-deploy
+    - credentials_retention_purge
+
+- name: Configure credential retention purge cron
+  # Le port {{ credentials_api_port }} n'est pas publie sur l'hote : on appelle
+  # l'API DEPUIS le conteneur, comme la sonde de sante et comme le cron de purge
+  # des logs (role sportal_syslog). L'endpoint est admin -> on presente le
+  # groupe admin dans l'en-tete, la requete ne sort jamais du conteneur.
+  ansible.builtin.cron:
+    name: sportal-credentials-purge-expired
+    user: root
+    job: >-
+      docker exec {{ credentials_api_container_name }} python3 -c "import urllib.request as u;
+      r=u.urlopen(u.Request('http://127.0.0.1:{{ credentials_api_port }}/api/admin/credentials/purge-expired?apply=true',
+      method='POST', headers={'X-Forwarded-Groups':'{{ sportal_admin_group }}'}), timeout=60);
+      print(r.read().decode())" >> /var/log/sportal-credentials-purge.log 2>&1
+    minute: "{{ credentials_api_retention_purge_schedule.split(' ')[0] }}"
+    hour: "{{ credentials_api_retention_purge_schedule.split(' ')[1] }}"
+    day: "{{ credentials_api_retention_purge_schedule.split(' ')[2] }}"
+    month: "{{ credentials_api_retention_purge_schedule.split(' ')[3] }}"
+    weekday: "{{ credentials_api_retention_purge_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if credentials_api_retention_purge_enabled | bool else 'absent' }}"
+  become: true
+  tags:
+    - credentials-api-deploy
+    - credentials_retention_purge

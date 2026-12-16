@@ -115,7 +115,7 @@ _REALM_TTL = 300
 #   - inactivity_lock_secs : inactivite (temps depuis lastAccess) au-dela de
 #     laquelle l'ecran se verrouille ;
 #   - lock_countdown_secs  : duree du decompte affiche avant deconnexion forcee.
-# Persistes dans pomeguac_settings (base portail), editables par l'admin.
+# Persistes dans sportal_settings (base portail), editables par l'admin.
 # ---------------------------------------------------------------------------
 _KEY_INACT = 'session_inactivity_lock_secs'
 _KEY_COUNT = 'session_lock_countdown_secs'
@@ -126,7 +126,7 @@ _COUNT_MIN, _COUNT_MAX = 15, 600
 
 
 def _get_session_config():
-    """(inactivity_lock_secs, lock_countdown_secs, meta) depuis pomeguac_settings.
+    """(inactivity_lock_secs, lock_countdown_secs, meta) depuis sportal_settings.
     meta = {'updated_at', 'updated_by'} de la cle la plus recemment modifiee."""
     conn = cur = None
     try:
@@ -134,7 +134,7 @@ def _get_session_config():
         cur = conn.cursor()
         _ensure_settings_table(cur)
         conn.commit()
-        cur.execute("SELECT key, value, updated_at, updated_by FROM pomeguac_settings "
+        cur.execute("SELECT key, value, updated_at, updated_by FROM sportal_settings "
                     "WHERE key IN (%s, %s)", (_KEY_INACT, _KEY_COUNT))
         rows = {r['key']: r for r in cur.fetchall()}
 
@@ -739,7 +739,7 @@ def policy_session_set():
         cur = conn.cursor()
         _ensure_settings_table(cur)
         for key, v in updates:
-            cur.execute("""INSERT INTO pomeguac_settings (key, value, updated_at, updated_by)
+            cur.execute("""INSERT INTO sportal_settings (key, value, updated_at, updated_by)
                            VALUES (%s, %s, CURRENT_TIMESTAMP, %s)
                            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
                              updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by""",

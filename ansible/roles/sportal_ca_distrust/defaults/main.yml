@@ -1,0 +1,16 @@
+---
+# sportal_ca_distrust — autorités retirées de la confiance du magasin système.
+#
+# Chaque entrée est un chemin relatif à /usr/share/ca-certificates, tel qu'il
+# figure dans /etc/ca-certificates.conf (ex. mozilla/Foo.crt). La valeur réelle
+# vit dans l'inventaire (group_vars/all/main.yml) ; liste vide = rôle sans effet.
+# Références (incident eMudhra, octobre 2026 — CVE-2026-91403 ; fiche NVD/MITRE
+# non trouvée le 18/11/2026, les sources divergent sur la portée exacte du CVE) :
+#   https://pitstop.manageengine.com/portal/en/kb/articles/emudhra-ca-certificate-compromise-cve-2026-91403-workaround
+#   https://organiser.org/2026/10/23/419695/bharat/oracle-alarms-security-flaw-on-emudhra-flags-weak-credentials-urges-java-update-for-digital-immunity/
+#   https://techjacksolutions.com/scc-intel/eight-emudhra-intermediate-ca-private-keys-confirmed-compromised-emergency-fixes-across-browsers-go-and-trust-stores/
+#   https://help.zoho.com/portal/en/community/topic/security-advisory-on-the-emudhra-certificate-incident
+#   https://inc42.com/buzz/emudhras-security-key-flaw-what-went-wrong-and-why-google-mozilla-stepped-in/
+# Méthode Debian (ligne « ! » dans ca-certificates.conf) : man 5 ca-certificates.conf,
+# man 8 update-ca-certificates.
+sportal_ca_distrust: []

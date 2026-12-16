@@ -6,7 +6,7 @@ SANS redéploiement. Ne change JAMAIS la logique ni la sécurité — uniquement
 libellés et du contenu affiché.
 Vue = section du portail utilisateur (applications, connexions-distantes,
 mes-identifiants, mes-fichiers, profil-keycloak, bastion-ephemere).
-Stockage : pomeguac_settings
+Stockage : sportal_settings
   - clé 'content:<viewId>' : {texts, helpPages}
   - clé 'content:<viewId>:presentation:<groupe>' : {hidden, labels, order}
     L'AFFICHAGE est porté par le GROUPE (l'audience), pas par le portail entier :
@@ -124,14 +124,14 @@ _ALLOWED_ATTRS = {
 }
 _ALLOWED_PROTOCOLS = ['http', 'https', 'mailto']
 # ---------------------------------------------------------------------------
-# Stockage générique (pomeguac_settings) — même pattern que app_links.
+# Stockage générique (sportal_settings) — même pattern que app_links.
 # ---------------------------------------------------------------------------
 def _load(key, default):
     conn = None
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("SELECT value FROM pomeguac_settings WHERE key = %s", (key,))
+        cur.execute("SELECT value FROM sportal_settings WHERE key = %s", (key,))
         row = cur.fetchone()
         if row and row['value']:
             return json.loads(row['value'])
@@ -147,7 +147,7 @@ def _save(key, value, by):
         cur = conn.cursor()
         cur.execute(
             """
-            INSERT INTO pomeguac_settings (key, value, updated_by, updated_at)
+            INSERT INTO sportal_settings (key, value, updated_by, updated_at)
             VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
             ON CONFLICT (key) DO UPDATE
               SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,
@@ -246,7 +246,7 @@ def _presentation(content):
 def _audience(defaut_si_absent=True):
     """Groupe dont on regarde (ou modifie) la vue.
     `?group=` explicite, sinon le PREMIER groupe de l'appelant AU SENS DE
-    l'inventaire : pomeguac_portal_view_audiences donne l'ordre des audiences, et
+    l'inventaire : sportal_portal_view_audiences donne l'ordre des audiences, et
     on prend celle que l'appelant porte. Ce n'est donc pas « le premier groupe
     rencontre » — l'ordre est DECLARE, pas subi.
     Retourne (groupe, None) ou (None, reponse_d_erreur)."""

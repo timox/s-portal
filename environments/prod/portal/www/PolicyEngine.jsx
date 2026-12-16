@@ -1115,7 +1115,7 @@ const pm = {
   yaml: { background: '#0B1220', color: '#CBD5E1', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: 1.6, padding: '14px 16px', borderRadius: 8, maxHeight: 240, overflow: 'auto', whiteSpace: 'pre', margin: 0 },
 };
 
-// Wrapper : charge le manifeste RÉEL (GET /api/policy, dérivé de pomeguac_access_matrix
+// Wrapper : charge le manifeste RÉEL (GET /api/policy, dérivé de sportal_access_matrix
 // par Ansible) puis rend la vue avec ce manifeste (états initialisés sur du réel).
 // Aucun fallback muet : erreur backend -> bandeau explicite.
 function PolicyEngine(props) {

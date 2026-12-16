@@ -1,0 +1,26 @@
+---
+# =============================================================================
+# sportal_pingvin — task router
+#
+# Deploiement conditionnel a sportal_deploy_pingvin. Quand false, ce role est
+# un no-op, comme les autres roles de service optionnels du projet sportal.
+# =============================================================================
+
+- name: Skip pingvin deployment (sportal_deploy_pingvin is false)
+  ansible.builtin.debug:
+    msg: "pingvin-share deployment is disabled — set sportal_deploy_pingvin: true to enable"
+  when: not sportal_deploy_pingvin | bool
+  tags:
+    - pingvin
+
+- name: Create pingvin data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_pingvin | bool
+  tags:
+    - pingvin
+
+- name: Deploy pingvin service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_pingvin | bool
+  tags:
+    - pingvin

@@ -1,0 +1,21 @@
+---
+# Convention sportal : /data/<application>/<image>. Le dossier config est en
+# 0700 root — c'est LUI qui protege clients.conf (secret RADIUS en clair,
+# necessaire : FreeRADIUS ne sait pas lire un secret partage depuis un
+# fichier Docker secret indirect). Fichiers en 0644, meme logique que
+# sportal_privacyidea/tasks/materialize_secrets.yml : le conteneur lit a
+# travers le montage, ce qui protege est le dossier sur l'hote, pas le mode
+# du fichier.
+- name: FreeRADIUS | Repertoires persistants
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { chemin: "{{ sportal_freeradius_data_dir }}",   mode: "0755" }
+    - { chemin: "{{ sportal_freeradius_config_dir }}", mode: "0700" }
+  loop_control:
+    label: "{{ item.chemin }}"
+  tags: [freeradius]

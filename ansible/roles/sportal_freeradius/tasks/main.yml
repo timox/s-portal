@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# sportal_freeradius — aiguillage
+# =============================================================================
+# Conditionne a sportal_deploy_freeradius. A false, le role ne fait rien —
+# meme convention que les autres roles optionnels (cf. sportal_privacyidea).
+#
+# Ordre impose : le secret existe dans le coffre AVANT le rendu de
+# clients.conf qui le consomme.
+# =============================================================================
+
+- name: FreeRADIUS | Deploiement desactive
+  ansible.builtin.debug:
+    msg: >-
+      FreeRADIUS n'est pas deploye — poser sportal_deploy_freeradius: true
+      pour l'activer.
+  when: not sportal_deploy_freeradius | bool
+  tags: [freeradius]
+
+- name: FreeRADIUS | Repertoires persistants
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_freeradius | bool
+  tags: [freeradius]
+
+- name: FreeRADIUS | Secrets — engendres une fois dans OpenBao
+  ansible.builtin.include_tasks: secrets.yml
+  when: sportal_deploy_freeradius | bool
+  tags: [freeradius, freeradius-secrets]
+
+- name: FreeRADIUS | Deploiement de la pile
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_freeradius | bool
+  tags: [freeradius, freeradius-deploy]

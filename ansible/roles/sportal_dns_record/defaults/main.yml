@@ -1,0 +1,8 @@
+---
+# Enregistrements à tenir (cf. sportal_dns_records dans group_vars/all/main.yml).
+sportal_dns_records: []
+sportal_dns_record_ttl: 3600
+# Compte qui écrit : svc-dns-update (zones example.com et example.lan), lu sur le contrôleur.
+sportal_dns_record_openbao_app: "{{ sportal_dns_update_openbao_app }}"
+# client.yml : emplacement de la configuration Kerberos posée sur l'hôte.
+sportal_dns_record_krb5_conf: /data/dns-update/krb5.conf

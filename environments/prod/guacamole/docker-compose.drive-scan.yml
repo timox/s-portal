@@ -14,7 +14,7 @@
 #   guacamole-clamav         : démon clamd (signatures persistées)
 #   guacamole-drive-scanner  : balayage périodique (~10s) + clamdscan + move
 #
-# Déployé par le rôle pomeguac_guacamole_drive_scan sur la VM Guacamole (1.86).
+# Déployé par le rôle sportal_guacamole_drive_scan sur la VM Guacamole (1.86).
 # =============================================================================
 
 services:
@@ -23,7 +23,7 @@ services:
     container_name: guacamole-clamav
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     volumes:
       # Base de signatures persistée (évite un freshclam complet à chaque deploy)
       - /data/guacamole/clamav:/var/lib/clamav
@@ -35,14 +35,14 @@ services:
       start_period: 120s
 
   guacamole-drive-scanner:
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-drive-scanner:${POMEGUAC_IMAGE_TAG}
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/guacamole-drive-scanner:${SPORTAL_IMAGE_TAG}
     container_name: guacamole-drive-scanner
     restart: unless-stopped
     depends_on:
       guacamole-clamav:
         condition: service_healthy
     networks:
-      - pomeguac-net
+      - sportal-net
     environment:
       CLAMAV_HOST: "guacamole-clamav"
       CLAMAV_PORT: "3310"
@@ -51,7 +51,7 @@ services:
       DRIVE_UID: "${GUACAMOLE_DRIVE_UID:-64200}"
       DRIVE_GID: "${GUACAMOLE_DRIVE_GID:-64200}"
       # Journal de scan en DB (table filetransfer_scan_log -> rapport admin
-      # portail). guacamole-db est joignable via pomeguac-net (meme reseau,
+      # portail). guacamole-db est joignable via sportal-net (meme reseau,
       # aucun reseau ajoute). Meme mot de passe que la stack Guacamole.
       SCAN_DB_LOG_ENABLED: "true"
       GUACAMOLE_DB_HOST: "guacamole-db"
@@ -73,5 +73,5 @@ services:
       disable: true
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

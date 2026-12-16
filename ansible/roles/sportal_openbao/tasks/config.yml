@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Render the OpenBao HCL configuration on the target VM.
+#
+# The compose file bind-mounts this file read-only at
+# /openbao/config/openbao.hcl. It is rendered from openbao.hcl.j2 :
+#   - storage "raft" (path /openbao/data)
+#   - listener "tcp" TLS (certs bind-mounted at /openbao/certs/*)
+#   - seal "static" (auto-unseal) when sportal_openbao_seal_type == 'static'
+#   - ui = true, api_addr / cluster_addr
+#
+# mode 0644 : le serveur OpenBao tourne en user non-root (uid 100) apres que
+# l'entrypoint a largue les privileges -> il doit pouvoir LIRE le HCL. Pas de
+# secret inline (la cle static vient de env://OPENBAO_UNSEAL_KEY, le HCL ne porte
+# que l'id de cle + chemins TLS), donc world-readable est acceptable.
+# =============================================================================
+
+- name: Render openbao.hcl configuration
+  ansible.builtin.template:
+    src: openbao.hcl.j2
+    dest: "{{ sportal_openbao_project_dir }}/environments/prod/openbao/config/openbao.hcl"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  tags:
+    - openbao

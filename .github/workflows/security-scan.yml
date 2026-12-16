@@ -105,14 +105,14 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: false
           load: true
-          tags: pomeguac/${{ matrix.name }}:scan
+          tags: sportal/${{ matrix.name }}:scan
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Trivy - scan image (CRITICAL bloquant)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: pomeguac/${{ matrix.name }}:scan
+          image-ref: sportal/${{ matrix.name }}:scan
           format: sarif
           output: trivy-${{ matrix.name }}.sarif
           severity: CRITICAL,HIGH
@@ -132,7 +132,7 @@ jobs:
         if: always()
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: pomeguac/${{ matrix.name }}:scan
+          image-ref: sportal/${{ matrix.name }}:scan
           format: table
           severity: CRITICAL,HIGH,MEDIUM
           ignore-unfixed: true

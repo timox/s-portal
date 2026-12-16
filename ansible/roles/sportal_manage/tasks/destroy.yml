@@ -1,0 +1,28 @@
+---
+# Détruit un service (containers + volumes)
+# Exemple : ansible-playbook ansible/manage.yml --tags "destroy,guacamole"
+
+- name: Validate that a service tag is present for destroy
+  ansible.builtin.fail:
+    msg: >
+      Aucun service spécifié. Usage : --tags "destroy,<service>"
+  when: _manage_service | length == 0
+
+- name: "Destroy service {{ _manage_service }}"
+  community.docker.docker_compose_v2:
+    project_src: "{{ _manage_compose.project_src }}"
+    project_name: "{{ _manage_compose.project_name }}"
+    state: absent
+    remove_volumes: true
+  become: true
+
+# Les donnees en bind-mount sous /data/<conteneur> ne sont pas des volumes
+# Docker : remove_volumes ne les touche pas. Un service qui les declare dans
+# son entree de sportal_manage_service_map (cle data_dirs) les voit supprimees
+# ici, pour que « destroy » tienne sa promesse (donnees comprises).
+- name: "Remove bind-mounted data of {{ _manage_service }}"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ _manage_compose.data_dirs | default([]) }}"
+  become: true

@@ -3,7 +3,7 @@ services:
     image: quay.io/oauth2-proxy/oauth2-proxy:${OAUTH2_PROXY_VERSION:-v7.6.0}
     container_name: oauth2-proxy
     ports:
-      # nginx + autres containers access oauth2-proxy via pomeguac-net.
+      # nginx + autres containers access oauth2-proxy via sportal-net.
       # Bind 0.0.0.0 pour intranet (docker network) uniquement, pas expose Internet.
       # Mitigation GHSA-7x63-xv5r-3p2x : Docker firewall empêche accès hors-host.
       - "0.0.0.0:4180:4180"
@@ -24,7 +24,7 @@ services:
       - redis
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       # Image distroless - pas de shell, KEMP monitore /ping externellement
       disable: true
@@ -38,7 +38,7 @@ services:
     image: redis:${REDIS_VERSION:-7.4-alpine}
     container_name: oauth2-redis
     volumes:
-      # Bind mount conforme convention pomeguac (cf feedback_volumes_nomenclature
+      # Bind mount conforme convention sportal (cf feedback_volumes_nomenclature
       # + plan ok-binary-mochi). AOF persistant dans /data/oauth2-proxy/redis/.
       - /data/oauth2-proxy/redis:/data
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
@@ -46,7 +46,7 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 30s
@@ -54,6 +54,6 @@ services:
       retries: 3
 
 networks:
-  # Réseau externe géré par Ansible (pomeguac_common)
-  pomeguac-net:
+  # Réseau externe géré par Ansible (sportal_common)
+  sportal-net:
     external: true

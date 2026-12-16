@@ -1,0 +1,21 @@
+---
+galaxy_info:
+  role_name: sportal_syslog
+  author: sportal
+  description: >
+    Deploy the rsyslog syslog collector for sportal using docker compose v2.
+    Creates required data directories and starts the syslog container with
+    the syslog profile. Controlled by the sportal_deploy_syslog feature flag.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+

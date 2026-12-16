@@ -16,21 +16,21 @@ BEGIN;
 
 -- 1. Retirer les colonnes de provenance de pack sur l'ownership (v3 intact).
 DROP INDEX IF EXISTS idx_pco_pack;
-ALTER TABLE pomeguac_connection_ownership DROP COLUMN IF EXISTS pack_name;
-ALTER TABLE pomeguac_connection_ownership DROP COLUMN IF EXISTS pack_source;
+ALTER TABLE sportal_connection_ownership DROP COLUMN IF EXISTS pack_name;
+ALTER TABLE sportal_connection_ownership DROP COLUMN IF EXISTS pack_source;
 
 -- Remettre en 'personal_clone' toute connexion qui aurait ete geree par un pack
 -- (elle redevient une connexion personnelle non geree, jamais supprimee).
-UPDATE pomeguac_connection_ownership
+UPDATE sportal_connection_ownership
    SET ownership_type = 'personal_clone'
  WHERE ownership_type = 'pack_managed';
 
 -- 2. Supprimer les tables v4.
-DROP TABLE IF EXISTS pomeguac_connection_pack_selection CASCADE;
-DROP TABLE IF EXISTS pomeguac_connection_pack_assignment CASCADE;
+DROP TABLE IF EXISTS sportal_connection_pack_selection CASCADE;
+DROP TABLE IF EXISTS sportal_connection_pack_assignment CASCADE;
 
 -- 3. Retirer la ligne de version v4.
-DELETE FROM pomeguac_schema_version WHERE version = 4;
+DELETE FROM sportal_schema_version WHERE version = 4;
 
 COMMIT;
 

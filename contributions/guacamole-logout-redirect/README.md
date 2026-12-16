@@ -21,7 +21,7 @@ l'onglet, l'extension lit l'identite du portail (`/oauth2/userinfo`, meme hote) 
 | Cas | Effet |
 |---|---|
 | Session OpenID dont le nom differe du login portail | jeton invalide, rechargement (nouveau passage par Keycloak) |
-| Jeton deja lie a un autre compte portail (`localStorage` `pomeguac.tokenOwner`) | idem ; couvre les sessions json-auth, qui portent le login AD |
+| Jeton deja lie a un autre compte portail (`localStorage` `sportal.tokenOwner`) | idem ; couvre les sessions json-auth, qui portent le login AD |
 | `/oauth2/userinfo` en 401/403 | idem |
 | Erreur reseau ou 5xx | rien : une session n'est pas coupee sur un aleas |
 
@@ -43,7 +43,7 @@ jar cf ../../../target/guacamole-logout-redirect.jar .
 ## Installation
 
 Deploiement Ansible : `ansible/deploy-guacamole-logout-redirect-ext.yml`
-(role `pomeguac_guacamole_logout_redirect_ext`). Le JAR est telecharge
+(role `sportal_guacamole_logout_redirect_ext`). Le JAR est telecharge
 depuis la release rolling `guacamole-logout-redirect-ext-latest`.
 
 Installation manuelle :

@@ -27,7 +27,7 @@ _SWAGGER_UI_HTML = """<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Pomeguac Credentials API — Documentation</title>
+  <title>Sportal Credentials API — Documentation</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
   <style>body { margin: 0; }</style>

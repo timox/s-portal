@@ -90,7 +90,7 @@ def create_anomaly():
         cur = conn.cursor()
         cur.execute(
             """
-            INSERT INTO pomeguac_anomaly_report
+            INSERT INTO sportal_anomaly_report
                 (reported_by, title, description, window_from, window_to, status)
             VALUES (%s, %s, %s, %s, %s, 'open')
             RETURNING id, title, description, reported_by, window_from, window_to,
@@ -130,7 +130,7 @@ def list_anomalies():
             f"""
             SELECT id, title, description, reported_by, window_from, window_to,
                    status, created_at, resolved_at, resolved_by
-            FROM pomeguac_anomaly_report
+            FROM sportal_anomaly_report
             {where}
             ORDER BY created_at DESC
             """,
@@ -150,7 +150,7 @@ def _fetch_anomaly(anomaly_id):
             """
             SELECT id, title, description, reported_by, window_from, window_to,
                    status, created_at, resolved_at, resolved_by
-            FROM pomeguac_anomaly_report WHERE id = %s
+            FROM sportal_anomaly_report WHERE id = %s
             """,
             (anomaly_id,),
         )
@@ -217,7 +217,7 @@ def resolve_anomaly(anomaly_id):
         cur = conn.cursor()
         cur.execute(
             """
-            UPDATE pomeguac_anomaly_report
+            UPDATE sportal_anomaly_report
             SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP, resolved_by = %s
             WHERE id = %s AND status = 'open'
             RETURNING id
@@ -242,7 +242,7 @@ def resolve_anomaly(anomaly_id):
 @verify_user_header
 def convert_anomaly(anomaly_id):
     """Cree une page dans la vue changelog PUIS supprime l'anomalie. Deux
-    ecritures separees (pomeguac_settings puis DELETE SQL) : pas de
+    ecritures separees (sportal_settings puis DELETE SQL) : pas de
     transaction commune possible avec le stockage JSON de content.py. Si la
     creation de la page reussit mais la suppression echoue, l'anomalie reste
     visible mais toute nouvelle tentative echoue proprement en 409 (slug deja
@@ -250,7 +250,7 @@ def convert_anomaly(anomaly_id):
 
     Pas de verrou sur le blob JSON de content.py : deux conversions concurrentes
     (deux admins) peuvent se marcher dessus en dernier-ecrivain-gagne, comme
-    toute ecriture concurrente sur pomeguac_settings dans ce module (meme limite
+    toute ecriture concurrente sur sportal_settings dans ce module (meme limite
     deja presente sur create_page/update_page). Risque accepte : conversion
     admin-only, non concurrente en pratique."""
     if not _is_admin():
@@ -283,7 +283,7 @@ def convert_anomaly(anomaly_id):
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("DELETE FROM pomeguac_anomaly_report WHERE id = %s", (anomaly_id,))
+        cur.execute("DELETE FROM sportal_anomaly_report WHERE id = %s", (anomaly_id,))
         conn.commit()
     finally:
         conn.close()
@@ -310,7 +310,7 @@ def reject_anomaly(anomaly_id):
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("DELETE FROM pomeguac_anomaly_report WHERE id = %s", (anomaly_id,))
+        cur.execute("DELETE FROM sportal_anomaly_report WHERE id = %s", (anomaly_id,))
         conn.commit()
     finally:
         conn.close()
