@@ -66,8 +66,19 @@ une seule machine pour un essai ; la séparation en VM suit la segmentation rés
 | `monitoring/` | Gabarits Zabbix |
 | `.github/workflows/` | Construction et publication des images (`release.yml`), validations |
 
-Le préfixe `sportal_` des variables, des rôles et des images est hérité du projet
-d'origine ; il est conservé pour que les deux restent comparables.
+Les rôles, les groupes et les variables Ansible du projet utilisent le préfixe
+`sportal_`. Les images sont publiées sous `ghcr.io/<propriétaire>/sportal/`.
+
+Pour adapter une installation existante, mettre à jour l’inventaire et les
+variables de CI, puis vérifier les chemins des volumes persistants et les
+noms de base et d’utilisateur PostgreSQL avant tout redéploiement. Le changement
+de préfixe ne déplace aucune donnée.
+
+**Avant de migrer une installation existante**, sauvegarder la base et prévoir
+la migration des tables vers les noms `sportal_*`. Le sel de dérivation de la
+clé de chiffrement a également changé. Même avec la même valeur de
+`ENCRYPTION_KEY`, l’API ne pourra pas déchiffrer les anciens identifiants
+sans migration ou nouvelle saisie.
 
 ## Principes
 
