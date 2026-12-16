@@ -1,0 +1,10 @@
+---
+# =============================================================================
+# Variables pour le groupe sportal_filestash (VM satellite .89)
+# =============================================================================
+
+# L'agent relaie les appels du cœur vers le plugin de session de Filestash, à travers
+# l'agent, jamais en direct : /api/applications/filestash/api/<sous-chemin>. La cible
+# porte le préfixe /api de Filestash (l'agent n'en ajoute pas).
+sportal_host_agent_app_proxy: "filestash=http://127.0.0.1:{{ sportal_filestash_port }}{{ sportal_filestash_base | default('/filestash') }}/api"
+

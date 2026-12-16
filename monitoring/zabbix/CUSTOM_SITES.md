@@ -120,7 +120,7 @@ Pour tester plusieurs sites rapidement avant de créer les items Zabbix :
 
 ```bash
 # Éditer la liste des sites
-nano /home/user/pomeguac/scripts/test-multiple-sites.sh
+nano /home/user/sportal/scripts/test-multiple-sites.sh
 
 # Modifier la section SITES
 declare -A SITES=(

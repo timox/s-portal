@@ -1,0 +1,494 @@
+#!/usr/bin/env python3
+"""
+Guac Agent: HTTP API for Guacamole RDP drive management
+- GET /healthz → health check (no auth)
+- GET /drives → list drive subdirectories with metadata
+- POST /drives/purge → purge selected drives (clear contents)
+- POST /drives/<user>/provision → cree le partage d'un utilisateur (idempotent)
+- Auth: X-Guac-Agent-Token header (401 if missing/invalid)
+"""
+import json, re, os, shutil, subprocess, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+DRIVE_PATH="{{ sportal_guac_agent_drive_path }}"
+TOKENF="{{ sportal_guac_agent_token_file }}"
+PORT={{ sportal_guac_agent_port }}
+LISTEN_ADDR="{{ sportal_guac_agent_listen_addr }}"
+SCANNER_CONTAINER="{{ sportal_guac_agent_scanner_container | default('guacamole-drive-scanner') }}"
+CLAMAV_HOST="{{ sportal_guac_agent_clamav_host | default('guacamole-clamav') }}"
+CLAMAV_PORT="{{ sportal_guac_agent_clamav_port | default(3310) }}"
+DRIVE_UID={{ sportal_guac_agent_drive_uid | default(64200) }}
+DRIVE_GID={{ sportal_guac_agent_drive_gid | default(64200) }}
+SCAN_MOUNT="/drive"   # chemin du drive monte DANS le conteneur scanner
+STAGING_PATH="{{ sportal_guac_agent_staging_path | default('/data/guacamole/staging') }}"
+MAX_UPLOAD={{ sportal_guac_agent_max_upload_bytes | default(524288000) }}
+
+# Regex: valid drive name (alphanumeric, dot, underscore, @, dash)
+DRIVE_NAME_RE = re.compile(r'^[A-Za-z0-9._@-]+$')
+# Regex: nom de fichier d'upload autorise (basename, pas de separateur de chemin).
+# \w couvre les lettres accentuees (str Python 3 = Unicode) ; '/', '\\' et NUL
+# restent rejetes par _handle_upload.
+FILENAME_RE = re.compile(r"^[\w ._()@+-]+$")
+
+def token():
+    """Load token from file"""
+    try:
+        return open(TOKENF).read().strip()
+    except Exception:
+        return ""
+
+def list_drives():
+    """List all subdirectories in DRIVE_PATH with metadata"""
+    drives = []
+    try:
+        if not os.path.isdir(DRIVE_PATH):
+            return {"drives": [], "total_bytes": 0}
+
+        for entry in os.listdir(DRIVE_PATH):
+            entry_path = os.path.join(DRIVE_PATH, entry)
+            if not os.path.isdir(entry_path):
+                continue
+
+            try:
+                # Get directory size
+                size_bytes = 0
+                file_count = 0
+                for dirpath, dirnames, filenames in os.walk(entry_path):
+                    file_count += len(filenames)
+                    for fname in filenames:
+                        fpath = os.path.join(dirpath, fname)
+                        try:
+                            size_bytes += os.path.getsize(fpath)
+                        except:
+                            pass
+
+                # Get mtime
+                mtime = int(os.path.getmtime(entry_path))
+
+                drives.append({
+                    "name": entry,
+                    "size_bytes": size_bytes,
+                    "file_count": file_count,
+                    "mtime": mtime
+                })
+            except Exception as e:
+                # Skip directories we can't stat
+                pass
+
+        total = sum(d["size_bytes"] for d in drives)
+        return {"drives": sorted(drives, key=lambda x: x["name"]), "total_bytes": total}
+    except Exception as e:
+        return {"drives": [], "total_bytes": 0, "error": str(e)}
+
+def validate_and_resolve_path(drive_name):
+    """
+    Validate drive name and resolve path.
+    Returns: (valid_bool, resolved_path_or_error_msg)
+    """
+    # Reject empty, '.', '..'
+    if not drive_name or drive_name in ('.', '..'):
+        return False, "invalid drive name"
+
+    # Reject invalid characters
+    if not DRIVE_NAME_RE.match(drive_name):
+        return False, "invalid drive name format"
+
+    # Construct and resolve path
+    target_path = os.path.join(DRIVE_PATH, drive_name)
+    resolved = os.path.realpath(target_path)
+
+    # Ensure path is contained within DRIVE_PATH
+    drive_base = os.path.realpath(DRIVE_PATH)
+    if not resolved.startswith(drive_base + os.sep) and resolved != drive_base:
+        return False, "path containment violation"
+
+    # Ensure directory exists
+    if not os.path.isdir(resolved):
+        return False, "drive not found"
+
+    return True, resolved
+
+def purge_drive_contents(drive_path):
+    """
+    Clear the CONTENTS of a directory (not the directory itself).
+    Returns: (success_bool, message)
+    """
+    try:
+        if not os.path.isdir(drive_path):
+            return False, "not a directory"
+
+        for entry in os.listdir(drive_path):
+            entry_path = os.path.join(drive_path, entry)
+            try:
+                if os.path.isfile(entry_path):
+                    os.remove(entry_path)
+                elif os.path.isdir(entry_path):
+                    shutil.rmtree(entry_path)
+            except Exception as e:
+                pass  # Continue with other entries on error
+
+        return True, "purged"
+    except Exception as e:
+        return False, str(e)
+
+def resolve_user_file(drive_name, relpath):
+    """Resolve /<DRIVE_PATH>/<drive_name>/<relpath>, strictly contained in the
+    user's drive. Returns (abspath, None) or (None, error). relpath comes from
+    the client -> realpath + containment check (anti path-traversal)."""
+    valid, base = validate_and_resolve_path(drive_name)
+    if not valid:
+        return None, base
+    if not relpath or '\x00' in relpath:
+        return None, "invalid path"
+    target = os.path.realpath(os.path.join(base, relpath))
+    base_real = os.path.realpath(base)
+    if target != base_real and not target.startswith(base_real + os.sep):
+        return None, "path containment violation"
+    return target, None
+
+def list_user_files(drive_name):
+    """Recursively list files of a single user's drive (relative paths)."""
+    valid, base = validate_and_resolve_path(drive_name)
+    if not valid:
+        return None
+    files = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        for fn in filenames:
+            fp = os.path.join(dirpath, fn)
+            try:
+                st = os.stat(fp)
+            except OSError:
+                continue
+            files.append({
+                "path": os.path.relpath(fp, base),
+                "name": fn,
+                "size_bytes": st.st_size,
+                "mtime": int(st.st_mtime),
+            })
+    files.sort(key=lambda x: x["path"])
+    return {"files": files, "count": len(files),
+            "total_bytes": sum(f["size_bytes"] for f in files)}
+
+def parse_drive_route(path):
+    """Parse /drives/<user>/{files|file|scan}[?...]. Returns (user, action, query)
+    or (None, None, None)."""
+    u = urllib.parse.urlsplit(path)
+    parts = [p for p in u.path.split('/') if p != '']
+    if len(parts) == 3 and parts[0] == 'drives' and parts[2] in ('files', 'file', 'scan', 'upload', 'provision'):
+        return urllib.parse.unquote(parts[1]), parts[2], urllib.parse.parse_qs(u.query)
+    return None, None, None
+
+def provision_drive(drive_name):
+    """Cree le partage d'un utilisateur, de facon IDEMPOTENTE.
+
+    L'agent est le SEUL composant en droit de le faire : le dossier vit sur le
+    systeme de fichiers local de l'hote Guacamole, et appartient a l'uid dedie de
+    guacd. Le broker du bastion, lui, ne le peut pas — son /data est monte en
+    lecture seule et il ne voit ce dossier qu'a travers un partage CIFS, ou root
+    n'a aucun droit.
+
+    Jusqu'ici aucun composant ne le creait : le partage naissait par effet de bord,
+    a la premiere session RDP (create-drive-path) ou a la premiere livraison du sas.
+    Un utilisateur qui n'avait fait ni l'un ni l'autre n'en avait pas — et le
+    navigateur ephemere, qui l'exige AVANT de demarrer, echouait.
+
+    Mode 2770 : setgid pour que les fichiers deposes par le sas restent dans le
+    groupe de guacd, et droits de groupe pour que guacd y ecrive.
+    Retourne (resultat, None) ou (None, erreur)."""
+    if not drive_name or drive_name in ('.', '..'):
+        return None, "invalid drive name"
+    if not DRIVE_NAME_RE.match(drive_name):
+        return None, "invalid drive name format"
+    target = os.path.realpath(os.path.join(DRIVE_PATH, drive_name))
+    base = os.path.realpath(DRIVE_PATH)
+    if not target.startswith(base + os.sep):
+        return None, "path containment violation"
+    existait = os.path.isdir(target)
+    try:
+        os.makedirs(target, exist_ok=True)
+        os.chown(target, DRIVE_UID, DRIVE_GID)
+        os.chmod(target, 0o2770)
+    except OSError as e:
+        return None, str(e)
+    return {"drive": drive_name, "created": not existait}, None
+
+def scan_user_drive(drive_name):
+    """Lance un scan ClamAV (streaming) du dossier de l'utilisateur via le
+    conteneur scanner (seul a atteindre clamd + monter /drive), puis ecrit la
+    sortie comme fichier log DANS le dossier de l'utilisateur.
+    Retourne (resultat, None) ou (None, erreur). drive_name est valide par
+    validate_and_resolve_path (regex stricte) -> sur d'interpoler dans la commande."""
+    valid, base = validate_and_resolve_path(drive_name)
+    if not valid:
+        return None, base
+    target = SCAN_MOUNT + "/" + drive_name
+    # Config client clamd ecrite a la volee dans le scanner, puis scan streaming.
+    inner = ("printf 'TCPAddr %s\\nTCPSocket %s\\n' > /tmp/agent-clamd.conf && "
+             "clamdscan --config-file=/tmp/agent-clamd.conf --stream '%s'"
+             ) % (CLAMAV_HOST, CLAMAV_PORT, target)
+    try:
+        p = subprocess.run(["docker", "exec", SCANNER_CONTAINER, "sh", "-lc", inner],
+                           capture_output=True, text=True, timeout=600)
+        out = (p.stdout or "") + (p.stderr or "")
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        out, rc = "scan interrompu (timeout 600s)", 2
+    except Exception as e:
+        return None, "scan exec: " + str(e)
+    # clamdscan : 0 = propre, 1 = infecte, 2 = erreur.
+    verdict = "CLEAN" if rc == 0 else ("INFECTED" if rc == 1 else "ERROR")
+    infected = [ln.split(':')[0].strip() for ln in out.splitlines() if ln.strip().endswith('FOUND')]
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    logname = "clamav-scan-" + ts + ".log"
+    logpath = os.path.join(base, logname)
+    header = ("ClamAV — scan a la demande\n"
+              "Utilisateur : " + drive_name + "\n"
+              "Cible       : " + target + " (streaming clamd " + CLAMAV_HOST + ":" + str(CLAMAV_PORT) + ")\n"
+              "Date        : " + time.strftime("%Y-%m-%d %H:%M:%S") + "\n"
+              "Verdict     : " + verdict + " (code clamdscan " + str(rc) + ")\n"
+              + ("-" * 56) + "\n")
+    try:
+        with open(logpath, "w") as lf:
+            lf.write(header)
+            lf.write(out)
+            if not out.endswith("\n"):
+                lf.write("\n")
+        try:
+            os.chown(logpath, DRIVE_UID, DRIVE_GID)
+        except OSError:
+            pass
+        os.chmod(logpath, 0o644)
+    except OSError as e:
+        return None, "ecriture log: " + str(e)
+    return {"verdict": verdict, "returnCode": rc, "logFile": logname,
+            "infected": infected, "ranAt": ts}, None
+
+class Handler(BaseHTTPRequestHandler):
+    def _send_json(self, code, obj):
+        """Send JSON response"""
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_file(self, abspath, filename):
+        """Stream a file as an attachment download."""
+        try:
+            size = os.path.getsize(abspath)
+            f = open(abspath, 'rb')
+        except OSError:
+            return self._send_json(404, {"error": "not found"})
+        safe = filename.replace('"', '').replace('\r', '').replace('\n', '')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Length', str(size))
+        self.send_header('Content-Disposition', 'attachment; filename="' + safe + '"')
+        self.end_headers()
+        try:
+            shutil.copyfileobj(f, self.wfile)
+        finally:
+            f.close()
+
+    def _handle_upload(self, user, q):
+        """Stream un upload utilisateur vers le STAGING (sas) : /staging/<user>/<fn>.
+        Le scanner existant l'analyse puis le livre au drive si propre (airlock).
+        Ne va JAMAIS directement dans le drive (pas de bypass antivirus)."""
+        if not user or user in ('.', '..') or not DRIVE_NAME_RE.match(user):
+            return self._send_json(400, {"error": "invalid user"})
+        fn = os.path.basename((q.get('name') or [''])[0])
+        if (not fn or fn in ('.', '..') or '/' in fn or '\\' in fn
+                or '\x00' in fn or not FILENAME_RE.match(fn)):
+            return self._send_json(400, {"error": "invalid filename"})
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return self._send_json(400, {"error": "empty body"})
+        if length > MAX_UPLOAD:
+            return self._send_json(413, {"error": "file too large"})
+        user_dir = os.path.join(STAGING_PATH, user)
+        dest = os.path.realpath(os.path.join(user_dir, fn))
+        base_real = os.path.realpath(STAGING_PATH)
+        if not dest.startswith(base_real + os.sep):
+            return self._send_json(400, {"error": "path containment violation"})
+        try:
+            os.makedirs(user_dir, exist_ok=True)
+            remaining = length
+            with open(dest, 'wb') as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            try:
+                os.chown(user_dir, DRIVE_UID, DRIVE_GID)
+                os.chown(dest, DRIVE_UID, DRIVE_GID)
+            except OSError:
+                pass
+            os.chmod(dest, 0o660)
+        except OSError as e:
+            return self._send_json(500, {"error": str(e)})
+        return self._send_json(200, {"staged": fn, "status": "scan_pending"})
+
+    def _check_auth(self):
+        """Verify X-Guac-Agent-Token header.
+        Deny if the stored token is empty/unreadable (sinon un header vide
+        matcherait un token() vide -> bypass)."""
+        stored = token()
+        tok = self.headers.get('X-Guac-Agent-Token', '')
+        if not stored or tok != stored:
+            self._send_json(401, {"error": "unauthorized"})
+            return False
+        return True
+
+    def _read_body(self):
+        """Read and parse JSON body"""
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(length) if length > 0 else b'{}'
+            return json.loads(body)
+        except:
+            return None
+
+    def do_GET(self):
+        """Handle GET requests"""
+        if self.path == '/healthz':
+            return self._send_json(200, {"status": "ok"})
+
+        if self.path == '/drives':
+            if not self._check_auth():
+                return
+            return self._send_json(200, list_drives())
+
+        # Vue utilisateur : fichiers d'un drive (scopé par credentials-api au
+        # username appelant) : liste / téléchargement d'un fichier.
+        user, action, q = parse_drive_route(self.path)
+        if user and action == 'files':
+            if not self._check_auth():
+                return
+            res = list_user_files(user)
+            if res is None:
+                return self._send_json(404, {"error": "drive not found"})
+            return self._send_json(200, res)
+        if user and action == 'file':
+            if not self._check_auth():
+                return
+            rel = (q.get('path') or [''])[0]
+            abspath, err = resolve_user_file(user, rel)
+            if err:
+                return self._send_json(400, {"error": err})
+            if not os.path.isfile(abspath):
+                return self._send_json(404, {"error": "not found"})
+            return self._send_file(abspath, os.path.basename(abspath))
+
+        self._send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        """Handle POST requests"""
+        if self.path == '/drives/purge':
+            if not self._check_auth():
+                return
+
+            body = self._read_body()
+            if body is None:
+                return self._send_json(400, {"error": "invalid json"})
+
+            purged = []
+            errors = []
+
+            # Mode 1: purge all drives
+            if body.get('all') is True:
+                try:
+                    for entry in os.listdir(DRIVE_PATH):
+                        entry_path = os.path.join(DRIVE_PATH, entry)
+                        if not os.path.isdir(entry_path):
+                            continue
+                        valid, path_or_error = validate_and_resolve_path(entry)
+                        if valid:
+                            ok, msg = purge_drive_contents(path_or_error)
+                            if ok:
+                                purged.append(entry)
+                            else:
+                                errors.append({"name": entry, "error": msg})
+                        else:
+                            errors.append({"name": entry, "error": path_or_error})
+                except Exception as e:
+                    errors.append({"error": str(e)})
+
+            # Mode 2: purge selected drives
+            elif 'names' in body:
+                names = body.get('names', [])
+                if not isinstance(names, list):
+                    return self._send_json(400, {"error": "names must be list"})
+
+                for drive_name in names:
+                    drive_name = str(drive_name).strip()
+                    valid, path_or_error = validate_and_resolve_path(drive_name)
+                    if valid:
+                        ok, msg = purge_drive_contents(path_or_error)
+                        if ok:
+                            purged.append(drive_name)
+                        else:
+                            errors.append({"name": drive_name, "error": msg})
+                    else:
+                        errors.append({"name": drive_name, "error": path_or_error})
+            else:
+                return self._send_json(400, {"error": "must provide all:true or names:[]"})
+
+            return self._send_json(200, {"purged": purged, "errors": errors})
+
+        # Vue utilisateur : scan a la demande + upload (via sas).
+        user, action, q = parse_drive_route(self.path)
+        if user and action == 'scan':
+            if not self._check_auth():
+                return
+            res, err = scan_user_drive(user)
+            if err:
+                return self._send_json(500, {"error": err})
+            return self._send_json(200, res)
+        if user and action == 'upload':
+            if not self._check_auth():
+                return
+            return self._handle_upload(user, q)
+        if user and action == 'provision':
+            if not self._check_auth():
+                return
+            res, err = provision_drive(user)
+            if err:
+                return self._send_json(400 if err.startswith('invalid') or 'containment' in err
+                                       else 500, {"error": err})
+            return self._send_json(200, res)
+
+        self._send_json(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        """Delete a single file in a user's drive."""
+        user, action, q = parse_drive_route(self.path)
+        if user and action == 'file':
+            if not self._check_auth():
+                return
+            rel = (q.get('path') or [''])[0]
+            abspath, err = resolve_user_file(user, rel)
+            if err:
+                return self._send_json(400, {"error": err})
+            if not os.path.isfile(abspath):
+                return self._send_json(404, {"error": "not found"})
+            try:
+                os.remove(abspath)
+            except OSError as e:
+                return self._send_json(500, {"error": str(e)})
+            return self._send_json(200, {"deleted": rel})
+        self._send_json(404, {"error": "not found"})
+
+    def log_message(self, *args):
+        """Suppress access logs"""
+        pass
+
+if __name__ == '__main__':
+    server = ThreadingHTTPServer((LISTEN_ADDR, PORT), Handler)
+    server.serve_forever()

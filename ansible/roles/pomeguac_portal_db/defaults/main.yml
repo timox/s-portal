@@ -1,7 +1,0 @@
----
-# Base PORTAIL dediee — instance PostgreSQL autonome pour les donnees propres du
-# portail (settings, credentials v3, ownership, scan-log). Voir compose
-# environments/prod/portal-db/docker-compose.yml.
-pomeguac_portal_db_compose_dir: "{{ prod_dir }}/portal-db"
-pomeguac_portal_db_project_name: pomeguac-portal-db
-pomeguac_portal_db_data_dir: /data/pomeguac-postgres

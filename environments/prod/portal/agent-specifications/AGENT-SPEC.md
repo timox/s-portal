@@ -1,6 +1,6 @@
 > **Document de conception daté — conception de juin 2026 (spécifications S1-S19 de l'agent, maquette `data.js` en référence).** Implémentation réelle au 24/09/2026 : `api-v2` expose `/api/vms`, `/api/vms/{host}/agent`, `/api/vms/fleet/*`, `/api/logs` et le proxy `/api/applications/{id}/api/*` (pas `/api/agent/*`, `api-v2/api_v2.py:10-19`) ; `portal-api` a été absorbé par `credentials-api` (`routes/portal_apps.py`, `routes/__init__.py`). Ne pas lire comme l'état courant.
 
-# Spécification `pomeguac_agent` v1 (testable)
+# Spécification `sportal_agent` v1 (testable)
 
 Réf. modèle : `CAPABILITIES-MODEL.md`. Réf. données : la **maquette** (`data.js`).
 Chaque spec `S*` est une **assertion vérifiable** par le test (avant généralisation).

@@ -56,7 +56,7 @@ jobs:
             Build automatique de l'extension Guacamole Logout Redirect.
             Source : `contributions/guacamole-logout-redirect/`.
             Consomme par le role Ansible
-            `pomeguac_guacamole_logout_redirect_ext`.
+            `sportal_guacamole_logout_redirect_ext`.
             Commit : `${{ github.sha }}`
           files: contributions/guacamole-logout-redirect/target/guacamole-logout-redirect.jar
           prerelease: false

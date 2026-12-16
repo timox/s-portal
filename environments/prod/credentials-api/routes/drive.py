@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 def _fichiers_ready():
     """Fichiers déployé : FICHIERS_URL et FICHIERS_HOSTNAME ne sont rendus dans le
-    .env que si pomeguac_deploy_drive vaut true dans l'inventaire."""
+    .env que si sportal_deploy_drive vaut true dans l'inventaire."""
     return bool(FICHIERS_URL and FICHIERS_HOSTNAME)
 
 drive_bp = Blueprint('drive', __name__)
@@ -124,7 +124,7 @@ def my_drive_files():
     # Limite d'upload exposee au front : il rejette les fichiers trop gros AVANT
     # de les envoyer (message clair, pas de reset opaque de connexion).
     data['maxUploadBytes'] = DRIVE_MAX_UPLOAD_BYTES
-    # Fichiers non déployé (pomeguac_deploy_drive: false) : le front masque le
+    # Fichiers non déployé (sportal_deploy_drive: false) : le front masque le
     # bouton « Transférer vers Fichiers ».
     data['transferToFichiers'] = _fichiers_ready()
     return jsonify(data)

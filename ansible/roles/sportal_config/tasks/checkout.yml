@@ -1,0 +1,137 @@
+---
+# =============================================================================
+# Deploie le projet sportal sur la cible.
+#
+# Approche : synchronize depuis le controleur (qui a deja le projet a
+# {{ playbook_dir }}/..), pas de re-clone git sur la cible.
+#
+# En contexte AWX, le projet est deja clone par AWX via sa SCM credential
+# (git-github) dans /runner/project. En CLI local, c'est /data/sportal.
+# Dans les deux cas, playbook_dir pointe sur ansible/ du projet, donc
+# {{ playbook_dir }}/.. est la racine du projet.
+#
+# Fallback git clone : conserve pour les cas ou le projet n'est pas sur le
+# controleur (utilisation du role depuis un autre projet). Utilise
+# sportal_config_git_token si defini.
+# =============================================================================
+
+- name: Check if project already exists on target
+  ansible.builtin.stat:
+    path: "{{ sportal_config_project_dir }}/environments/prod"
+  register: sportal_config_project_stat
+
+- name: Check if project source is available on controller
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../environments/prod"
+  register: sportal_config_controller_src_stat
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Ensure project directory exists on target
+  ansible.builtin.file:
+    path: "{{ sportal_config_project_dir }}"
+    state: directory
+    owner: "{{ sportal_deploy_user | default('root') }}"
+    group: "{{ sportal_deploy_user | default('root') }}"
+    mode: "0755"
+  when: not sportal_config_project_stat.stat.exists
+
+# --- Chemin prefere : sync depuis le controleur ------------------------------
+
+- name: Synchronize project from controller to target
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../"
+    dest: "{{ sportal_config_project_dir }}/"
+    delete: false
+    recursive: true
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=.github"
+      - "--exclude=ansible/inventory/group_vars/secrets.yml"
+      - "--exclude=ansible/inventory/.generated_secrets"
+      - "--exclude=environments/prod/.env"
+      - "--exclude=environments/prod/.generated_secrets"
+      # Genere sur la cible depuis phpIPAM par sportal_akvorado, jamais
+      # versionne : le rsync ne doit ni l'ecraser ni le faire disparaitre.
+      - "--exclude=environments/prod/akvorado/config/networks.yaml"
+      # Meme motif : rendu sur la cible par sportal_haproxy. Versionne par
+      # erreur jusqu'au 24/08/2026, il etait alors pousse par-dessus le rendu,
+      # aussitot re-rendu, et la tache se declarait « modifiee » — d'ou un
+      # `recreate: always` a CHAQUE deploiement, qui tue tous les tunnels
+      # Guacamole en cours. L'exclusion tient meme si le fichier reapparait.
+      - "--exclude=environments/prod/haproxy/docker-compose.yml"
+      # Idem, rendu par sportal_oxidized.
+      - "--exclude=environments/prod/arbtvlan/docker-compose.yml"
+      - "--exclude=environments/prod/oxidized/docker-compose.yml"
+      - "--exclude=node_modules"
+      - "--exclude=__pycache__"
+  when: sportal_config_controller_src_stat.stat.exists
+  register: sportal_config_sync
+
+# Le rsync ci-dessus porte le DEPOT ENTIER. Un `changed` n'y signifie donc PAS
+# que le service deploye a change : un fichier de documentation modifie sur le
+# controleur suffit. Sans cette tache, la sortie est exacte mais trompeuse — on
+# lit « changed » et on croit avoir touche au service.
+# On affiche donc ce qui est reellement parti. Coute une ligne, evite une
+# enquete.
+- name: Report which files the synchronization pushed
+  ansible.builtin.debug:
+    msg: >-
+      {{ _sportal_sync_files | length }} fichier(s) synchronise(s) vers la cible
+      (depot entier — ne concerne pas forcement le service deploye) :
+      {{ _sportal_sync_files[:8] | join(', ') }}{{
+         ' … et %d autre(s)' % (_sportal_sync_files | length - 8)
+         if _sportal_sync_files | length > 8 else '' }}
+  vars:
+    _sportal_sync_files: >-
+      {{ sportal_config_sync.stdout_lines | default([])
+         | map('regex_replace', '^\S+\s+', '') | list }}
+  when:
+    - sportal_config_sync is defined
+    - sportal_config_sync.changed | default(false)
+
+# --- Fallback : git clone (requiert sportal_config_git_token si repo prive) -
+
+- name: Build authenticated git URL (fallback)
+  ansible.builtin.set_fact:
+    _sportal_git_url: >-
+      {{
+        sportal_config_git_repo | regex_replace('https://', 'https://x-access-token:' + sportal_config_git_token + '@')
+        if sportal_config_git_token | length > 0
+        else sportal_config_git_repo
+      }}
+  no_log: true
+  when:
+    - not sportal_config_project_stat.stat.exists
+    - not sportal_config_controller_src_stat.stat.exists
+    - sportal_config_git_repo | length > 0
+
+- name: Clone project from git repository (fallback)
+  ansible.builtin.git:
+    repo: "{{ _sportal_git_url }}"
+    dest: "{{ sportal_config_project_dir }}"
+    version: "{{ sportal_config_git_version }}"
+    update: false
+  no_log: true
+  when:
+    - not sportal_config_project_stat.stat.exists
+    - not sportal_config_controller_src_stat.stat.exists
+    - sportal_config_git_repo | length > 0
+
+# --- Verification finale -----------------------------------------------------
+
+- name: Verify project directory exists
+  ansible.builtin.stat:
+    path: "{{ sportal_config_project_dir }}/environments/prod"
+  register: sportal_config_prod_stat
+
+- name: Fail when project directory is missing
+  ansible.builtin.assert:
+    that:
+      - sportal_config_prod_stat.stat.exists
+    fail_msg: >
+      Project directory not found at {{ sportal_config_project_dir }}/environments/prod.
+      Either the project source should be on the controller (AWX project checkout
+      or CLI directory), or sportal_config_git_repo + sportal_config_git_token
+      must be set as a fallback.

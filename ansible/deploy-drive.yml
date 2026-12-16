@@ -2,27 +2,27 @@
 # =============================================================================
 # deploy-drive.yml — Fichiers (Drive, La Suite numérique)
 # =============================================================================
-# Hôtes : groupe pomeguac_drive (hosts.yml). Flag : pomeguac_deploy_drive
+# Hôtes : groupe sportal_drive (hosts.yml). Flag : sportal_deploy_drive
 # (group_vars/all/main.yml), jamais forcé ici.
 #
 # Prérequis, dans l'ordre :
 #   1. configure-keycloak.yml          → client "drive", secret dans secrets.yml
-#   2. secrets.yml                     → pomeguac_drive_django_secret_key,
+#   2. secrets.yml                     → sportal_drive_django_secret_key,
 #                                        _db_password, _s3_secret_key
 #                                        (openssl rand -hex 32)
 #   3. ce playbook
-#   4. deploy-core.yml --tags haproxy  → route https://<pomeguac_drive_hostname>
+#   4. deploy-core.yml --tags haproxy  → route https://<sportal_drive_hostname>
 #   5. Kemp : déclarer le nom ; MATRICE-FLUX.md : flux de Fichiers
 #
 # Usage : cd ansible && ansible-playbook deploy-drive.yml [--check --diff]
 # =============================================================================
 
 - name: Deploy Drive file sharing (Fichiers)
-  hosts: pomeguac_drive
+  hosts: sportal_drive
   become: true
   gather_facts: false
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags: [always]
-    - role: pomeguac_drive
+    - role: sportal_drive
       tags: [drive, deploy]

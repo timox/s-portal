@@ -1,0 +1,97 @@
+---
+# =============================================================================
+# Rôle Credentials API - API de gestion des identifiants Guacamole
+# =============================================================================
+# Service Node.js backend stockant et restituant les identifiants de
+# connexion RDP/SSH pour le portail. Communique avec la base PostgreSQL
+# de Guacamole.
+#
+# Paramètres requis :
+#   - vault_credentials_encryption_key : Clé AES de chiffrement (depuis vault)
+#   - guacamole_db_user               : Utilisateur PostgreSQL Guacamole
+#   - vault_guacamole_db_password      : Mot de passe PostgreSQL
+#
+# Tags disponibles :
+#   - credentials-api        : Toutes les tâches
+#   - credentials-api-config : Configuration uniquement
+#   - credentials-api-deploy : Déploiement uniquement
+# =============================================================================
+
+# --- État et projet ---
+credentials_api_state: present                    # État du service : present ou absent
+credentials_api_project_name: credentials-api     # Nom du projet Docker Compose
+credentials_api_container_name: credentials-api   # container_name fixe dans docker-compose.yml
+
+# --- Réseau et port ---
+credentials_api_port: 5000                        # Port d'écoute de l'API
+credentials_api_network: portal-net               # Réseau Docker pour communication avec le portail
+
+# --- Base de données (partage la BDD Guacamole) ---
+credentials_api_db_host: guacamole-postgres      # Hôte PostgreSQL (services Docker ou réseau)
+credentials_api_db_port: 5432                     # Port PostgreSQL standard
+credentials_api_db_name: "{{ guacamole_db_name | default('guacamole_db') }}"  # Nom de la base Guacamole
+credentials_api_db_user: "{{ guacamole_db_user | default('guacamole_user') }}" # Utilisateur PostgreSQL
+# credentials_api_db_password: "{{ vault_guacamole_db_password }}"  # Mot de passe (depuis vault) - NE PAS METTRE EN DEFAULTS
+
+# --- Chiffrement ---
+# Clé AES-256 base64 pour chiffrer les credentials stockés
+# Générer avec : openssl rand -base64 32
+# credentials_api_encryption_key: "{{ vault_credentials_encryption_key }}"  # Depuis vault - NE PAS EN DEFAULTS
+
+# --- Expiration des credentials ---
+credentials_api_expiry_hours: 8                   # Durée de vie des credentials (heures, 0 = jamais)
+
+# --- Purge de rétention (secrets échus dans OpenBao) ---
+# Le TTL d'un credential est une durée de RÉTENTION : passé ce délai, le portail
+# ne doit plus détenir le mot de passe. OpenBao périme déjà la version
+# (delete_version_after posé à l'écriture, soft delete) ; ce cron va au bout en
+# DÉTRUISANT toutes les versions. Le compte (label, login, liaisons) survit :
+# seul le secret disparaît, l'utilisateur ressaisit au prochain lancement.
+credentials_api_retention_purge_enabled: true
+credentials_api_retention_purge_schedule: "20 3 * * *"   # minute heure jour mois jour_semaine
+
+# --- Configuration CORS ---
+credentials_api_cors_origins: "https://{{ domain }}" # Origines autorisées (URLs du portail)
+
+# --- Configuration Keycloak (optionnel - pour listing des apps) ---
+credentials_api_keycloak_url: "{{ keycloak_url | default('') }}"
+credentials_api_keycloak_auth_realm: "{{ keycloak_auth_realm | default('master') }}"
+credentials_api_keycloak_realms: "{{ keycloak_realms | default('oidc') }}"
+credentials_api_keycloak_service_client_id: "{{ keycloak_service_client_id | default('portal-api') }}"
+# credentials_api_keycloak_service_client_secret: "{{ vault_keycloak_service_client_secret }}"  # Depuis vault
+
+# --- Schema SQL ---
+credentials_api_schema_file: "{{ prod_dir }}/credentials-api/schema.sql"
+credentials_api_init_schema: true                 # Initialiser le schéma à la première exécution
+
+# --- Manifeste de politique (GET /api/policy/manifest) ---
+# Généré depuis l'inventaire (sportal_access_matrix + flags), monté en lecture
+# seule dans le conteneur. Hôte = /data (pas le www servi par portal-web, pour
+# que le manifeste ne soit PAS exposé en statique : seul l'endpoint admin le sert).
+# Le chemin hôte ci-dessous DOIT correspondre au volume de docker-compose.yml.
+credentials_api_policy_manifest_dir: /data/credentials-api
+credentials_api_policy_manifest_host: "/data/credentials-api/policy-manifest.json"
+
+# --- Carte d'infrastructure (GET /api/admin/infra) ---
+# Topologie cœur + satellites rendue depuis l'inventaire (mêmes répertoire/volume
+# que le manifeste). Enrichie de métriques live par credentials-api via les agents.
+credentials_api_infra_map_host: "/data/credentials-api/infra-map.json"
+
+# --- Docker Compose ---
+credentials_api_compose_dir: "{{ prod_dir }}/credentials-api"
+credentials_api_compose_file: docker-compose.yml
+credentials_api_env_file: "{{ env_file }}"       # Fichier .env du portail
+
+# --- Health Check ---
+# La sonde s'exécute DANS le conteneur (docker exec) : le port 5000 n'est PAS
+# publie sur l'hote (le conteneur n'est joignable que via le reseau Docker),
+# donc un uri Ansible vers localhost:5000 echoue toujours alors que le service
+# est sain. On interroge /health depuis le namespace reseau du conteneur.
+credentials_api_health_path: "/health"
+credentials_api_health_retries: 12                # Tentatives avant timeout
+credentials_api_health_delay: 5                   # Délai entre tentatives (secondes)
+
+# --- Logging ---
+credentials_api_log_driver: json-file             # Driver Docker pour logs
+credentials_api_log_max_size: "10m"               # Taille max par fichier log
+credentials_api_log_max_file: "3"                 # Nombre de fichiers log conservés

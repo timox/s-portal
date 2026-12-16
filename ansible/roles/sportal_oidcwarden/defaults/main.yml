@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# sportal_oidcwarden role defaults
+# =============================================================================
+# OIDCWarden is a Vaultwarden fork with advanced OIDC/SSO support.
+# This role deploys the service via docker compose using the project's
+# existing environments/prod/oidcwarden/docker-compose.yml and .env file.
+#
+# Activate deployment by setting sportal_deploy_oidcwarden: true
+# (defined in group_vars/all/main.yml).
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project base directory
+# Defaults to the global sportal_project_dir (set in group_vars/all/main.yml).
+# Override here if this service lives in a different location.
+# -----------------------------------------------------------------------------
+sportal_oidcwarden_project_dir: "{{ sportal_project_dir }}"
+
+# -----------------------------------------------------------------------------
+# Service version
+# -----------------------------------------------------------------------------
+# Filet de securite : l'INVENTAIRE fait foi (group_vars/all/main.yml).
+# Aligne le 23/08/2026 sur la version reellement deployee, un defaut perime
+# induisant en erreur quiconque lit le role sans lire l'inventaire.
+sportal_oidcwarden_version: "v2026.10.1-1"
+
+# -----------------------------------------------------------------------------
+# Network configuration
+# -----------------------------------------------------------------------------
+sportal_oidcwarden_port: 8222
+
+# -----------------------------------------------------------------------------
+# OIDC / SSO settings
+# -----------------------------------------------------------------------------
+sportal_oidcwarden_client_id: vaultwarden
+
+# SSO-only mode: disables non-SSO login when true
+sportal_oidcwarden_sso_only: false
+
+# Roles mapping from OIDC token
+sportal_oidcwarden_roles_enabled: true
+sportal_oidcwarden_roles_token_path: "/resource_access/vaultwarden/roles"
+
+# Organisation provisioning from OIDC groups
+sportal_oidcwarden_orgs_enabled: true
+sportal_oidcwarden_orgs_revocation: true
+sportal_oidcwarden_orgs_token_path: "/groups"
+
+# -----------------------------------------------------------------------------
+# Registration settings
+# -----------------------------------------------------------------------------
+sportal_oidcwarden_signups_allowed: false
+sportal_oidcwarden_invitations_allowed: true
+
+# -----------------------------------------------------------------------------
+# Data directory on the host (mounted into the container)
+# -----------------------------------------------------------------------------
+sportal_oidcwarden_data_dir: /data/vaultwarden

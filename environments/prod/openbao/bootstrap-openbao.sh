@@ -31,7 +31,7 @@
 #
 # Usage :
 #   ssh root@10.0.1.84
-#   /data/pomeguac/environments/prod/openbao/bootstrap-openbao.sh
+#   /data/sportal/environments/prod/openbao/bootstrap-openbao.sh
 # =============================================================================
 set -euo pipefail
 
@@ -337,7 +337,7 @@ cat <<EOF
  PKI INTERNE ACTIVE (pki/, rôle '$PKI_ROLE').
 --------------------------------------------------------------------------------
   - Chaîne exportée : $PKI_CA_OUT (intermédiaire + racine). Ce qui se distribue
-    aux hôtes (pomeguac_custom_ca_certs, Kemp, NAS) est root.crt, produit par la
+    aux hôtes (sportal_custom_ca_certs, Kemp, NAS) est root.crt, produit par la
     cérémonie hors ligne : jamais l'intermédiaire seul.
   - Émission depuis la page admin Certificats (credentials-api, AppRole
     'pki-issuer' ci-dessous) ou à la main :
@@ -355,7 +355,7 @@ cat <<EOF
   - AppRole 'ansible' :
         role_id   = $ANSIBLE_ROLE_ID
         secret_id = $ANSIBLE_SECRET_ID
-    -> pomeguac_openbao_approle_role_id / _secret_id (secrets.yml, hors git)
+    -> sportal_openbao_approle_role_id / _secret_id (secrets.yml, hors git)
   - AppRole 'letsencrypt' (écriture cert/certs/wildcard uniquement) :
         role_id   = $LETSENCRYPT_ROLE_ID
         secret_id = $LETSENCRYPT_SECRET_ID
@@ -375,16 +375,16 @@ cat <<EOF
   - AppRole 'certs-subdomains-reader' (lecture cert/certs/subdomains/*) :
         role_id   = $CERTS_READER_ROLE_ID
         secret_id = $CERTS_READER_SECRET_ID
-    -> pomeguac_certs_subdomains_reader_role_id / _secret_id (secrets.yml,
+    -> sportal_certs_subdomains_reader_role_id / _secret_id (secrets.yml,
        hors git — lu par credentials-api pour la page admin Certificats)
   - AppRole 'dns-reader' : créé par Ansible (deploy-openbao.yml --tags openbao_dns).
   - AppRole 'pki-issuer' (émission seule sur pki/issue/$PKI_ROLE) :
         role_id   = $PKI_ISSUER_ROLE_ID
         secret_id = $PKI_ISSUER_SECRET_ID
-    -> pomeguac_pki_issuer_role_id / _secret_id (secrets.yml, hors git — lu
+    -> sportal_pki_issuer_role_id / _secret_id (secrets.yml, hors git — lu
        par credentials-api pour l'émission self-service)
 
- RAPPEL : la clé Static d'unseal (pomeguac_openbao_unseal_key) fait partie du
+ RAPPEL : la clé Static d'unseal (sportal_openbao_unseal_key) fait partie du
  plan de restauration — sans elle, un snapshot raft est inexploitable.
 
  À FAIRE ENSUITE (hors essai) :

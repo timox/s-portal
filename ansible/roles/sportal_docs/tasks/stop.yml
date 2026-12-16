@@ -1,0 +1,14 @@
+---
+# Arret simple : conteneurs arretes, ni supprimes ni leurs volumes. Sans compose
+# sur la cible (VM jamais deployee), rien a arreter.
+- name: Check docs compose file
+  ansible.builtin.stat:
+    path: "{{ sportal_docs_data_dir }}/docker-compose.yml"
+  register: _docs_compose
+
+- name: Stop docs stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_docs_data_dir }}"
+    project_name: docs
+    state: stopped
+  when: _docs_compose.stat.exists

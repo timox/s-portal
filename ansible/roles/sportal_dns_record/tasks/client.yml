@@ -1,0 +1,36 @@
+---
+# =============================================================================
+# Outils d'écriture DNS posés SUR L'HÔTE du play (pour un consommateur qui écrit
+# lui-même, ex. sportal_acme_client) : kinit, nsupdate, configuration Kerberos
+# (sportal_dns_record_krb5_conf) et /usr/local/sbin/sportal-dns-update.
+# Le keytab n'est pas posé ici : il dépend du compte, donc du consommateur.
+# =============================================================================
+
+- name: Install Kerberos and nsupdate
+  ansible.builtin.apt:
+    name: [krb5-user, bind9-dnsutils]
+    state: present
+
+- name: Create the Kerberos configuration directory
+  ansible.builtin.file:
+    path: "{{ sportal_dns_record_krb5_conf | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Render the Kerberos configuration
+  ansible.builtin.template:
+    src: krb5.conf.j2
+    dest: "{{ sportal_dns_record_krb5_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install sportal-dns-update
+  ansible.builtin.copy:
+    src: sportal-dns-update
+    dest: /usr/local/sbin/sportal-dns-update
+    owner: root
+    group: root
+    mode: "0755"

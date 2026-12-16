@@ -1,0 +1,118 @@
+---
+# =============================================================================
+# Deploiement d'Euro-Office Document Server
+# =============================================================================
+# Les sous-dossiers montes sont crees root ; l'entrypoint de l'image en corrige lui-meme
+# les proprietaires (ensure_owner postgres, eurooffice).
+# =============================================================================
+
+- name: eurooffice | Echec explicite si le secret JWT est vide ou trop court
+  ansible.builtin.fail:
+    msg: >-
+      sportal_eurooffice_jwt_secret est vide ou fait moins de 32 caracteres. Il est lu dans OpenBao
+      (secret/{{ sportal_eurooffice_openbao_app }}, champ jwt_secret) :
+      bao kv put secret/{{ sportal_eurooffice_openbao_app }} jwt_secret="$(openssl rand -hex 32)"
+  # Pas de no_log : le message ne contient pas le secret, et il doit rester lisible.
+  when: sportal_eurooffice_jwt_secret | default('') | length < 32
+  tags: [eurooffice]
+
+- name: eurooffice | Creer le dossier du service
+  ansible.builtin.file:
+    path: "{{ sportal_eurooffice_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [eurooffice]
+
+# Dossiers montes : sans owner, l'entrypoint les passe a ds (ensure_owner) ; les reimposer root
+# les ferait basculer a chaque passage.
+- name: eurooffice | Creer les dossiers de donnees
+  ansible.builtin.file:
+    path: "{{ sportal_eurooffice_data_dir }}/{{ item }}"
+    state: directory
+  loop: [data, lib, logs]
+  become: true
+  tags: [eurooffice]
+
+# Un dossier monte vide masque l'arborescence de l'image, que l'entrypoint ne recree pas : sans
+# logs/documentserver, nginx refuse de demarrer (open() nginx.error.log) et le conteneur boucle.
+# Releve dans l'image v9.3.8 (find sous /var/log/euro-office et /var/lib/euro-office). Sans owner,
+# meme raison que ci-dessus.
+- name: eurooffice | Creer l'arborescence attendue par l'image
+  ansible.builtin.file:
+    path: "{{ sportal_eurooffice_data_dir }}/{{ item }}"
+    state: directory
+  loop:
+    - logs/documentserver/docservice
+    - logs/documentserver/converter
+    - logs/documentserver/metrics
+    - logs/documentserver/adminpanel
+    - lib/documentserver/App_Data/docbuilder
+    - lib/documentserver/App_Data/cache/files
+  become: true
+  tags: [eurooffice]
+
+# Liste blanche des hotes WOPI (ipfilter.rules) : sans elle, l'editeur joint toute adresse que
+# le navigateur lui donne en wopisrc. Fichier monte seul : un changement impose la recreation
+# (bind-mount de fichier = ancien inode tant que le conteneur vit).
+- name: eurooffice | Rendre la surcharge de configuration (liste blanche WOPI)
+  ansible.builtin.template:
+    src: local-production-linux.json.j2
+    dest: "{{ sportal_eurooffice_data_dir }}/local-production-linux.json"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _eo_config
+  become: true
+  tags: [eurooffice]
+
+- name: eurooffice | Rendre le docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ sportal_eurooffice_data_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  register: _eo_compose
+  no_log: true
+  become: true
+  tags: [eurooffice]
+
+- name: eurooffice | Deployer la pile
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_eurooffice_data_dir }}"
+    project_name: eurooffice
+    state: present
+    pull: missing
+    recreate: "{{ 'always' if (_eo_compose is changed or _eo_config is changed) else sportal_eurooffice_recreate }}"
+  become: true
+  tags: [eurooffice]
+
+- name: eurooffice | Attendre le point de sante
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ sportal_eurooffice_port }}/healthcheck"
+    return_content: true
+  register: _eo_health
+  until: _eo_health.status == 200 and 'true' in (_eo_health.content | default(''))
+  retries: "{{ sportal_eurooffice_health_retries }}"
+  delay: "{{ sportal_eurooffice_health_delay }}"
+  tags: [eurooffice]
+
+# Sans WOPI actif, /hosting/discovery n'existe pas et Filestash ne peut ouvrir aucun document.
+- name: eurooffice | Verifier que WOPI repond (discovery)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ sportal_eurooffice_port }}/hosting/discovery"
+    return_content: true
+  register: _eo_discovery
+  failed_when: _eo_discovery.status != 200 or 'wopi-discovery' not in (_eo_discovery.content | default(''))
+  tags: [eurooffice]
+
+- name: eurooffice | Etat du deploiement
+  ansible.builtin.debug:
+    msg: >-
+      Euro-Office en service ({{ sportal_eurooffice_image }}) sur
+      {{ inventory_hostname }}:{{ sportal_eurooffice_port }}, WOPI actif, public sur
+      https://{{ sportal_eurooffice_hostname }}.
+  tags: [eurooffice]

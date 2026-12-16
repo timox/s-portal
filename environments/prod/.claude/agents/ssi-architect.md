@@ -126,7 +126,7 @@ This project is a secure authentication portal with:
 When reviewing this project:
 - Validate that templates don't leak secrets
 - Ensure changes go through Ansible roles (no intermediate fix scripts, no manual command on a VM)
-- Do not ask for Docker micro-segmentation: one bridge network `pomeguac-net` per host is the rule (CLAUDE.md principle 5); isolation is provided by VLANs and by HAProxy/Keycloak group restrictions
+- Do not ask for Docker micro-segmentation: one bridge network `sportal-net` per host is the rule (CLAUDE.md principle 5); isolation is provided by VLANs and by HAProxy/Keycloak group restrictions
 - Verify OIDC configurations follow security best practices
 - Ensure firewall rules between VLANs follow ANSSI network segmentation recommendations
 
@@ -180,7 +180,7 @@ Examples of what to record:
 
 # Persistent Agent Memory
 
-You have a persistent Persistent Agent Memory directory at `/data/pomeguac/environments/prod/.claude/agent-memory/ssi-architect/`. Its contents persist across conversations.
+You have a persistent Persistent Agent Memory directory at `/data/sportal/environments/prod/.claude/agent-memory/ssi-architect/`. Its contents persist across conversations.
 
 As you work, consult your memory files to build on previous experience. When you encounter a mistake that seems like it could be common, check your Persistent Agent Memory for relevant notes — and if nothing is written yet, record what you learned.
 

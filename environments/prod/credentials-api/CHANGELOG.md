@@ -26,7 +26,7 @@ de temps il détient le secret**.
   destruction définitive de toutes les versions des comptes échus
   (`DELETE metadata`), car `delete_version_after` n'est qu'un *soft delete* côté
   KV v2. Le compte survit (label, login, tags, liaisons) : seul le secret part.
-  Cron quotidien posé par le rôle `pomeguac_credentials_api`.
+  Cron quotidien posé par le rôle `sportal_credentials_api`.
 - **Policy OpenBao** — `users-rw.hcl` : ajout de `create`/`update` sur
   `secret/metadata/users/*` (nécessaire pour écrire `delete_version_after`).
 
@@ -67,7 +67,7 @@ de temps il détient le secret**.
 - Tests : +7 (`TestRecording`) → 47 au total.
 
 > Purge des enregistrements (rétention 10 j) gérée côté Ansible
-> (`pomeguac_guacamole` : cron + `purge-recordings.sh`), pas dans ce service.
+> (`sportal_guacamole` : cron + `purge-recordings.sh`), pas dans ce service.
 
 ## [3.4.3] — 2026-06-15
 
@@ -180,8 +180,8 @@ migration v3 antérieure qui exposait des routes incompatibles avec `portal.js`
 required », association credential impossible).
 
 ### Ajouté
-- **`credential_store.py`** : couche de stockage unique sur `pomeguac_credential_account`
-  + `pomeguac_credential_binding` + `pomeguac_connection_ownership`. Sert le défaut,
+- **`credential_store.py`** : couche de stockage unique sur `sportal_credential_account`
+  + `sportal_credential_binding` + `sportal_connection_ownership`. Sert le défaut,
   le par-connexion, les nommés et la résolution au lancement (binding explicite →
   compte, sinon credential par défaut).
 - `ensure_schema()` crée les 3 tables v3 au boot (idempotent) pour les déploiements neufs.

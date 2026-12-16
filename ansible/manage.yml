@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# manage.yml — Operations lifecycle sur les services pomeguac
+# manage.yml — Operations lifecycle sur les services sportal
 #
 # Ce playbook orchestre les operations de gestion des services via
 # community.docker.docker_compose_v2. L'action ET le service cible sont
@@ -62,15 +62,15 @@
 #   ansible-playbook ansible/manage.yml --tags "restart,oauth2_proxy"
 #
 # PREREQUIS :
-#   - .env valide dans {{ pomeguac_project_dir }}/environments/prod/
+#   - .env valide dans {{ sportal_project_dir }}/environments/prod/
 #     (genere par deploy-core.yml)
 # =============================================================================
 
-- name: Manage pomeguac services lifecycle
-  hosts: pomeguac
+- name: Manage sportal services lifecycle
+  hosts: sportal
   become: true
   gather_facts: false
 
   roles:
-    - role: pomeguac_manage
+    - role: sportal_manage
       tags: always

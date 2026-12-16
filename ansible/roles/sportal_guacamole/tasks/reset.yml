@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# sportal_guacamole — reset (backup optionnel + down + wipe DB data)
+#
+# Execute SEULEMENT quand sportal_guacamole_wipe_data=true (extra var).
+# Objectif : permettre un redeploiement propre apres rotation de secret DB
+# (l'ancien mdp stocke dans le data dir postgres ne matche plus le nouveau
+# mdp du .env, auth fail).
+# =============================================================================
+
+- name: Check if postgres container is running
+  community.docker.docker_container_info:
+    name: guacamole-postgres
+  register: _gc_pg_info
+  become: true
+  tags:
+    - guacamole
+
+- name: Ensure backup directory exists
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  become: true
+  when: sportal_guacamole_backup_before_wipe | bool
+  tags:
+    - guacamole
+
+- name: pg_dumpall guacamole DB before wipe
+  ansible.builtin.shell:
+    cmd: >
+      docker exec guacamole-postgres pg_dumpall -U guacamole
+      > {{ sportal_guacamole_backup_dir }}/guacamole-{{ ansible_date_time.iso8601_basic_short }}.sql
+  become: true
+  when:
+    - sportal_guacamole_backup_before_wipe | bool
+    - _gc_pg_info.exists
+    - _gc_pg_info.container.State.Running | default(false)
+  tags:
+    - guacamole
+
+- name: Stop guacamole stack (docker compose down)
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_guacamole_project_dir }}/environments/prod/guacamole"
+    project_name: guacamole
+    state: absent
+  become: true
+  tags:
+    - guacamole
+
+- name: Wipe guacamole postgres data directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_data_base }}/postgres"
+    state: absent
+  become: true
+  tags:
+    - guacamole

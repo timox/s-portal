@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# Create bastion guacamole data directories on the host
+# =============================================================================
+
+- name: Create bastion guacamole base directory
+  ansible.builtin.file:
+    path: "{{ sportal_bastion_guac_data_base }}"
+    state: directory
+    owner: "{{ sportal_bastion_guac_data_owner }}"
+    group: "{{ sportal_bastion_guac_data_group }}"
+    mode: "{{ sportal_bastion_guac_data_mode }}"
+  become: true
+  tags:
+    - bastion_guac
+
+- name: Create bastion guacamole drive directory (network shares in RDP)
+  ansible.builtin.file:
+    path: "{{ sportal_bastion_guac_drive_path }}"
+    state: directory
+    owner: "{{ sportal_bastion_guac_data_owner }}"
+    group: "{{ sportal_bastion_guac_data_group }}"
+    mode: "{{ sportal_bastion_guac_data_mode }}"
+  become: true
+  tags:
+    - bastion_guac
+
+- name: Create bastion guacamole CA certificates directory
+  ansible.builtin.file:
+    path: "{{ sportal_bastion_guac_ca_certs_path }}"
+    state: directory
+    owner: "{{ sportal_bastion_guac_data_owner }}"
+    group: "{{ sportal_bastion_guac_data_group }}"
+    mode: "{{ sportal_bastion_guac_data_mode }}"
+  become: true
+  tags:
+    - bastion_guac
+
+- name: Create bastion guacamole extensions directory
+  ansible.builtin.file:
+    path: "{{ sportal_bastion_guac_extensions_path }}"
+    state: directory
+    owner: "{{ sportal_bastion_guac_data_owner }}"
+    group: "{{ sportal_bastion_guac_data_group }}"
+    mode: "{{ sportal_bastion_guac_data_mode }}"
+  become: true
+  tags:
+    - bastion_guac
+
+- name: Create bastion guacamole logs directory
+  ansible.builtin.file:
+    path: "{{ sportal_bastion_guac_logs_path }}"
+    state: directory
+    owner: "{{ sportal_bastion_guac_data_owner }}"
+    group: "{{ sportal_bastion_guac_data_group }}"
+    mode: "{{ sportal_bastion_guac_data_mode }}"
+  become: true
+  tags:
+    - bastion_guac

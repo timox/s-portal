@@ -60,7 +60,7 @@ jobs:
           body: |
             Build automatique du JAR de l'extension Guacamole "Secure File Transfer".
             Source : `contributions/guacamole-filetransfer-extension/`.
-            Consommé par le rôle Ansible `pomeguac_guacamole_filetransfer_ext`.
+            Consommé par le rôle Ansible `sportal_guacamole_filetransfer_ext`.
             Commit : `${{ github.sha }}`
           files: ${{ steps.jar.outputs.path }}
           prerelease: false

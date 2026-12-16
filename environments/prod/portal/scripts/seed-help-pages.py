@@ -19,7 +19,7 @@ API_BASE_URL = "http://localhost:5000"  # Local dev
 # Try multiple locations for seed file
 _possible_paths = [
     Path(__file__).parent.parent / "api-preparation" / "help-pages-seed.json",
-    Path("/data/pomeguac/environments/prod/portal/api-preparation/help-pages-seed.json"),
+    Path("/data/sportal/environments/prod/portal/api-preparation/help-pages-seed.json"),
     Path("/tmp/help-pages-seed.json"),
 ]
 SEED_FILE = next((p for p in _possible_paths if p.exists()), _possible_paths[0])

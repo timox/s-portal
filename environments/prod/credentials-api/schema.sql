@@ -51,7 +51,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_one_default_per_user
 -- ensure_schema(), appelee au demarrage de l'app. Les tables ci-dessous sont
 -- dupliquees ici par cohesion documentaire uniquement.
 
-CREATE TABLE IF NOT EXISTS pomeguac_anomaly_report (
+CREATE TABLE IF NOT EXISTS sportal_anomaly_report (
     id SERIAL PRIMARY KEY,
     reported_by TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -64,6 +64,6 @@ CREATE TABLE IF NOT EXISTS pomeguac_anomaly_report (
     resolved_by TEXT,
     CONSTRAINT chk_anomaly_status CHECK (status IN ('open', 'resolved'))
 );
-CREATE INDEX IF NOT EXISTS idx_par_reported_by ON pomeguac_anomaly_report(reported_by);
-CREATE INDEX IF NOT EXISTS idx_par_status ON pomeguac_anomaly_report(status);
-CREATE INDEX IF NOT EXISTS idx_par_created_at ON pomeguac_anomaly_report(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_par_reported_by ON sportal_anomaly_report(reported_by);
+CREATE INDEX IF NOT EXISTS idx_par_status ON sportal_anomaly_report(status);
+CREATE INDEX IF NOT EXISTS idx_par_created_at ON sportal_anomaly_report(created_at DESC);

@@ -12,15 +12,15 @@
 #   - client OIDC "guacamole" configure dans Keycloak (voir configure-keycloak.yml)
 #
 # Variables heritees (group_vars/all/main.yml) :
-#   pomeguac_domain                       domaine principal
-#   pomeguac_keycloak_issuer              URL issuer OIDC
-#   pomeguac_guacamole_version            version de l'image Guacamole
-#   pomeguac_guacamole_hostname           FQDN du service
-#   pomeguac_guacamole_oidc_client_id     client OIDC (defaut: guacamole)
+#   sportal_domain                       domaine principal
+#   sportal_keycloak_issuer              URL issuer OIDC
+#   sportal_guacamole_version            version de l'image Guacamole
+#   sportal_guacamole_hostname           FQDN du service
+#   sportal_guacamole_oidc_client_id     client OIDC (defaut: guacamole)
 #
 # Secrets auto-chargees depuis .generated_secrets :
-#   pomeguac_guacamole_db_password
-#   pomeguac_guacamole_admin_password
+#   sportal_guacamole_db_password
+#   sportal_guacamole_admin_password
 #
 # Usage :
 #   ansible-playbook ansible/deploy-guacamole.yml
@@ -29,7 +29,7 @@
 # =============================================================================
 
 - name: Deploy Guacamole bastion
-  hosts: pomeguac_guacamole
+  hosts: sportal_guacamole
   become: true
   gather_facts: false
 
@@ -39,23 +39,23 @@
     - inventory/group_vars/all/secrets.yml
 
   vars:
-    pomeguac_deploy_guacamole: true
-    # Satellite : pomeguac_config doit faire le checkout + .env + secrets,
+    sportal_deploy_guacamole: true
+    # Satellite : sportal_config doit faire le checkout + .env + secrets,
     # mais PAS deployer portal-nginx / credentials-api (colocalises sur le
     # core uniquement) pour eviter conflit 8443 avec guacamole-web.
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - prep
 
     # Certs wildcard wildcard (necessaires pour guacamole-web HTTPS).
-    - role: pomeguac_certs
+    - role: sportal_certs
       tags:
         - certs
 
@@ -70,7 +70,7 @@
     # rien du tout. Tout tag interne selectionnable depuis la ligne de commande
     # doit donc etre repete ici.
     - ansible.builtin.include_role:
-        name: pomeguac_guacamole
+        name: sportal_guacamole
       tags:
         - guacamole
         - deploy
@@ -81,10 +81,10 @@
     # Sas antivirus (guacamole-clamav + guacamole-drive-scanner) : MÊME run que
     # Guacamole, sinon le scanner reste sur l'ancien tag apres une release (il a
     # son propre compose docker-compose.drive-scan.yml). Gaté par l'inventaire
-    # (true sur le groupe pomeguac_guacamole, false ailleurs) -> no-op sinon.
+    # (true sur le groupe sportal_guacamole, false ailleurs) -> no-op sinon.
     - ansible.builtin.include_role:
-        name: pomeguac_guacamole_drive_scan
-      when: pomeguac_deploy_guacamole_drive_scan | default(false) | bool
+        name: sportal_guacamole_drive_scan
+      when: sportal_deploy_guacamole_drive_scan | default(false) | bool
       tags:
         - guacamole
         - drive-scan

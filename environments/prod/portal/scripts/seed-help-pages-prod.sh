@@ -7,7 +7,7 @@ set -e
 PORTAL_HOST="${PORTAL_HOST:-10.0.1.85}"
 PORTAL_API_URL="${PORTAL_API_URL:-http://localhost:5000}"
 ADMIN_USER="${ADMIN_USER:-admin@example.com}"
-REPO_DIR="${REPO_DIR:-/data/pomeguac}"
+REPO_DIR="${REPO_DIR:-/data/sportal}"
 
 echo "🌱 Seeding help pages on $PORTAL_HOST"
 echo "   API URL: $PORTAL_API_URL"
@@ -33,7 +33,7 @@ else
 
     # SSH vers la VM et exécuter le script
     ssh -o StrictHostKeyChecking=no root@"$PORTAL_HOST" bash << 'REMOTE_SCRIPT'
-cd /data/pomeguac
+cd /data/sportal
 python3 environments/prod/portal/scripts/seed-help-pages.py \
     --api-url http://localhost:5000 \
     --user admin@example.com

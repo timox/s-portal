@@ -71,7 +71,7 @@ echo "✅ Extension json-auth détectée"
 # ("Property openid-authorization-endpoint is required") -> json-auth ne s'execute
 # jamais -> "la connexion demandee n'existe pas". On garde guacamole-auth-json et
 # les extensions posees VOLONTAIREMENT dans extensions-extra par Ansible (ex :
-# guacamole-filetransfer.jar, role pomeguac_bastion_guac) ; la purge ne vise que
+# guacamole-filetransfer.jar, role sportal_bastion_guac) ; la purge ne vise que
 # les extensions de base de l'image (openid, jdbc...).
 shopt -s nullglob
 for jar in "${TARGET_EXT_DIR}"/*.jar; do
@@ -90,7 +90,7 @@ done
 shopt -u nullglob
 
 # guacamole.properties est RENDU par le rôle Ansible (source = inventaire,
-# pomeguac_json_secret_key) et monté READ-ONLY. On NE le régénère PAS ici : écrire
+# sportal_json_secret_key) et monté READ-ONLY. On NE le régénère PAS ici : écrire
 # sur un mount ro planterait le conteneur (set -e). On vérifie juste sa présence
 # et la clé json-auth.
 GUACAMOLE_CONTEXT="${GUACAMOLE_CONTEXT:-ephnav}"

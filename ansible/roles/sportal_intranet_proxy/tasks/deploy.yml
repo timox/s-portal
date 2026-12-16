@@ -1,0 +1,52 @@
+---
+- name: Ensure proxysites log directories exist
+  ansible.builtin.file:
+    path: "/data/logs/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - intranet-proxy
+    - pharmsap-proxy
+    - crplus-proxy
+  become: true
+
+- name: Ensure intranet proxy lua directory exists
+  ansible.builtin.file:
+    path: "{{ sportal_intranet_proxy_compose_dir }}/lua"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: sportal_deploy_intranet_proxy | bool
+
+- name: Verify rdp-intercept.lua is present (provided by git checkout)
+  ansible.builtin.stat:
+    path: "{{ sportal_intranet_proxy_compose_dir }}/lua/rdp-intercept.lua"
+  register: _rdp_intercept_lua
+  become: true
+  when: sportal_deploy_intranet_proxy | bool
+
+- name: Fail if rdp-intercept.lua is missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ sportal_intranet_proxy_compose_dir }}/lua/rdp-intercept.lua introuvable.
+      Verifier que le checkout git est a jour (sportal_config/checkout.yml).
+  when: sportal_deploy_intranet_proxy | bool and not _rdp_intercept_lua.stat.exists
+
+- name: Deploy proxysites via docker compose (profiles = flags inventaire)
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_intranet_proxy_compose_dir }}"
+    project_name: intranet-proxy
+    env_files:
+      - "{{ sportal_intranet_proxy_env_file }}"
+    state: present
+    profiles: "{{ sportal_intranet_proxy_profiles }}"
+    # Un conteneur dont le profil n'est plus actif est retire par compose.
+    remove_orphans: true
+    # Image CI (build.yml) sur sportal_release_version. Aucun build sur la VM.
+    pull: missing
+    build: never
+  become: true

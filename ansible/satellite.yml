@@ -24,136 +24,136 @@
 #   --tags guac-agent   Guac Agent API (RDP drive management) on Guacamole VM
 #
 # Group membership drives which service role runs:
-#   group_vars/pomeguac_oidcwarden.yml → pomeguac_deploy_oidcwarden: true
-#   group_vars/pomeguac_guacamole.yml  → pomeguac_deploy_guacamole: true
+#   group_vars/sportal_oidcwarden.yml → sportal_deploy_oidcwarden: true
+#   group_vars/sportal_guacamole.yml  → sportal_deploy_guacamole: true
 #
 # HAProxy on the main VM must point to satellite IPs via *_BACKEND_HOST vars.
 # Set these in host_vars/portal-core.example.lan.yml (see host_vars/portal-core.example.lan.yml.example).
 # =============================================================================
 
 - name: Provision satellite VM (common)
-  # META-GROUPE, pas une liste ecrite a la main : `pomeguac_satellites` est
+  # META-GROUPE, pas une liste ecrite a la main : `sportal_satellites` est
   # defini dans hosts.yml et contient les sept groupes satellites. L'enumeration
-  # manuelle qui etait ici avait derive — elle oubliait pomeguac_bastion_guac
-  # (.90) et pomeguac_openbao (.84), qui ne recevaient donc JAMAIS les releases
+  # manuelle qui etait ici avait derive — elle oubliait sportal_bastion_guac
+  # (.90) et sportal_openbao (.84), qui ne recevaient donc JAMAIS les releases
   # (constate le 2026-08-06 : bastion-guac-web reste en v3.21.15 alors que le
   # parc est en v3.21.24). Une seule liste de satellites, dans l'inventaire.
-  hosts: pomeguac_satellites
+  hosts: sportal_satellites
   become: true
   gather_facts: true
 
   vars:
     # Satellites ne deploient PAS credentials-api : le handler
-    # 'recreate services consuming .env' du role pomeguac_config est skippe.
-    pomeguac_config_satellite_mode: true
+    # 'recreate services consuming .env' du role sportal_config est skippe.
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
   roles:
-    - role: pomeguac_host
+    - role: sportal_host
       tags: [provision]
-    - role: pomeguac_certs
+    - role: sportal_certs
       tags: [certs]
-    - role: pomeguac_common
+    - role: sportal_common
       tags: [common]
 
   post_tasks:
     # Le satellite consomme les secrets generes UNE SEULE FOIS sur le core
-    # (par deploy-core.yml via pomeguac_config/secrets.yml). Il ne regenere
+    # (par deploy-core.yml via sportal_config/secrets.yml). Il ne regenere
     # rien et ne persiste rien localement : source unique = .generated_secrets
     # de la VM principale, lu a chaque run via delegate_to.
     - name: Checkout portail repo on satellite
       ansible.builtin.import_role:
-        name: pomeguac_config
+        name: sportal_config
         tasks_from: checkout.yml
       tags: [config]
 
     - name: Slurp core .generated_secrets
       ansible.builtin.slurp:
-        src: "{{ pomeguac_project_dir }}/environments/prod/.generated_secrets"
+        src: "{{ sportal_project_dir }}/environments/prod/.generated_secrets"
       register: _core_secrets_raw
-      # Le COEUR, designe par son adresse (pomeguac_core_ip), pas par le premier
+      # Le COEUR, designe par son adresse (sportal_core_ip), pas par le premier
       # hote du groupe. NB : une IP n'est pas un nom d'inventaire, donc les
       # host_vars de connexion de l'hote coeur ne suivent pas. Sans objet
       # aujourd'hui (il ne declare que ansible_user: root, et le controleur tourne
       # en root) ; a redeclarer ici s'il gagne un port ou une cle dedies.
-      delegate_to: "{{ pomeguac_core_ip }}"
+      delegate_to: "{{ sportal_core_ip }}"
       tags: [config]
 
-    - name: Apply core secrets as pomeguac_* vars on satellite
+    - name: Apply core secrets as sportal_* vars on satellite
       ansible.builtin.set_fact:
-        pomeguac_cookie_secret: "{{ _secrets.cookie_secret | default('') }}"
-        pomeguac_redis_password: "{{ _secrets.redis_password | default('') }}"
-        pomeguac_guacamole_db_password: "{{ _secrets.guacamole_db_password | default('') }}"
-        pomeguac_guacamole_admin_password: "{{ _secrets.guacamole_admin_password | default('') }}"
-        pomeguac_credentials_encryption_key: "{{ _secrets.credentials_encryption_key | default('') }}"
-        pomeguac_json_secret_key: "{{ _secrets.json_secret_key | default('') }}"
-        pomeguac_keycloak_admin_password: "{{ _secrets.keycloak_admin_password | default('') }}"
-        pomeguac_keycloak_db_password: "{{ _secrets.keycloak_db_password | default('') }}"
+        sportal_cookie_secret: "{{ _secrets.cookie_secret | default('') }}"
+        sportal_redis_password: "{{ _secrets.redis_password | default('') }}"
+        sportal_guacamole_db_password: "{{ _secrets.guacamole_db_password | default('') }}"
+        sportal_guacamole_admin_password: "{{ _secrets.guacamole_admin_password | default('') }}"
+        sportal_credentials_encryption_key: "{{ _secrets.credentials_encryption_key | default('') }}"
+        sportal_json_secret_key: "{{ _secrets.json_secret_key | default('') }}"
+        sportal_keycloak_admin_password: "{{ _secrets.keycloak_admin_password | default('') }}"
+        sportal_keycloak_db_password: "{{ _secrets.keycloak_db_password | default('') }}"
       vars:
         _secrets: "{{ _core_secrets_raw.content | b64decode | from_yaml }}"
       tags: [config]
 
     - name: Render .env on satellite
       ansible.builtin.import_role:
-        name: pomeguac_config
+        name: sportal_config
         tasks_from: env.yml
       tags: [config]
 
 - name: Deploy Pingvin satellite
-  hosts: pomeguac_pingvin
+  hosts: sportal_pingvin
   become: true
   gather_facts: false
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
 
   roles:
-    # No-op si pomeguac_deploy_pingvin: false.
-    - role: pomeguac_pingvin
+    # No-op si sportal_deploy_pingvin: false.
+    - role: sportal_pingvin
       tags: [pingvin]
 
 - name: Deploy OIDCWarden satellite
-  hosts: pomeguac_oidcwarden
+  hosts: sportal_oidcwarden
   become: true
   gather_facts: false
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
 
   roles:
-    - role: pomeguac_oidcwarden
+    - role: sportal_oidcwarden
       tags: [oidcwarden]
 
 - name: Deploy Guacamole satellite
-  hosts: pomeguac_guacamole
+  hosts: sportal_guacamole
   become: true
   gather_facts: false
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
 
   roles:
-    - role: pomeguac_guacamole
+    - role: sportal_guacamole
       tags: [guacamole]
     # Sas antivirus du drive (ClamAV + scanner temps réel).
-    # No-op si pomeguac_deploy_guacamole_drive_scan: false.
-    - role: pomeguac_guacamole_drive_scan
+    # No-op si sportal_deploy_guacamole_drive_scan: false.
+    - role: sportal_guacamole_drive_scan
       tags: [drive-scan]
     # Guac Agent API (HTTP port 9098) pour gestion des drives RDP.
     # credentials-api l'appelle pour lister/purger les drives.
-    # No-op si pomeguac_deploy_guac_agent: false.
-    - role: pomeguac_guac_agent
+    # No-op si sportal_deploy_guac_agent: false.
+    - role: sportal_guac_agent
       tags: [guac-agent]
 
 # Les deux plays ci-dessous manquaient : leurs hotes (.84 openbao, .90 bastion)
@@ -161,32 +161,32 @@
 # Resultat constate le 2026-08-06 : bastion-guac-web fige en v3.21.15 pendant que
 # le reste du parc passait en v3.21.24. Les playbooks dedies restent valables
 # pour agir sur un seul service ; ici on garantit qu'un run satellite n'oublie
-# personne. Chaque role est un no-op si son flag pomeguac_deploy_* est false.
+# personne. Chaque role est un no-op si son flag sportal_deploy_* est false.
 
 - name: Deploy OpenBao satellite
-  hosts: pomeguac_openbao
+  hosts: sportal_openbao
   become: true
   gather_facts: false
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
   roles:
-    - role: pomeguac_openbao
+    - role: sportal_openbao
       tags: [openbao]
 
 - name: Deploy ephemeral bastion Guacamole satellite
-  hosts: pomeguac_bastion_guac
+  hosts: sportal_bastion_guac
   become: true
   gather_facts: false
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   vars_files:
     - inventory/group_vars/all/secrets.yml
 
   roles:
-    - role: pomeguac_bastion_guac
+    - role: sportal_bastion_guac
       tags: [bastion_guac]

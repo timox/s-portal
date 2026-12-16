@@ -5,7 +5,7 @@
 #
 # Playbook AUTONOME : depose le spawner kiosk (bastion-agent.sh + images) la ou
 # l'inventaire active la capability bastion (VM dediee .90, groupe
-# pomeguac_bastion_guac). L'agent (root, socket Docker local) fait `docker run`
+# sportal_bastion_guac). L'agent (root, socket Docker local) fait `docker run`
 # du kiosk ; plus de service broker bespoke, plus de token (auth = allowlist IP
 # cote agent). Les connexions ne vivent plus en base Guacamole : credentials-api
 # tient le carnet et construit le token json-auth INLINE au launch.
@@ -13,48 +13,48 @@
 # Prerequis :
 #   - deploy-core.yml a ete execute au moins une fois (genere le .env)
 #
-# Variables heritees (group_vars/all/main.yml, group_vars/pomeguac_bastion_guac.yml) :
-#   pomeguac_bastion_image             docker image name (bastion-kiosk firefox)
-#   pomeguac_bastion_max_sessions      session cap (default: 4)
-#   pomeguac_bastion_homepage          Firefox homepage (default: http://intranet.example.lan/)
-#   pomeguac_bastion_allowed_domains   WebsiteFilter exceptions
+# Variables heritees (group_vars/all/main.yml, group_vars/sportal_bastion_guac.yml) :
+#   sportal_bastion_image             docker image name (bastion-kiosk firefox)
+#   sportal_bastion_max_sessions      session cap (default: 4)
+#   sportal_bastion_homepage          Firefox homepage (default: http://intranet.example.lan/)
+#   sportal_bastion_allowed_domains   WebsiteFilter exceptions
 #
 # Usage :
 #   ansible-playbook ansible/deploy-bastion.yml
-#   ansible-playbook ansible/satellite.yml --limit pomeguac_guacamole --tags bastion
+#   ansible-playbook ansible/satellite.yml --limit sportal_guacamole --tags bastion
 # =============================================================================
 
 - name: Deploy bastion ephemeral
   # S'adresse a TOUTE la flotte. C'est l'INVENTAIRE qui decide ou le bastion est
-  # deployable, via pomeguac_deploy_bastion (false par defaut dans group_vars/all).
+  # deployable, via sportal_deploy_bastion (false par defaut dans group_vars/all).
   # Le role skippe proprement la ou le flag est faux. Poser le flag ici, comme
   # avant, revenait a ecraser l'inventaire et a clouer le bastion a une seule VM.
-  hosts: pomeguac:pomeguac_satellites
+  hosts: sportal:sportal_satellites
   become: true
   gather_facts: false
 
   vars:
-    # pomeguac_config ne doit deployer credentials-api que sur le coeur.
-    pomeguac_config_satellite_mode: "{{ not (pomeguac_is_core | bool) }}"
+    # sportal_config ne doit deployer credentials-api que sur le coeur.
+    sportal_config_satellite_mode: "{{ not (sportal_is_core | bool) }}"
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (controleur = source unique de verite) vers la cible +
     # rendu du .env. Sans cette etape les modifs cote controleur
     # (docker-compose.yml) ne se propagent pas -> drift.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_bastion
+    - role: sportal_bastion
       tags:
         - bastion
         - deploy

@@ -1,5 +1,5 @@
 {
-  "name": "pomeguac-antibot",
+  "name": "sportal-antibot",
   "version": "1.0.0",
   "description": "Anti-bot modulaire pour portail centralisé",
   "main": "src/app.js",

@@ -7,7 +7,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "ansible/roles/pomeguac_haproxy/templates/haproxy.cfg.j2"
+TEMPLATE = ROOT / "ansible/roles/sportal_haproxy/templates/haproxy.cfg.j2"
 
 
 def exact_group_pattern(group):
@@ -58,7 +58,7 @@ class ExactGroupAclTests(unittest.TestCase):
         self.assertIn("(^|,)[[:space:]]*", source)
         self.assertIn("[[:space:]]*(,|$)", source)
         self.assertEqual(source.count("macro exact_group_acls"), 1)
-        # Les routes déclarées (pomeguac_haproxy_routes) passent toutes par un
+        # Les routes déclarées (sportal_haproxy_routes) passent toutes par un
         # seul appel en boucle : le nombre d'appels ne mesure plus le nombre de
         # services contrôlés. On exige la boucle, plus les blocs restants.
         self.assertIn("exact_group_acls(r.id ~ '_authorized'", source)

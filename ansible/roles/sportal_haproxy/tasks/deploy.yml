@@ -1,0 +1,204 @@
+---
+# =============================================================================
+# Déploiement HAProxy
+# =============================================================================
+# Séquence linéaire, sans handler : préparer -> rendre -> valider -> démarrer
+# -> attendre healthy.
+#
+# Pourquoi pas de handler « reload » : il s'exécutait en fin de play, donc
+# TOUJOURS après le `docker compose up` de ce fichier. Le conteneur était donc
+# créé, puis détruit et recréé dans la même exécution — deux cycles de vie et
+# deux coupures là où une seule est nécessaire. La recréation est désormais
+# décidée ici, au moment du démarrage, à partir de ce qui a réellement changé.
+#
+# Pourquoi une seule validation de syntaxe : elle portait trois fois sur le
+# même fichier (conteneur jetable avant le compose, `haproxy -c` dans le
+# conteneur, puis un second conteneur jetable dans le handler). Si la première
+# passe, les suivantes ne peuvent pas échouer.
+# =============================================================================
+
+- name: "HAProxy | Assertion pré-vol des variables requises"
+  ansible.builtin.assert:
+    that:
+      - sportal_domain is defined and sportal_domain | length > 0
+      - sportal_project_dir is defined and sportal_project_dir | length > 0
+    fail_msg: "Variables requises manquantes : sportal_domain, sportal_project_dir"
+    quiet: true
+  tags: [haproxy, haproxy-config]
+
+- name: "HAProxy | Création répertoires configuration"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+  loop:
+    # haproxy_lua_dir vaut {{ haproxy_dataplane_config_dir }}/lua quand le
+    # pilote Data Plane API est actif (defaults/main.yml) : cree aussi le
+    # volume Docker dedie /data/haproxy/dataplane/config dans ce cas, sans tache separee.
+    - "{{ haproxy_config_dir }}"
+    - "{{ haproxy_lua_dir }}"
+  tags: [haproxy, haproxy-config]
+
+# Les scripts Lua du checkout git (haproxy_config_dir/lua) arrivent via le
+# rsync generique de sportal_config. Le dossier dedie /data/haproxy/dataplane/config
+# est HORS de cet arbre : copie explicite depuis les fichiers du role
+# (source canonique, memes fichiers que files/lua/ verse dans le checkout).
+- name: "HAProxy | Copie scripts Lua vers le dossier dédié (pilote Data Plane API)"
+  ansible.builtin.copy:
+    src: "lua/"
+    dest: "{{ haproxy_dataplane_config_dir }}/lua/"
+    mode: "0644"
+    owner: root
+    group: root
+  register: haproxy_dataplane_lua_generated
+  when: sportal_haproxy_dataplane_enabled | default(false)
+  tags: [haproxy, haproxy-config]
+
+# Runtime API : le socket stats vit dans ce dossier, bind-monté dans le conteneur
+# haproxy ET dans l'AGENT du coeur (capability haproxy). L'image haproxy tourne en
+# uid 99 (haproxy) ; le dossier DOIT lui appartenir, sinon "cannot bind UNIX socket
+# (Permission denied)" et haproxy SORT au démarrage (le `haproxy -c` ne teste QUE la
+# syntaxe, pas le bind -> incident prod 2026-06-18). Inconditionnel depuis la bascule.
+- name: "HAProxy | Répertoire socket Runtime API (owner uid haproxy)"
+  ansible.builtin.file:
+    path: /data/haproxy/run
+    state: directory
+    owner: "99"
+    group: "99"
+    mode: "0755"
+  tags: [haproxy, haproxy-config, haproxy-deploy]
+
+- name: "HAProxy | Génération certificate PEM (cert + key)"
+  ansible.builtin.shell: |
+    # Concat cert + key dans un PEM unique ; ne reecrit que si diff
+    # (sinon changed_when: true triggerait une recreation a chaque run).
+    tmp=$(mktemp)
+    cat {{ sportal_tls_cert_path | default('/data/certs/cert.pem') }} \
+        {{ sportal_tls_key_path | default('/data/certs/key.pem') }} > "$tmp"
+    if ! cmp -s "$tmp" {{ haproxy_pem_file }}; then
+      mv "$tmp" {{ haproxy_pem_file }}
+      chmod 644 {{ haproxy_pem_file }}
+      echo CHANGED
+    else
+      rm -f "$tmp"
+    fi
+  register: haproxy_pem_generated
+  changed_when: "'CHANGED' in haproxy_pem_generated.stdout"
+  tags: [haproxy, haproxy-config]
+
+# Certificats par nom d'hote (haproxy_sni_certs), PKI interne : choix du plus
+# recent valide, emission si absent ou proche de l'echeance, PEM sur disque.
+- name: "HAProxy | Certificats par nom d'hôte (PKI interne)"
+  ansible.builtin.import_tasks: sni_certs.yml
+  tags: [haproxy, haproxy-config]
+
+- name: "HAProxy | Génération configuration haproxy.cfg"
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: "{{ haproxy_config_file }}"
+    mode: "0644"
+    owner: root
+    group: root
+    # Pas de `backup: true` : une copie par rendu, a chaque playbook touchant
+    # HAProxy. 115 copies de haproxy.cfg et 160 du compose s'etaient accumulees
+    # en quatre mois (4,2 Mo), noyant les deux fichiers qui font autorite au
+    # milieu de 275 fichiers morts. L'historique des rendus n'a pas de valeur :
+    # la source est le template, et `git log` la couvre.
+  register: haproxy_config_generated
+  tags: [haproxy, haproxy-config]
+
+- name: "HAProxy | Génération docker-compose.yml"
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ haproxy_compose_file }}"
+    mode: "0644"
+    owner: root
+    group: root
+  register: haproxy_compose_generated
+  tags: [haproxy, haproxy-deploy]
+
+# Nom EXACT "dataplaneapi.yml" (pas .yaml) : c'est le fichier que le process
+# s6 lit ET re-ecrit lui-meme a chaque demarrage. Vit dans le dossier dedie
+# /data/haproxy/dataplane/config (pas le checkout git) — desormais monte comme dossier
+# entier (cf docker-compose.yml.j2), meme dossier que haproxy.cfg copie ici.
+- name: "HAProxy | Génération dataplaneapi.yml (pilote Data Plane API)"
+  ansible.builtin.template:
+    src: dataplaneapi.yaml.j2
+    dest: "{{ haproxy_dataplane_config_dir }}/dataplaneapi.yml"
+    mode: "0644"
+    owner: root
+    group: root
+  register: haproxy_dataplaneapi_generated
+  when: sportal_haproxy_dataplane_enabled | default(false)
+  tags: [haproxy, haproxy-config]
+
+# Seule validation de la syntaxe, sur le fichier qui vient d'etre rendu et
+# AVANT que le conteneur ne le charge. Conteneur jetable : il ne touche pas au
+# HAProxy en service, donc une config fautive fait echouer le playbook sans
+# jamais interrompre le trafic.
+- name: "HAProxy | Validation syntaxe configuration"
+  ansible.builtin.shell: |
+    docker rm -f haproxy-validate >/dev/null 2>&1 || true
+    timeout 30 docker run --rm --log-driver none --name haproxy-validate \
+      --entrypoint haproxy \
+      --network sportal-net \
+      -v {{ haproxy_config_file }}:/etc/haproxy/haproxy.cfg:ro \
+      -v {{ haproxy_lua_dir }}:/etc/haproxy/lua:ro \
+      -v {{ haproxy_certs_mount }}:/certs:ro \
+      {{ haproxy_image }} \
+      -c -f /etc/haproxy/haproxy.cfg
+  changed_when: false
+  check_mode: false
+  when: haproxy_config_generated is changed
+  tags: [haproxy, haproxy-config]
+
+# La recreation est reservee a ce que le conteneur ne lit qu'a sa creation : le
+# compose lui-meme et les fichiers du pilote Data Plane, gere par s6.
+#
+# La CONFIGURATION n'en fait plus partie. Elle est montee en DOSSIER depuis le
+# 24/08/2026 (cf. docker-compose.yml.j2) : le conteneur voit le nouveau fichier
+# sans etre recree, et le rechargement se fait par signal a la tache suivante.
+# Recreer HAProxy tue tous les tunnels WebSocket en cours — 11 sessions perdues
+# entre le 17 et le 24/08/2026, dont une de 5 h 54 (KNOWN-ISSUES defaut 16).
+- name: "HAProxy | Déploiement docker compose"
+  community.docker.docker_compose_v2:
+    project_src: "{{ haproxy_config_dir }}"
+    state: present
+    pull: missing
+    recreate: "{{ 'always' if _haproxy_recreation_requise else 'auto' }}"
+  vars:
+    _haproxy_recreation_requise: >-
+      {{ (haproxy_compose_generated is changed)
+         or (haproxy_dataplaneapi_generated is defined and haproxy_dataplaneapi_generated is changed)
+         or (haproxy_dataplane_lua_generated is defined and haproxy_dataplane_lua_generated is changed) }}
+  register: _haproxy_compose
+  tags: [haproxy, haproxy-deploy]
+
+- name: "HAProxy | Rechargement à chaud"
+  ansible.builtin.import_tasks: reload.yml
+  vars:
+    haproxy_reload_needed: >-
+      {{ (not (haproxy_compose_generated is changed))
+         and ((haproxy_config_generated is changed) or (haproxy_pem_generated is changed)
+              or (haproxy_sni_generated is changed) or (haproxy_sni_removed is changed)) }}
+  tags: [haproxy, haproxy-deploy]
+
+- name: "HAProxy | Attente santé du conteneur"
+  ansible.builtin.shell: |
+    docker inspect haproxy --format '{% raw %}{{.State.Health.Status}}{% endraw %}' 2>/dev/null
+  register: _haproxy_health
+  until: (_haproxy_health.stdout | trim) == 'healthy'
+  retries: "{{ haproxy_health_check_retries }}"
+  delay: "{{ haproxy_health_check_delay }}"
+  changed_when: false
+  # Sonde en lecture seule : doit tourner aussi en --check, sinon la boucle
+  # `until` echoue sur « Command would have run ».
+  check_mode: false
+  tags: [haproxy, haproxy-health]
+
+- name: "HAProxy | Log de déploiement"
+  ansible.builtin.debug:
+    msg: "HAProxy {{ haproxy_image }} : health={{ _haproxy_health.stdout | trim }}"
+  tags: [haproxy]

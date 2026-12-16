@@ -6,7 +6,7 @@
 services:
   bastion-guac-daemon:
     # Réutilise l'image guacd du lot (WITH_GSSAPI pour Kerberos)
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-daemon:${POMEGUAC_IMAGE_TAG}
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/guacamole-daemon:${SPORTAL_IMAGE_TAG}
     container_name: bastion-guac-daemon
     # network_mode: host permet à guacd d'accéder au réseau local pour RDP/SSH/VNC
     network_mode: host
@@ -43,7 +43,7 @@ services:
 
   bastion-guac-web:
     # Réutilise l'image guacamole-web (inclut json-auth dans defaults/extensions)
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/guacamole-web:${POMEGUAC_IMAGE_TAG}
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/guacamole-web:${SPORTAL_IMAGE_TAG}
     container_name: bastion-guac-web
     ports:
       # Port 8080 sur l'hôte (HTTP non-chiffré, HAProxy du cœur .85 tape ici)
@@ -60,7 +60,7 @@ services:
       GUACD_HOSTNAME: bastion-guac-daemon
       GUACD_PORT: 4822
       # json-secret-key : PAS ici. Elle vit dans guacamole.properties, rendue par
-      # le rôle depuis l'inventaire (pomeguac_json_secret_key) et montée ro.
+      # le rôle depuis l'inventaire (sportal_json_secret_key) et montée ro.
 
       # Logging
       GUACAMOLE_LOG_LEVEL: info
@@ -89,7 +89,7 @@ services:
       - /data/certs:/certs:ro
     restart: unless-stopped
     networks:
-      - pomeguac-net
+      - sportal-net
     depends_on:
       bastion-guac-daemon:
         condition: service_healthy
@@ -104,5 +104,5 @@ services:
       retries: 3
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

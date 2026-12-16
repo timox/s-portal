@@ -26,7 +26,7 @@ RUN set -eux; \
 
 # Autorités emSign (eMudhra) retirées de la confiance du JDK (CVE-2026-91403,
 # 18/11/2026) : le JDK Temurin a son propre magasin, hors du rôle
-# pomeguac_ca_distrust qui traite les hôtes. Retrait de tout alias dont le
+# sportal_ca_distrust qui traite les hôtes. Retrait de tout alias dont le
 # titulaire est emSign/eMudhra, puis contrôle qu'il n'en reste aucun.
 # hadolint ignore=SC2086
 RUN set -eu; \

@@ -5,18 +5,18 @@
 # Lean Guacamole stack for ephemeral bastion (navigateur jetable)
 # - json-auth ONLY (tokens signed by credentials-api on core)
 # - NO PostgreSQL, NO JDBC, NO schema
-# - Deployed on satellite VM .90 (group pomeguac_bastion_guac)
+# - Deployed on satellite VM .90 (group sportal_bastion_guac)
 # - Context /ephnav (distinct from production /guacamole on .86)
 #
 # Usage:
 #   ansible-playbook ansible/deploy-bastion-guac.yml
 #   ansible-playbook ansible/deploy-bastion-guac.yml --limit portal-sat5.example.lan
 #
-# Gated by: pomeguac_deploy_bastion_guac (group_vars or host_vars)
+# Gated by: sportal_deploy_bastion_guac (group_vars or host_vars)
 # =============================================================================
 
 - name: Deploy Guacamole Bastion Ephemeral
-  hosts: pomeguac_bastion_guac
+  hosts: sportal_bastion_guac
   become: false
   tags:
     - bastion_guac
@@ -28,20 +28,20 @@
         - always
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - bastion_guac
         - common
 
-    - role: pomeguac_config
+    - role: sportal_config
       vars:
         # Satellite mode: rsync project + render .env from controleur
-        pomeguac_config_satellite_mode: true
-        pomeguac_config_satellite_limit: "{{ inventory_hostname }}"
+        sportal_config_satellite_mode: true
+        sportal_config_satellite_limit: "{{ inventory_hostname }}"
       tags:
         - bastion_guac
         - config
 
-    - role: pomeguac_bastion_guac
+    - role: sportal_bastion_guac
       tags:
         - bastion_guac

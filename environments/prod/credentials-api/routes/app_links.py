@@ -6,8 +6,8 @@ parmi les objets DÉRIVÉS : une projection qui lit les propriétés d'affichage
 `Application` (`name`, `icon`, `url`, `groups`). Une projection ne possède pas
 d'état propre — elle ne persiste rien, elle n'écrit rien, elle n'a pas de table.
 
-Les `Application` sont déclarées par l'INVENTAIRE (`pomeguac_portal_apps` +
-`pomeguac_access_matrix`) et rendues au déploiement dans le policy-manifest.
+Les `Application` sont déclarées par l'INVENTAIRE (`sportal_portal_apps` +
+`sportal_access_matrix`) et rendues au déploiement dans le policy-manifest.
 Ce qui est au manifeste est publié : l'API ne refiltre pas. Un lien qui ne
 fonctionne pas se corrige dans l'inventaire — le masquer à la lecture ferait
 disparaître le défaut au lieu de le montrer.

@@ -18,7 +18,7 @@
 #   RECORD_PATH      (defaut /data/guacamole/record)
 #   RETENTION_DAYS   (defaut 10)
 #
-# Installation cron (geree par Ansible — pomeguac_guacamole).
+# Installation cron (geree par Ansible — sportal_guacamole).
 # =============================================================================
 
 set -e

@@ -26,11 +26,11 @@ Les pages d'aide sont rattachées à une **vue** (`view_id`). La liste des vues 
 ContentConfig.jsx (administrateur) / HelpPages.jsx (lecture)
     │  /api/applications/portail/content/{view_id}/help-pages[/{slug}]
     ▼
-haproxy — route `portail_content` de pomeguac_api_routes → credentials-api
+haproxy — route `portail_content` de sportal_api_routes → credentials-api
     ▼
 credentials-api/routes/content.py (blueprint content_bp)
     ▼
-pomeguac-postgres, table pomeguac_settings, clé "content:{view_id}" → {"helpPages": [...]}
+sportal-postgres, table sportal_settings, clé "content:{view_id}" → {"helpPages": [...]}
 ```
 
 | Méthode | Route | Qui | Comportement (`content.py`) |
@@ -90,15 +90,15 @@ Deux réserves, tirées du code et **non corrigées ici** :
   vide.
 - `credentials-api` ne publie pas de port sur l'hôte (`credentials-api/docker-compose.yml`,
   pas de bloc `ports:`) : `http://localhost:5000` n'est joignable que depuis le réseau
-  Docker `pomeguac-net`, pas depuis un shell sur la VM.
+  Docker `sportal-net`, pas depuis un shell sur la VM.
 
 Aucun rôle Ansible n'exécute ce seed. L'exécution réelle sur la plate-forme n'est pas
 vérifiable depuis le dépôt ; les pages en service sont celles de la base.
 
 ## Sauvegarde
 
-Les pages vivent dans `pomeguac_settings` ; la sauvegarde de la base du portail est posée par
-`ansible/roles/pomeguac_backup/tasks/portal_db.yml`. Un export ponctuel par l'API
+Les pages vivent dans `sportal_settings` ; la sauvegarde de la base du portail est posée par
+`ansible/roles/sportal_backup/tasks/portal_db.yml`. Un export ponctuel par l'API
 (`GET …/help-pages/{slug}` par page, en administrateur) renvoie `body_md`.
 
 ## Dépannage
@@ -108,7 +108,7 @@ Les pages vivent dans `pomeguac_settings` ; la sauvegarde de la base du portail 
 | « Aucune page d'aide » | Aucune page `enabled` visible pour les groupes de l'utilisateur, ou vue vide | `GET …/help-pages` en administrateur liste tout |
 | 400 `Vue inconnue` | `view_id` hors `VALID_VIEWS` | `content.py:73-80` |
 | 403 sur POST/PUT/DELETE | `X-Forwarded-Groups` sans groupe de `ADMIN_GROUPS` (`PORTAL_ADMIN_GROUP`) | `auth.py:16`, `content.py:166` |
-| 502 `store_unavailable` | base `pomeguac-postgres` injoignable | `content.py:_save` |
+| 502 `store_unavailable` | base `sportal-postgres` injoignable | `content.py:_save` |
 | Page seedée vide | clé `content` au lieu de `body_md` | voir ci-dessus |
 
 ## Sources
@@ -117,4 +117,4 @@ Les pages vivent dans `pomeguac_settings` ; la sauvegarde de la base du portail 
 - `environments/prod/portal/www/HelpPages.jsx`, `ContentConfig.jsx`, `data.js`, `content-keys.js`
 - `environments/prod/portal/scripts/seed-help-pages.py`, `insert-help-pages.sh`, `seed-help-pages-prod.sh`
 - `environments/prod/portal/api-preparation/help-pages-seed.json`
-- `ansible/inventory/group_vars/all/main.yml` (`pomeguac_api_routes`, id `portail_content`)
+- `ansible/inventory/group_vars/all/main.yml` (`sportal_api_routes`, id `portail_content`)

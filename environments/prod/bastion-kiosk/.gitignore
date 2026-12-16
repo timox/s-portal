@@ -1,4 +1,4 @@
-# Fichiers generes par le role Ansible pomeguac_bastion (rendus depuis l'inventaire) :
+# Fichiers generes par le role Ansible sportal_bastion (rendus depuis l'inventaire) :
 #   policies.json  <- n'est PLUS copiee dans l'image (runtime via KIOSK_HOMEPAGE/KIOSK_ALLOWED_DOMAINS)
 #                     conservee ici si generee localement (dev/debug), cf. policies.json.example
 #   targets.json   <- templates/targets.json.j2   (cf. targets.json.example)

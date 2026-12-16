@@ -1,0 +1,73 @@
+---
+# =============================================================================
+# Pre-vol : la VM est-elle PRETE a recevoir l'agent ?
+#
+# Sans ces controles, un prerequis manquant se manifeste par une erreur opaque de
+# docker_compose_v2 (« project_src is not a directory ») qui n'indique ni la cause
+# ni le remede. On verifie donc explicitement, et on echoue en disant quoi faire.
+# Le deploiement pose lui-meme la structure attendue (dossier + compose rendu).
+# Le pre-vol ne verifie donc QUE ce qu'il ne pose pas : le .env (sportal_config),
+# le daemon Docker (sportal_host) et le reseau sportal-net (sportal_common).
+# Il ne modifie rien, donc il vaut aussi en --check : « cette VM est-elle deployable ? »
+#
+# Fonctionne aussi en --check : ces taches ne modifient rien, et c'est precisement
+# la que le pre-vol a de la valeur — il repond « cette VM est-elle deployable ? »
+# sans rien deployer.
+# =============================================================================
+
+- name: agent | Preflight | .env rendered on target
+  ansible.builtin.stat:
+    path: "{{ sportal_agent_env_file }}"
+  register: _agent_pf_env
+  changed_when: false
+  check_mode: false
+
+# Un .env present ne suffit pas : il peut dater d'avant l'introduction de variables
+# indispensables. Sans SPORTAL_IMAGE_TAG, `docker compose` resout l'image en
+# `ghcr.io/.../agent:` et echoue sur « invalid reference format » — message opaque.
+- name: agent | Preflight | .env carries SPORTAL_IMAGE_TAG
+  ansible.builtin.command: "grep -q '^SPORTAL_IMAGE_TAG=.' {{ sportal_agent_env_file }}"
+  register: _agent_pf_tag
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: _agent_pf_env.stat.exists | default(false)
+
+- name: agent | Preflight | Docker daemon answers
+  ansible.builtin.command: docker info --format '{% raw %}{{.ServerVersion}}{% endraw %}'
+  register: _agent_pf_docker
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: agent | Preflight | sportal-net network exists
+  ansible.builtin.command: docker network inspect sportal-net
+  register: _agent_pf_net
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: agent | Preflight | VM is ready to host the agent
+  ansible.builtin.assert:
+    that:
+      - _agent_pf_env.stat.exists | default(false)
+      - _agent_pf_tag.rc | default(1) == 0
+      - _agent_pf_docker.rc == 0
+      - _agent_pf_net.rc == 0
+    fail_msg: >-
+      VM non prete pour l'agent.
+      {% if not (_agent_pf_env.stat.exists | default(false)) %}
+      Le .env n'est pas rendu : {{ sportal_agent_env_file }} absent (role sportal_config).
+      {% endif %}
+      {% if (_agent_pf_env.stat.exists | default(false)) and (_agent_pf_tag.rc | default(1)) != 0 %}
+      Le .env de cette VM est PERIME : SPORTAL_IMAGE_TAG absent. Ce playbook n'a pas
+      tourne depuis l'introduction de la variable. Le rendu du .env (sportal_config)
+      corrige au premier run REEL ; en --check il n'ecrit rien, d'ou cet echec.
+      {% endif %}
+      {% if _agent_pf_docker.rc != 0 %}
+      Docker ne repond pas sur cette VM (role sportal_host).
+      {% endif %}
+      {% if _agent_pf_net.rc != 0 %}
+      Le reseau sportal-net n'existe pas (role sportal_common).
+      {% endif %}
+    success_msg: "VM prete : compose rendu, .env present, Docker et sportal-net disponibles."

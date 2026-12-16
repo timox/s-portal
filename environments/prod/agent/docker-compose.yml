@@ -1,4 +1,4 @@
-# Agent générique pomeguac — MÊME IMAGE SUR TOUTES LES VMs (cœur et satellites).
+# Agent générique sportal — MÊME IMAGE SUR TOUTES LES VMs (cœur et satellites).
 #
 # L'agent ne décide rien : il constate ce que le déploiement a posé sur la VM et
 # déclare les capabilities correspondantes (agent.py) —
@@ -6,8 +6,8 @@
 #   haproxy-runtime          : si le socket stats HAProxy répond
 #   bastion                  : si BASTION_SCRIPT pointe un script exécutable
 #   app:<id>                 : selon APP_PROXY, rendu depuis l'inventaire
-# Ajouter une VM = l'ajouter à un groupe pomeguac_<service> ; api-v2 la découvre
-# via API_V2_AGENTS, dérivé de l'inventaire (pomeguac_config/dot_env.j2).
+# Ajouter une VM = l'ajouter à un groupe sportal_<service> ; api-v2 la découvre
+# via API_V2_AGENTS, dérivé de l'inventaire (sportal_config/dot_env.j2).
 #
 # TOUS les agents sont joignables par l'API, sur /api/vms/{host}/agent/* : api-v2
 # proxifie. Le port 9099 n'a donc pas a etre expose partout.
@@ -22,7 +22,7 @@
 
 services:
   agent:
-    image: ghcr.io/${POMEGUAC_GITHUB_OWNER:?POMEGUAC_GITHUB_OWNER requis}/pomeguac/agent:${POMEGUAC_IMAGE_TAG}
+    image: ghcr.io/${SPORTAL_GITHUB_OWNER:?SPORTAL_GITHUB_OWNER requis}/sportal/agent:${SPORTAL_IMAGE_TAG}
     container_name: agent
     restart: unless-stopped
     environment:
@@ -50,7 +50,7 @@ services:
       # Exception RW : l'agent ECRIT les signets bastion (targets.json) ici.
       - /data/bastion-kiosk:/data/bastion-kiosk:rw
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9099/api/applications/haproxy/api/healthz').status==200 else 1)"]
       interval: 30s
@@ -58,5 +58,5 @@ services:
       retries: 3
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

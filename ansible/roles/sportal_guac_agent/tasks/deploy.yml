@@ -1,0 +1,56 @@
+---
+# =============================================================================
+# Deploy guac-agent
+#
+# Steps:
+# 1. Render guac-agent.py script
+# 2. Render guac-agent.token file
+# 3. Render guac-agent.service systemd unit
+# 4. Enable and start the service
+# =============================================================================
+
+- name: guac-agent | Render guac-agent.py
+  ansible.builtin.template:
+    src: guac-agent.py.j2
+    dest: "{{ sportal_guac_agent_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart guac-agent
+  become: true
+  tags:
+    - guac-agent
+
+- name: guac-agent | Render guac-agent.token (chmod 0600)
+  ansible.builtin.template:
+    src: guac-agent.token.j2
+    dest: "{{ sportal_guac_agent_token_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: restart guac-agent
+  become: true
+  tags:
+    - guac-agent
+
+- name: guac-agent | Render guac-agent.service
+  ansible.builtin.template:
+    src: guac-agent.service.j2
+    dest: /etc/systemd/system/guac-agent.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart guac-agent
+  become: true
+  tags:
+    - guac-agent
+
+- name: guac-agent | Enable and start guac-agent service
+  ansible.builtin.systemd:
+    name: guac-agent
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  tags:
+    - guac-agent

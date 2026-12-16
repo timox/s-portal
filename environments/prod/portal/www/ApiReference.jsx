@@ -1,6 +1,6 @@
 /* API / Endpoints — Swagger UI sur la spec OpenAPI RÉELLE servie à la racine du
    portail (/openapi.yaml = copie de api-preparation/openapi-global.yaml, publiée
-   par pomeguac_config). « Try it out » tape la VRAIE API (même origine, cookie de
+   par sportal_config). « Try it out » tape la VRAIE API (même origine, cookie de
    session transmis via requestInterceptor). Plus de tableau mock. */
 function ApiReference(props) {
   const { Button } = window.PortalAdminDesignSystem_d1545d;

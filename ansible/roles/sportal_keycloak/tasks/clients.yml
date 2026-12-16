@@ -1,0 +1,265 @@
+---
+# =============================================================================
+# Keycloak - Creation / configuration des clients OIDC
+# Remplace : environments/prod/keycloak/scripts/setup-guacamole.sh
+#            environments/prod/keycloak/scripts/setup-linshare.sh
+#            environments/prod/keycloak/scripts/setup-oauth2-proxy.sh
+#            environments/prod/keycloak/scripts/setup-vaultwarden.sh
+#            environments/prod/keycloak/scripts/setup-headscale.sh
+#            environments/prod/keycloak/scripts/setup-syncin.sh
+#            environments/prod/keycloak/scripts/configure-client.sh
+# =============================================================================
+
+- name: "Keycloak clients | Creer ou mettre a jour les clients OIDC"
+  community.general.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+
+    realm: "{{ keycloak_realm_name }}"
+    client_id: "{{ item.client_id }}"
+    name: "{{ item.name | default(item.client_id) }}"
+    description: "{{ item.description | default('') }}"
+    enabled: "{{ item.enabled | default(true) }}"
+    protocol: openid-connect
+
+    # Type d'acces
+    public_client: "{{ item.public_client | default(false) }}"
+    secret: "{{ item.secret | default(omit) }}"
+
+    # Flows
+    standard_flow_enabled: "{{ item.standard_flow_enabled | default(true) }}"
+    implicit_flow_enabled: "{{ item.implicit_flow_enabled | default(false) }}"
+    direct_access_grants_enabled: "{{ item.direct_access_grants_enabled | default(false) }}"
+    service_accounts_enabled: "{{ item.service_accounts_enabled | default(false) }}"
+
+    # Logout — bascule front-channel vs back-channel (defaut KC = back-channel)
+    frontchannel_logout: "{{ item.frontchannel_logout | default(omit) }}"
+
+    # URIs
+    redirect_uris: "{{ item.redirect_uris }}"
+    web_origins: "{{ item.web_origins | default([]) }}"
+
+    # Scopes
+    default_client_scopes: "{{ item.default_client_scopes | default(['web-origins', 'acr', 'profile', 'roles', 'email']) }}"
+
+    # Protocol mappers
+    protocol_mappers: "{{ item.protocol_mappers | default(omit) }}"
+
+    # Attributes (pkce, post.logout.redirect.uris, etc.)
+    attributes: "{{ item.attributes | default(omit) }}"
+
+    state: present
+  loop: "{{ keycloak_clients }}"
+  loop_control:
+    label: "{{ item.client_id }}"
+  register: _keycloak_clients_result
+  tags:
+    - keycloak-clients
+
+# Rôles de client donnés au compte de service d'un client
+# (`service_account_client_roles`) : keycloak_client ne les gère pas.
+- name: "Keycloak clients | Roles des comptes de service"
+  community.general.keycloak_user_rolemapping:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+    realm: "{{ keycloak_realm_name }}"
+    service_account_user_client_id: "{{ item.0.client_id }}"
+    client_id: "{{ item.1.client_id }}"
+    roles: "{{ item.1.roles | map('community.general.dict_kv', 'name') | list }}"
+    state: present
+  loop: "{{ keycloak_clients | selectattr('service_account_client_roles', 'defined') | subelements('service_account_client_roles') }}"
+  loop_control:
+    label: "{{ item.0.client_id }} / {{ item.1.client_id }}"
+  tags:
+    - keycloak-clients
+
+# Clients de services retirés : désactivés, conservés.
+- name: "Keycloak clients | Desactiver les clients des services retires"
+  community.general.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+    realm: "{{ keycloak_realm_name }}"
+    client_id: "{{ item }}"
+    enabled: false
+    state: present
+  loop: "{{ keycloak_clients_retired }}"
+  tags:
+    - keycloak-clients
+
+# keycloak_client ne modifie pas les scopes par défaut d'un client existant
+# (constaté le 2026-11-05 : `basic` ajouté à la liste, module « ok », jeton
+# inchangé). Les clients marqués `sync_default_client_scopes: true` reçoivent
+# donc leur liste par le module dédié, qui l'applique exactement.
+- name: "Keycloak clients | Appliquer les scopes par defaut (clients marques)"
+  community.general.keycloak_clientscope_type:
+    auth_keycloak_url: "{{ keycloak_auth_url }}"
+    auth_realm: master
+    auth_username: "{{ keycloak_admin_user }}"
+    auth_password: "{{ keycloak_admin_password }}"
+    validate_certs: false
+    realm: "{{ keycloak_realm_name }}"
+    client_id: "{{ item.client_id }}"
+    default_clientscopes: "{{ item.default_client_scopes }}"
+  loop: "{{ keycloak_clients | selectattr('sync_default_client_scopes', 'defined') | selectattr('sync_default_client_scopes') | list }}"
+  loop_control:
+    label: "{{ item.client_id }}"
+  tags:
+    - keycloak-clients
+
+# -----------------------------------------------------------------------------
+# Persistance des secrets generes par Keycloak dans secrets.yml
+#
+# Chaque client confidentiel definit `secret_var_name` (nom de la variable
+# sportal correspondante). Apres creation, on extrait le secret retourne par
+# le module et on reinjecte dans inventory/group_vars/secrets.yml, dans un
+# bloc delimite (blockinfile) pour ne pas ecraser les autres secrets.
+# -----------------------------------------------------------------------------
+- name: "Keycloak secrets | Liste des clients confidentiels a recuperer"
+  ansible.builtin.set_fact:
+    _keycloak_confidential_clients: >-
+      {{
+        keycloak_clients
+        | rejectattr('public_client', 'defined')
+        | selectattr('secret_var_name', 'defined')
+        | list
+        +
+        keycloak_clients
+        | selectattr('public_client', 'defined')
+        | rejectattr('public_client', 'equalto', true)
+        | selectattr('secret_var_name', 'defined')
+        | list
+      }}
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Obtenir un token admin Keycloak"
+  ansible.builtin.uri:
+    url: "{{ keycloak_auth_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: admin-cli
+      username: "{{ keycloak_admin_user }}"
+      password: "{{ keycloak_admin_password }}"
+      grant_type: password
+    validate_certs: false
+    status_code: 200
+  register: _keycloak_token
+  no_log: true
+  # Lectures seules : exécutées aussi en --check, sinon les tâches suivantes
+  # n'ont pas de jeton.
+  check_mode: false
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Resoudre l'ID interne de chaque client confidentiel"
+  ansible.builtin.uri:
+    url: "{{ keycloak_auth_url }}/admin/realms/{{ keycloak_realm_name }}/clients?clientId={{ item.client_id }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ _keycloak_token.json.access_token }}"
+    validate_certs: false
+    status_code: 200
+    return_content: true
+  loop: "{{ _keycloak_confidential_clients }}"
+  loop_control:
+    label: "{{ item.client_id }}"
+  register: _keycloak_client_ids
+  check_mode: false
+  # L'élément de boucle porte le secret du client.
+  no_log: true
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Recuperer le secret genere de chaque client"
+  ansible.builtin.uri:
+    url: "{{ keycloak_auth_url }}/admin/realms/{{ keycloak_realm_name }}/clients/{{ item.json[0].id }}/client-secret"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ _keycloak_token.json.access_token }}"
+    validate_certs: false
+    status_code: 200
+    return_content: true
+  loop: "{{ _keycloak_client_ids.results }}"
+  loop_control:
+    label: "{{ item.item.client_id }}"
+  register: _keycloak_client_secrets
+  no_log: true
+  check_mode: false
+  when: item.json | length > 0
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Build secret_var_name -> secret dict"
+  ansible.builtin.set_fact:
+    _keycloak_generated_secrets: >-
+      {{
+        _keycloak_generated_secrets | default({})
+        | combine({item.item.item.secret_var_name: item.json.value})
+      }}
+  loop: "{{ _keycloak_client_secrets.results }}"
+  loop_control:
+    label: "{{ item.item.item.client_id }}"
+  when:
+    - not (item.skipped | default(false))
+    - item.json.value is defined
+    - item.json.value | length > 0
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | S'assurer que inventory/group_vars/secrets.yml existe"
+  ansible.builtin.copy:
+    dest: "{{ sportal_keycloak_secrets_file }}"
+    content: "---\n"
+    force: false
+    mode: "0600"
+  delegate_to: localhost
+  when: _keycloak_generated_secrets is defined
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Upsert les secrets generes dans secrets.yml"
+  ansible.builtin.blockinfile:
+    path: "{{ sportal_keycloak_secrets_file }}"
+    marker: "# {mark} ANSIBLE MANAGED - Keycloak OIDC client secrets (realm {{ keycloak_realm_name }})"
+    block: |
+      {% for var_name, secret in (_keycloak_generated_secrets | default({})).items() %}
+      {{ var_name }}: "{{ secret }}"
+      {% endfor %}
+    mode: "0600"
+  delegate_to: localhost
+  # Le diff afficherait les secrets.
+  diff: false
+  when:
+    - _keycloak_generated_secrets is defined
+    - _keycloak_generated_secrets | length > 0
+  tags:
+    - keycloak-clients
+    - keycloak-secrets
+
+- name: "Keycloak secrets | Recap (nom des vars mises a jour, sans les valeurs)"
+  ansible.builtin.debug:
+    msg: >-
+      Secrets OIDC persistes dans {{ sportal_keycloak_secrets_file }} :
+      {{ (_keycloak_generated_secrets | default({})).keys() | list }}
+  when:
+    - _keycloak_generated_secrets is defined
+    - _keycloak_generated_secrets | length > 0
+  tags:
+    - keycloak-clients
+    - keycloak-secrets

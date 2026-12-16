@@ -30,7 +30,7 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       test: ["CMD", "ls", "/var/run/rsyslogd.pid"]
       interval: 30s
@@ -38,5 +38,5 @@ services:
       retries: 3
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

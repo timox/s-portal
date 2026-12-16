@@ -13,15 +13,15 @@
 
 - name: Check that environments/prod/.env exists
   ansible.builtin.stat:
-    path: "{{ pomeguac_project_dir }}/environments/prod/.env"
-  register: _pomeguac_env_stat
+    path: "{{ sportal_project_dir }}/environments/prod/.env"
+  register: _sportal_env_stat
   tags: always
 
 - name: Fail if .env is missing
   ansible.builtin.fail:
     msg: |
-      Le fichier {{ pomeguac_project_dir }}/environments/prod/.env est absent.
+      Le fichier {{ sportal_project_dir }}/environments/prod/.env est absent.
       Lance d'abord deploy-core.yml (ou site.yml) pour generer la configuration
       avant de deployer un service autonome.
-  when: not _pomeguac_env_stat.stat.exists
+  when: not _sportal_env_stat.stat.exists
   tags: always

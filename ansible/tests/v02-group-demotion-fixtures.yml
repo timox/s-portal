@@ -8,7 +8,7 @@
 # Objectif du test V02 (AUDIT-P0-INITIAL-2026-09.md) : mesurer la fenêtre
 # réelle entre le retrait d'un utilisateur d'un groupe applicatif et la
 # perte effective d'accès, pour une app "enforced: true" côté HAProxy
-# (pomeguac_access_matrix). Cible choisie : Guacamole / GG-USER-GUACAMOLE —
+# (sportal_access_matrix). Cible choisie : Guacamole / GG-USER-GUACAMOLE —
 # seule groupe non-admin, gate HAProxy réelle (403 par requête sur
 # guacamole_authorized), pas de capacité destructive propre (une session
 # Guacamole exige en plus une connexion provisionnée côté PostgreSQL
@@ -38,9 +38,9 @@
     fixtures_state: present
     fixtures_membership: present
 
-    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
-    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
-    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+    fixtures_auth_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ sportal_keycloak_admin_user | default('admin') }}"
 
     fixtures_username: test-groupdemote-v02
     fixtures_password: "{{ lookup('env', 'V02_TEST_PASSWORD') | mandatory }}"
@@ -49,11 +49,11 @@
     - name: Valider que le mot de passe admin Keycloak est disponible
       ansible.builtin.assert:
         that:
-          - pomeguac_keycloak_admin_password is defined
-          - pomeguac_keycloak_admin_password | length > 0
+          - sportal_keycloak_admin_password is defined
+          - sportal_keycloak_admin_password | length > 0
         fail_msg: >
-          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
-          depuis /data/pomeguac/ansible.
+          sportal_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/sportal/ansible.
 
   tasks:
     - name: "V02 fixtures | Compte de test ({{ fixtures_state }}), groupe {{ fixtures_membership }}"
@@ -61,7 +61,7 @@
         auth_keycloak_url: "{{ fixtures_auth_url }}"
         auth_realm: master
         auth_username: "{{ fixtures_admin_user }}"
-        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        auth_password: "{{ sportal_keycloak_admin_password }}"
         validate_certs: false
         connection_timeout: 60
         realm: "{{ fixtures_realm }}"

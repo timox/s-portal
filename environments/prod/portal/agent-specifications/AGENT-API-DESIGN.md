@@ -13,7 +13,7 @@ floues des specs antérieures. Style : assertions factuelles, la maquette reste 
   `front → HAProxy (gate oauth2 + groupe) → api-v2 (traite/agrège) → agents (observé par VM)`.
   `api-v2` n'est NI portal-api (Node, gelé) NI credentials-api : c'est un nouveau service.
 - **D2 — Pas de token.** Auth agent = **allowlist IP** (inventaire) uniquement. Le token de
-  `pomeguac_guac_agent` devient legacy, à retirer. (Confirme S2/S14.)
+  `sportal_guac_agent` devient legacy, à retirer. (Confirme S2/S14.)
 - **D3 — Logs consultés sur le cœur.** rsyslog **agrège tous les logs (satellites + conteneurs)
   sur le cœur** avant Grafana. L'API décrit les **caractéristiques** des logs (quels logs,
   gérés par rsyslog) et les **lit sur le cœur** (`/data/syslog/logs`). **JAMAIS** de collecte
@@ -72,7 +72,7 @@ floues des specs antérieures. Style : assertions factuelles, la maquette reste 
 
 - **P1** — Implémenter l'**agent HAProxy** (socket Runtime, S15-S19) + router `/api/agent/haproxy/*`
   dans HAProxy (généraliser le `stats socket` hors flag test). Valider sur l'instance test.
-- **P2** — Refondre `pomeguac_guac_agent` → **agent générique no-token** (allowlist IP) :
+- **P2** — Refondre `sportal_guac_agent` → **agent générique no-token** (allowlist IP) :
   `/capabilities`, `/properties` (S6-S9), `/check/connectivity`. Test S1-S13 sur 1.86 d'abord.
 - **P3** — Créer **`api-v2`** : agrégateur (`/api/agent/capabilities`, `/api/agent/agents/*`),
   découverte S13b, lecture des **logs du cœur** (D3, `/api/agent/logs/*`).

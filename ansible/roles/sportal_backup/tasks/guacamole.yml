@@ -1,0 +1,59 @@
+---
+# Backup Guacamole — execute LOCALEMENT sur la VM satellite ou tourne le
+# container guacamole-postgres (sportal_guacamole, 1.86).
+
+- name: GUACAMOLE | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/guacamole"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: GUACAMOLE | Copy backup-guacamole.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-guacamole.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-guacamole.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: GUACAMOLE | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-guacamole
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      GUAC_BACKUP_DIR={{ sportal_backup_root_dir }}/guacamole
+      GUAC_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-guacamole.sh
+      >> {{ sportal_backup_log_dir }}/guacamole.log 2>&1
+    minute: "{{ sportal_backup_guacamole_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_guacamole_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_guacamole_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_guacamole_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_guacamole_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_guacamole_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: GUACAMOLE | Run backup now — tags run_backup
+  ansible.builtin.command:
+    argv:
+      - "{{ sportal_backup_scripts_dest }}/backup-guacamole.sh"
+  environment:
+    GUAC_BACKUP_DIR: "{{ sportal_backup_root_dir }}/guacamole"
+    GUAC_RETENTION_DAYS: "{{ sportal_backup_retention }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  register: _sportal_backup_guacamole_result
+  changed_when: _sportal_backup_guacamole_result.rc == 0
+  tags:
+    - run_backup
+    - never

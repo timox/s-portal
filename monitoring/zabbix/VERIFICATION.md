@@ -258,4 +258,4 @@ En cas de problème persistant:
 
 **Version:** 1.0
 **Date:** 2025-11-23
-**Projet:** Pomeguac - Monitoring Internet Connectivity
+**Projet:** Sportal - Monitoring Internet Connectivity

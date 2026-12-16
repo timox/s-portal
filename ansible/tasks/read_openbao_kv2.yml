@@ -5,19 +5,19 @@
 # Entrée : _openbao_kv_path (ex. apps/grist_vlan)
 - name: Ouvrir une session OpenBao (AppRole)
   ansible.builtin.uri:
-    url: "{{ pomeguac_openbao_api_addr }}/v1/auth/approle/login"
+    url: "{{ sportal_openbao_api_addr }}/v1/auth/approle/login"
     method: POST
     body_format: json
     body:
-      role_id: "{{ pomeguac_openbao_approle_role_id }}"
-      secret_id: "{{ pomeguac_openbao_approle_secret_id }}"
+      role_id: "{{ sportal_openbao_approle_role_id }}"
+      secret_id: "{{ sportal_openbao_approle_secret_id }}"
     validate_certs: false
   register: _openbao_login
   no_log: true
 
 - name: "Lire {{ _openbao_kv_path }}"
   ansible.builtin.uri:
-    url: "{{ pomeguac_openbao_api_addr }}/v1/secret/data/{{ _openbao_kv_path }}"
+    url: "{{ sportal_openbao_api_addr }}/v1/secret/data/{{ _openbao_kv_path }}"
     headers:
       X-Vault-Token: "{{ _openbao_login.json.auth.client_token }}"
     validate_certs: false

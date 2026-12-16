@@ -1,0 +1,66 @@
+---
+# =============================================================================
+# sportal_common role defaults
+# =============================================================================
+# This role runs on every host before service roles.
+# It ensures Docker networks exist and the CA bundle is up-to-date.
+#
+# MULTI-VM NOTE:
+#   Docker bridge networks are local to each host. In a multi-VM deployment,
+#   each VM should override sportal_docker_networks to list only the networks
+#   required by the services running on that host.
+#   Inter-VM communication uses physical IPs via sportal_*_backend_host vars.
+#   There is no cross-host Docker networking.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Base data directory (must match sportal_host role)
+# -----------------------------------------------------------------------------
+sportal_data_dir: /data
+
+# -----------------------------------------------------------------------------
+# Docker networks à créer sur cet hôte.
+#
+# Ces noms sont imposés par les docker-compose qui les déclarent en external:true.
+# Ce n'est PAS une stratégie de micro-segmentation — les réseaux Docker ne
+# remplacent pas la segmentation réseau physique (VLANs / firewall).
+#
+# Dette technique : à terme, consolider vers un réseau unique par VM en
+# refactorant les docker-compose. Priorité basse tant que la segmentation
+# VLAN n'est pas en place.
+#
+# Multi-VM : surcharger dans group_vars/<groupe>.yml avec uniquement les
+# réseaux que les docker-compose de ce service référencent.
+# -----------------------------------------------------------------------------
+sportal_docker_networks:
+  - sportal-net
+
+# -----------------------------------------------------------------------------
+# CA bundle paths
+# -----------------------------------------------------------------------------
+sportal_ca_bundle_path: "{{ sportal_data_dir }}/certs/ca-bundle.crt"
+sportal_system_ca_bundle: /etc/ssl/certs/ca-certificates.crt
+sportal_custom_ca_dir: "{{ sportal_data_dir }}/certs/custom-ca"
+
+# Path where the wildcard cert lives (set by sportal_certs role)
+sportal_ca_wildcard_cert_path: >-
+  {{ sportal_data_dir }}/certs/wildcard.{{ sportal_domain }}.crt
+
+# Rejouer le `docker login ghcr.io` meme si une authentification existe deja.
+# Faux par defaut : `reauthorize: true` reecrivait config.json a chaque run et
+# faisait remonter la tache `changed` sur TOUS les playbooks, en permanence.
+# A passer a true apres une rotation du PAT GitHub, sinon les pull echouent en
+# 401 (docker_login ne peut pas comparer le token au hash stocke).
+sportal_ghcr_force_login: false
+
+# -----------------------------------------------------------------------------
+# Purge des images Docker inutilisees (cron hebdomadaire, tous les hotes).
+# `docker image prune -af` ne touche JAMAIS une image referencee par un
+# conteneur (actif ou arrete) -- uniquement les images orphelines. Sans purge,
+# chaque release (11 images taguees vX.Y.Z, jamais ecrasees) s'accumule sans
+# fin : constate le 24/09/2026 sur le coeur, 525/561 images = 19,7 Go
+# recuperables sur 20,8 Go total. GHCR reste la source de verite (pas besoin
+# de garder les anciens tags en local pour un rollback, cf. sportal_release_version).
+sportal_docker_prune_enabled: true
+sportal_docker_prune_retention_hours: 168   # 7 jours de marge avant purge
+sportal_docker_prune_schedule: "17 3 * * 0" # dimanche 3h17

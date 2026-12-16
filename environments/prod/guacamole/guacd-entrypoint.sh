@@ -77,7 +77,7 @@ init_storage_directories() {
     for dir in "${DRIVE_BASE_PATH}" "${RECORD_BASE_PATH}"; do
         # Droits posés à la création seulement. Un dossier existant est monté
         # depuis l'hôte, où Ansible fixe propriétaire et mode (2770, rôle
-        # pomeguac_guacamole) : un chmod ici les écrasait à chaque démarrage.
+        # sportal_guacamole) : un chmod ici les écrasait à chaque démarrage.
         if [ ! -d "${dir}" ]; then
             echo "   Création de ${dir}"
             mkdir -p "${dir}"

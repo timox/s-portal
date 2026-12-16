@@ -1,0 +1,64 @@
+---
+# =============================================================================
+# Déploiement du sas : guacamole-clamav + guacamole-drive-scanner.
+# Le scanner est buildé localement (Dockerfile.drive-scanner) ; clamav est pullé.
+# =============================================================================
+
+- name: Validate drive-scan compose file is present
+  ansible.builtin.stat:
+    path: >-
+      {{ sportal_guacamole_drive_scan_project_dir }}/environments/prod/guacamole/docker-compose.drive-scan.yml
+  register: _drivescan_compose_stat
+  tags:
+    - drive-scan
+
+- name: Fail when drive-scan compose file is missing
+  ansible.builtin.fail:
+    msg: >-
+      docker-compose.drive-scan.yml introuvable. Vérifier que sportal_config a
+      bien synchronisé le projet sur la VM Guacamole.
+  when: not _drivescan_compose_stat.stat.exists
+  tags:
+    - drive-scan
+
+- name: Deploy drive-scan stack via docker compose
+  community.docker.docker_compose_v2:
+    project_src: >-
+      {{ sportal_guacamole_drive_scan_project_dir }}/environments/prod/guacamole
+    project_name: guacamole-drive-scan
+    files:
+      - docker-compose.drive-scan.yml
+    # .env du core (rendu par sportal_config) : fournit ${GUACAMOLE_DB_PASSWORD}
+    # consomme par le scanner pour journaliser dans filetransfer_scan_log.
+    env_files:
+      - "{{ sportal_guacamole_drive_scan_project_dir }}/environments/prod/.env"
+    state: present
+    # Image CI (build.yml) sur sportal_release_version. Aucun build sur la VM.
+    build: never
+    pull: missing
+    recreate: "{{ sportal_guacamole_drive_scan_recreate | default('auto') }}"
+  environment:
+    GUACAMOLE_CLAMAV_VERSION: "{{ sportal_guacamole_clamav_version }}"
+  become: true
+  tags:
+    - drive-scan
+
+- name: Verify scanner container is running
+  community.docker.docker_container_info:
+    name: guacamole-drive-scanner
+  register: _drivescan_info
+  become: true
+  tags:
+    - drive-scan
+
+- name: Assert scanner container is running
+  ansible.builtin.assert:
+    that:
+      - _drivescan_info.exists
+      - _drivescan_info.container.State.Running
+    fail_msg: >-
+      guacamole-drive-scanner n'est pas en cours d'exécution.
+      Voir 'docker logs guacamole-drive-scanner'.
+    success_msg: "Sas antivirus (scanner) en cours d'exécution"
+  tags:
+    - drive-scan

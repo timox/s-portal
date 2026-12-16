@@ -1,5 +1,5 @@
 # Bytecode Python : ne JAMAIS entrer dans le contexte de build (image baked).
-# Le rsync pomeguac_config a delete:false -> des .pyc périmés peuvent traîner
+# Le rsync sportal_config a delete:false -> des .pyc périmés peuvent traîner
 # sur la cible ; les exclure ici garantit que le COPY ne les embarque pas et que
 # la clé de cache BuildKit du COPY ne porte que sur les sources .py.
 __pycache__/

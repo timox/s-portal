@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# oauth2_proxy Role - Default Variables
+# =============================================================================
+# User-configurable defaults (lowest precedence)
+
+# Docker image versions
+oauth2_proxy_image: "quay.io/oauth2-proxy/oauth2-proxy:{{ oauth2_proxy_version }}"
+redis_image: "redis:{{ sportal_redis_version }}"
+
+# Container names
+oauth2_proxy_container_name: oauth2-proxy
+oauth2_proxy_redis_container_name: oauth2-redis
+
+# Ports
+oauth2_proxy_port_http: "{{ sportal_oauth2_proxy_http_port }}"
+oauth2_proxy_port_https: "{{ sportal_oauth2_proxy_https_port }}"
+oauth2_proxy_port_metrics: "{{ sportal_oauth2_proxy_metrics_port }}"
+
+# Paths
+oauth2_proxy_config_dir: "{{ sportal_project_dir }}/environments/prod/oauth2-proxy"
+oauth2_proxy_config_file: "{{ oauth2_proxy_config_dir }}/oauth2-proxy.cfg"
+oauth2_proxy_portal_web_dir: "{{ sportal_project_dir }}/environments/prod/portal/www"
+
+# OAuth2 configuration
+oauth2_proxy_client_id: "{{ sportal_oidc_client_id }}"
+oauth2_proxy_redirect_url: "https://{{ sportal_portal_hostname | default(sportal_domain) }}/oauth2/callback"
+oauth2_proxy_cookie_domains: ".{{ sportal_domain }}"
+oauth2_proxy_cookie_secure: "true"
+oauth2_proxy_whitelist_domains: ".{{ sportal_domain }},{{ sportal_keycloak_issuer | urlsplit('hostname') }}"
+
+# Groupes autorises a s'authentifier sur le portail. Sans ceci, oauth2-proxy
+# valide n'importe quel compte Keycloak du realm portal, meme hors
+# GG-USER-PORTAIL : l'auth-request HAProxy sur host_portal ne verifie que le
+# succes de l'auth, jamais un groupe (contrairement a guacamole/vault/openbao).
+# Source = sportal_access_matrix.portal (source unique de l'acces, cf.
+# ARCHITECTURE Policy dans CLAUDE.md) : pas de liste redondante ici.
+oauth2_proxy_allowed_groups: "{{ sportal_access_matrix.portal.user_groups + sportal_access_matrix.portal.admin_groups }}"
+
+# Docker networks
+oauth2_proxy_networks:
+  - sportal-net
+
+# Logging
+oauth2_proxy_log_driver: json-file
+oauth2_proxy_log_max_size: 10m
+oauth2_proxy_log_max_file: "3"
+
+# Session storage
+oauth2_proxy_session_store_type: redis
+oauth2_proxy_redis_url: "redis://:{{ sportal_redis_password | default('') }}@{{ oauth2_proxy_redis_container_name }}:6379"
+
+# SSL certificates
+oauth2_proxy_ssl_insecure_skip_verify: true
+oauth2_proxy_ssl_cert: "{{ sportal_tls_cert_path }}"
+oauth2_proxy_ssl_key: "{{ sportal_tls_key_path }}"
+
+# Restart policy
+oauth2_proxy_restart_policy: unless-stopped

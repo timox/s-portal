@@ -1,0 +1,9 @@
+---
+# Déploiement sur le CŒUR de l'agent générique (capabilities host/haproxy/bastion)
+# + de l'agrégateur api-v2. Build local des images (bascule test->prod).
+sportal_deploy_agent: true
+# Dossier POSSEDE PAR LE ROLE : le compose y est rendu par Ansible. Ne depend
+# plus du rsync du projet (qui n'est qu'une amorce).
+sportal_agent_compose_dir: "/data/sportal-agent"
+sportal_apiv2_compose_dir: "{{ sportal_project_dir }}/environments/prod/api-v2"
+sportal_agent_env_file: "{{ sportal_project_dir }}/environments/prod/.env"

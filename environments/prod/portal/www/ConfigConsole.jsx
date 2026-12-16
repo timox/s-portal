@@ -401,7 +401,7 @@ function ConfigConsole(props) {
         {!loading && tab === 'security' && (
           <React.Fragment>
             {!manifest && <Banner tone="warning" title="Manifeste indisponible">/api/policy n'a pas répondu (déploiement incomplet ou accès refusé).</Banner>}
-            <Table title="Matrice d'accès par service (pomeguac_access_matrix)" head={['Service', 'Authz HAProxy', 'Groupes utilisateur', 'Groupes admin']}
+            <Table title="Matrice d'accès par service (sportal_access_matrix)" head={['Service', 'Authz HAProxy', 'Groupes utilisateur', 'Groupes admin']}
               rows={matrix} empty="Matrice vide."
               render={s => (
                 <React.Fragment>

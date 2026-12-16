@@ -320,7 +320,7 @@ def search_keycloak_users():
 
 def _compute_portal_access(groups):
     """Croise les groupes d'un utilisateur avec accessMatrix (policy-manifest.json,
-    source pomeguac_access_matrix). Pur diagnostic en lecture : dit ce que les
+    source sportal_access_matrix). Pur diagnostic en lecture : dit ce que les
     groupes ACTUELS donnent comme droit, par application. Ne modifie rien —
     l'affectation reste une decision annuaire (cf CLAUDE.md, Regles de Travail)."""
     manifest, err = _load_manifest()
@@ -349,7 +349,7 @@ def _keycloak_ldap_sync():
 
     Lecture seule cote AD : Keycloak importe les changements DEPUIS l'annuaire,
     rien n'est jamais ecrit dans AD par ce chemin (edit_mode LDAP = READ_ONLY,
-    cf ansible/roles/pomeguac_keycloak/tasks/ldap.yml). Retourne (ok, detail)."""
+    cf ansible/roles/sportal_keycloak/tasks/ldap.yml). Retourne (ok, detail)."""
     token = get_keycloak_service_token()
     if not token:
         return False, 'kc_service_unavailable'

@@ -1,0 +1,25 @@
+---
+# =============================================================================
+# sportal_oidcwarden — task router
+#
+# Deployment is conditional on sportal_deploy_oidcwarden.
+# When false the stack is stopped (containers and data kept).
+# =============================================================================
+
+- name: Stop oidcwarden (sportal_deploy_oidcwarden is false, data kept)
+  ansible.builtin.include_tasks: stop.yml
+  when: not sportal_deploy_oidcwarden | bool
+  tags:
+    - oidcwarden
+
+- name: Create oidcwarden data directory
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_oidcwarden | bool
+  tags:
+    - oidcwarden
+
+- name: Deploy oidcwarden service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_oidcwarden | bool
+  tags:
+    - oidcwarden

@@ -1,0 +1,91 @@
+{
+  "domain": "{{ sportal_domain }}",
+  "version": "{{ sportal_version | default('3.0') }}",
+  "lastUpdate": "{{ build_date }}",
+  "portalUrl": "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}",
+  "portal": {
+    "adminGroup": "{{ sportal_portal_admin_group }}",
+    "userGroup": "{{ sportal_portal_user_group }}",
+    "serverIp": "{{ ansible_default_ipv4.address | default('') }}",
+    "dataDir": "{{ sportal_data_dir | default('/data') }}",
+    "projectDir": "{{ sportal_project_dir | default('/data/sportal') }}"
+  },
+  "keycloak": {
+    "issuer": "{{ sportal_keycloak_issuer }}",
+    "realm": "{{ sportal_keycloak_realm }}",
+    "url": "https://{{ sportal_keycloak_hostname | default('keycloak.' + sportal_domain) }}",
+    "adminUrl": "https://{{ sportal_keycloak_hostname | default('keycloak.' + sportal_domain) }}/admin/{{ sportal_keycloak_realm }}/console/",
+    "accountUrl": "{{ sportal_keycloak_issuer }}/account",
+    "adminUser": "{{ sportal_keycloak_admin | default('admin') }}",
+    "clientId": "{{ sportal_oauth2_proxy_client_id | default('oauth2-proxy') }}",
+    "clients": [
+      {"id": "{{ sportal_oauth2_proxy_client_id | default('oauth2-proxy') }}", "type": "confidential", "purpose": "Portail SSO (auth-request)"}
+{% if sportal_deploy_guacamole | default(false) %},
+      {"id": "{{ sportal_guacamole_oidc_client_id | default('guacamole') }}", "type": "public", "purpose": "Guacamole (implicit flow + PKCE)"}
+{% endif %}
+{% if sportal_deploy_linshare | default(false) %},
+      {"id": "{{ sportal_linshare_oidc_client_id | default('linshare') }}", "type": "confidential", "purpose": "LinShare (PKCE S256)"}
+{% endif %}
+{% if sportal_deploy_pingvin | default(false) %},
+      {"id": "{{ sportal_pingvin_oidc_client_id | default('pingvin-share') }}", "type": "confidential", "purpose": "Pingvin Share (eval/comparaison LinShare)"}
+{% endif %}
+{% if sportal_deploy_oidcwarden | default(false) %},
+      {"id": "{{ sportal_oidcwarden_client_id | default('vaultwarden') }}", "type": "confidential", "purpose": "Vaultwarden"}
+{% endif %}
+{% if sportal_deploy_headscale | default(false) %},
+      {"id": "{{ sportal_headscale_oidc_client_id | default('headscale') }}", "type": "confidential", "purpose": "Headscale VPN (PKCE S256)"}
+{% endif %}
+{% if sportal_deploy_syncin | default(false) %},
+      {"id": "{{ sportal_syncin_oidc_client_id | default('sync-in') }}", "type": "confidential", "purpose": "Sync-in"}
+{% endif %}
+    ]
+  },
+  "oauth2proxy": {
+    "cookieDomain": ".{{ sportal_domain }}",
+    "cookieName": "{{ oauth2_proxy_cookie_name | default('_oauth2_proxy') }}",
+    "cookieExpire": "{{ oauth2_proxy_cookie_expire | default('4h') }}",
+    "cookieRefresh": "{{ oauth2_proxy_cookie_refresh | default('4m') }}",
+    "sessionStore": "{{ oauth2_proxy_session_store_type | default('redis') }}",
+    "scopes": "openid email profile groups"
+  },
+  "satellites": [
+{% set satellite_groups = ['sportal_guacamole', 'sportal_pingvin', 'sportal_oidcwarden', 'sportal_headscale', 'sportal_syncin'] %}
+{% set sat_entries = [] %}
+{% for grp in satellite_groups %}
+{% if groups[grp] is defined %}
+{% for h in groups[grp] %}
+{% set _ = sat_entries.append({'group': grp | replace('sportal_', ''), 'host': h, 'ip': hostvars[h]['ansible_host'] | default('')}) %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for s in sat_entries %}
+    {"role": "{{ s.group }}", "host": "{{ s.host }}", "ip": "{{ s.ip }}"}{% if not loop.last %},{% endif %}
+
+{% endfor %}
+  ],
+  "dockerNetworks": {{ sportal_docker_networks | default(['sportal-net']) | to_json }},
+  "infrastructure": {
+    "services": {
+{% set services = [] %}
+{% set _ = services.append({'key':'portal','url':'https://' + (sportal_portal_hostname | default('portail.' + sportal_domain)) + '/'}) %}
+{% if sportal_deploy_guacamole | default(false) %}{% set _ = services.append({'key':'guacamole','url':'https://' + (sportal_guacamole_hostname | default('guacamole.' + sportal_domain)) + '/guacamole/'}) %}{% endif %}
+{% if sportal_deploy_linshare | default(false) %}{% set _ = services.append({'key':'linshare','url':'https://' + (sportal_linshare_hostname | default('linshare.' + sportal_domain))}) %}{% set _ = services.append({'key':'linshareAdmin','url':'https://' + (sportal_linshare_admin_hostname | default('linshare-admin.' + sportal_domain))}) %}{% endif %}
+{% if sportal_deploy_pingvin | default(false) %}{% set _ = services.append({'key':'pingvin','url':'https://' + (sportal_pingvin_hostname | default('pingvin.' + sportal_domain))}) %}{% endif %}
+{% if sportal_deploy_oidcwarden | default(false) %}{% set _ = services.append({'key':'vaultwarden','url':'https://' + (sportal_oidcwarden_hostname | default('vault.' + sportal_domain))}) %}{% endif %}
+{% if sportal_deploy_openbao | default(false) %}{% set _ = services.append({'key':'openbao','url':'https://' + (sportal_openbao_hostname | default('openbao.' + sportal_domain)) + '/'}) %}{% endif %}
+{% if sportal_deploy_headscale | default(false) %}{% set _ = services.append({'key':'headscale','url':'https://' + (sportal_headscale_hostname | default('tailnet.' + sportal_domain)) + '/'}) %}{% endif %}
+{% if sportal_deploy_syncin | default(false) %}{% set _ = services.append({'key':'syncin','url':'https://' + (sportal_syncin_hostname | default('sync.' + sportal_domain))}) %}{% endif %}
+{% if sportal_deploy_intranet_proxy | default(false) %}{% set _ = services.append({'key':'intranet','url':'https://' + (sportal_intranet_hostname | default('intranet.' + sportal_domain))}) %}{% endif %}
+{% if sportal_deploy_mss | default(false) %}{% set _ = services.append({'key':'mss','url':'https://' + (sportal_portal_hostname | default('portail.' + sportal_domain)) + '/mss/'}) %}{% endif %}
+{% for s in services %}
+      "{{ s.key }}": { "url": "{{ s.url }}", "enabled": "true" }{% if not loop.last %},{% endif %}
+
+{% endfor %}
+    },
+    "dns": {
+      "external": []
+    },
+    "accessMatrix": {{ sportal_access_matrix | default({}) | to_json }}
+  },
+  "vaultwardenEnabled": {{ sportal_deploy_oidcwarden | default(false) | lower }}
+}

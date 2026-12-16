@@ -1,0 +1,50 @@
+# =============================================================================
+# FreeRADIUS + plugin privacyIDEA — point RADIUS (PoC MFA hors du web)
+# =============================================================================
+# RENDU PAR ANSIBLE. Ne pas editer sur la cible : le prochain deploiement
+# ecrase. Source : roles/sportal_freeradius/templates/docker-compose.yml.j2
+#
+# Reseau : bridge sportal-net + ports publies (1812/1813 UDP), PAS
+# network_mode: host — reserve a guacd. NPS/Kemp joignent .84 en IP+port.
+# privacyIDEA est appele EN INTERNE sur sportal-net (rlm_perl.ini pointe sur
+# http://privacyidea:8080/...), pas via le port publie de l'hote.
+# =============================================================================
+
+services:
+  freeradius:
+    image: {{ sportal_freeradius_image }}
+    container_name: freeradius
+    restart: unless-stopped
+    environment:
+      TZ: "{{ sportal_timezone | default('Europe/Paris') }}"
+    ports:
+      - "{{ sportal_freeradius_auth_port }}:1812/udp"
+      - "{{ sportal_freeradius_acct_port }}:1813/udp"
+    volumes:
+      # Fichiers uniques rendus par Ansible, remplacent les defauts de
+      # l'image. Docker cree les repertoires parents manquants cote
+      # conteneur pour un bind-mount de fichier.
+      - {{ sportal_freeradius_config_dir }}/rlm_perl.ini:/etc/privacyidea/rlm_perl.ini:ro
+      - {{ sportal_freeradius_config_dir }}/clients.conf:/etc/freeradius/clients.conf:ro
+    networks:
+      - sportal-net
+    healthcheck:
+      # Verifie la configuration (syntaxe, modules charges), pas le service
+      # UDP en propre : FreeRADIUS n'expose aucun endpoint HTTP a sonder.
+      # Binaire "freeradius", PAS "radiusd" : cette image n'a ni binaire ni
+      # symlink "radiusd" (verifie le 19/09/2026 — `find` ne le trouve nulle
+      # part, `readlink /proc/1/exe` et `/proc/1/cmdline` du PID 1 confirment
+      # "freeradius -f"). "radiusd -C" echouait donc TOUJOURS avec "executable
+      # file not found in $PATH" — pas un souci de PATH, le binaire n'existe
+      # simplement pas sous ce nom ici. Conteneur "unhealthy" en continu depuis
+      # le premier deploiement, jamais un crash (Docker ne redemarre pas sur
+      # healthcheck en echec).
+      test: ["CMD", "freeradius", "-C"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  sportal-net:
+    external: true

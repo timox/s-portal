@@ -22,8 +22,8 @@ function LogsViewer(props) {
        LS_NAMED  des dispositions nommées, rappelables à la demande
      Ne sont mémorisés que les CHOIX (hôte, fichier, filtre, taille, play/pause,
      ordre, nb de colonnes) — jamais les lignes, qui sont retailées à l'ouverture. */
-  const LS_LAST = 'pomeguac-logs-layout-v1';
-  const LS_NAMED = 'pomeguac-logs-layouts-v1';
+  const LS_LAST = 'sportal-logs-layout-v1';
+  const LS_NAMED = 'sportal-logs-layouts-v1';
   const lsRead = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch (e) { return fb; } };
   const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const paneShape = (p) => ({ host: p.host, file: p.file, filter: p.filter || '', wide: !!p.wide, tall: !!p.tall, connected: !!p.connected });

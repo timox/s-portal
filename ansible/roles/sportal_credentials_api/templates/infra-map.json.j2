@@ -1,0 +1,48 @@
+{#
+  Carte d'infrastructure — generee depuis l'INVENTAIRE (principe 0, source unique).
+  Servie par credentials-api sur GET /api/admin/infra (lecture seule, admin).
+  Le cœur (groupe `sportal`) + chaque satellite deploye (un groupe = une VM).
+  IP = hostvars[h].ansible_host. `hasAgent` = un agent host est deploye sur la VM
+  (cœur via sportal_agent, bastion via sportal_bastion, autres satellites via
+  sportal_host_agent). credentials-api en deduit l'URL : cœur = nom docker
+  `agent:9099`, satellites = http://<ip>:9099. `hasAgent:false` -> Grafana/Loki.
+  NE PAS editer le rendu sur la VM : regenere a chaque deploy.
+#}
+{% set vms = [] %}
+{% for h in groups['sportal'] | default([]) %}
+{%   set _ = vms.append({
+       'host': h,
+       'ip': hostvars[h].ansible_host | default(''),
+       'role': 'core',
+       'label': 'Cœur',
+       'services': ['HAProxy', 'oauth2-proxy', 'credentials-api', 'sportal-postgres', 'portal-web', 'agent', 'api-v2', 'rsyslog'],
+       'hasAgent': true
+     }) %}
+{% endfor %}
+{% set sat = [
+  {'group': 'sportal_guacamole', 'label': 'Bastion Guacamole', 'hasAgent': true,
+   'services': ['guacamole-web', 'guacamole-daemon', 'guacamole-postgres', 'ClamAV (airlock drive)', 'agent (bastion)']},
+  {'group': 'sportal_pingvin', 'label': 'Pingvin Share', 'hasAgent': true,
+   'services': ['pingvin-share', 'pingvin-clamav']},
+  {'group': 'sportal_oidcwarden', 'label': 'OIDCWarden (coffre-fort)', 'hasAgent': true,
+   'services': ['oidcwarden']},
+  {'group': 'sportal_headscale', 'label': 'Headscale (VPN mesh)', 'hasAgent': true,
+   'services': ['headscale', 'headplane']},
+  {'group': 'sportal_openbao', 'label': 'OpenBao (secrets)', 'hasAgent': true,
+   'services': ['openbao']},
+  {'group': 'sportal_syncin', 'label': 'Sync-in', 'hasAgent': false,
+   'services': ['sync-in']}
+] %}
+{% for s in sat %}
+{%   for h in groups[s.group] | default([]) %}
+{%     set _ = vms.append({
+         'host': h,
+         'ip': hostvars[h].ansible_host | default(''),
+         'role': 'satellite',
+         'label': s.label,
+         'services': s.services,
+         'hasAgent': s.hasAgent
+       }) %}
+{%   endfor %}
+{% endfor %}
+{{ {'generatedAt': build_date, 'vms': vms} | to_nice_json }}

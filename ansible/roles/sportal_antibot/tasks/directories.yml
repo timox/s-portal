@@ -1,0 +1,43 @@
+---
+# =============================================================================
+# Repertoires de donnees anti-bot sur le coeur — convention sportal_host :
+#   /data/<conteneur>        donnees persistantes
+#   /data/logs/<conteneur>   journaux (crees par sportal_host ; le service
+#                            journalise sur stdout -> relais syslog)
+# Sous-repertoires specifiques (responsabilite de ce role) :
+#   data/  : base SQLite si sportal_antibot_storage == sqlite (uid 1000, node)
+#   redis/ : AOF Redis (uid/gid 999 dans l'image redis)
+# =============================================================================
+
+- name: Create anti-bot base directory
+  ansible.builtin.file:
+    path: "{{ sportal_antibot_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - antibot
+
+- name: Create anti-bot SQLite data directory
+  ansible.builtin.file:
+    path: "{{ sportal_antibot_data_dir }}/data"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+  become: true
+  tags:
+    - antibot
+
+- name: Create anti-bot Redis data directory
+  ansible.builtin.file:
+    path: "{{ sportal_antibot_data_dir }}/redis"
+    state: directory
+    owner: "999"
+    group: "999"
+    mode: "0750"
+  become: true
+  tags:
+    - antibot

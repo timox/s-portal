@@ -1,0 +1,21 @@
+---
+# Certificats de la PKI interne tenus à jour par ACME (défi DNS-01) sur l'hôte,
+# déclarés dans host_vars. Liste vide = rôle sans effet. Une entrée :
+#   - name: monapp                          # /data/acme/<name>, minuteur acme-renew-<name>.timer
+#     domains: [monapp.example.com]           # zones de sportal_dns_update_zones ; le premier nomme les fichiers
+#     cert_dest: /data/monapp/tls/cert.crt
+#     key_dest: /data/monapp/tls/cert.key
+#     owner: root                           # facultatif, défaut root
+#     group: root                           # facultatif, défaut root
+#     reload: docker compose -f ... up -d --force-recreate monapp   # sh -c, seulement si le certificat a changé
+#     on_calendar: "*-*-* 03:30"          # facultatif, défaut daily (+ jusqu'à 1 h aléatoire)
+sportal_acme_client_certs: []
+
+sportal_acme_client_dir: /data/acme
+sportal_acme_client_lego_version: "5.4.1"
+# Somme publiée avec la version (lego_<version>_checksums.txt), archive linux_amd64.
+sportal_acme_client_lego_sha256: "ebb33f1bead5a7c99dd46f1c5734b44cf1eab5b5c12faf397cd14d50a5916419"
+sportal_acme_client_directory: "https://pki.example.com:8200/v1/pki/acme/directory"
+sportal_acme_client_email: "{{ sportal_agent_acme_email }}"
+# lego ne renouvelle que s'il reste moins de N jours (rôle PKI internal : 90 jours).
+sportal_acme_client_renew_days: 30

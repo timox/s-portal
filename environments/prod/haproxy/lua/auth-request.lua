@@ -35,7 +35,7 @@ core.register_action("auth-intercept", { "http-req" }, function(txn, be, path, m
 	auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 end, 6)
 
--- pomeguac : second appel auth-request avec un prefixe de variable distinct
+-- sportal : second appel auth-request avec un prefixe de variable distinct
 -- (txn.antibot_response_successful au lieu de txn.auth_response_successful),
 -- pour pouvoir chainer un deuxieme controle (antibot) avant l'auth-request
 -- oauth2 existant sans que le second appel n'ecrase le resultat du premier.
@@ -130,7 +130,7 @@ end
 -- Special values and behavior:
 -- * method == "*": call the auth service using the same method used by the client.
 -- * hdr_fail == "-": make the Lua script to not terminate the request.
--- var_prefix (pomeguac, optionnel, defaut "auth") : prefixe des variables txn
+-- var_prefix (sportal, optionnel, defaut "auth") : prefixe des variables txn
 -- ecrites (txn.<prefix>_response_successful, txn.<prefix>_response_code,
 -- req.<prefix>_response_header.*) pour pouvoir chainer plusieurs appels
 -- (ex: antibot puis oauth2) sans que l'un n'ecrase le resultat de l'autre.

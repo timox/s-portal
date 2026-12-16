@@ -1,0 +1,109 @@
+---
+# =============================================================================
+# sportal_privacyidea — serveur de seconds facteurs (PoC MFA hors du web)
+# =============================================================================
+# Valide les codes TOTP presentes par RADIUS, pour ce qui n'ouvre pas de
+# navigateur : passerelle RDS via NPS, VPN FortiGate. Keycloak reste l'IdP et
+# valide le MEME facteur dans le flux navigateur — un seul secret, deux
+# validateurs. Conception : docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md
+#
+# Activation : sportal_deploy_privacyidea (false par defaut).
+# =============================================================================
+
+sportal_privacyidea_project_dir: "{{ sportal_project_dir }}"
+
+# -----------------------------------------------------------------------------
+# Amont epingle
+# -----------------------------------------------------------------------------
+# Le deploiement Docker de privacyIDEA n'est PAS PUBLIE : les versions v3.13.x
+# ne portent qu'un squelette de cinq fichiers, dont l'entrypoint se resume a
+# lancer gunicorn avec un TODO. La pile complete (pi-init, pi-cron, huit
+# secrets, canari d'enckey) vit sur master ; la premiere version taguee qui la
+# porte est la preversion v3.14dev4 (commit 3e75067e, 22/09/2026). On epingle ce
+# TAG — master est une cible mouvante. Le jour ou v3.14 sort, epingler le tag
+# stable. Meme valeur que UPSTREAM_REF dans .github/workflows/release.yml.
+sportal_privacyidea_upstream_repo: https://github.com/privacyidea/privacyidea
+sportal_privacyidea_upstream_ref: v3.14dev4
+sportal_privacyidea_upstream_date: "2026-09-22"
+
+# -----------------------------------------------------------------------------
+# Images — construites par la CI, jamais tirees d'un tiers
+# -----------------------------------------------------------------------------
+# privacyIDEA ne publie aucune image utilisable : l'officielle
+# (privacyidea/otpserver) n'a pas bouge depuis le 11/10/2015. La seule image
+# vivante du marche est un projet personnel, hors NetKnights. On construit donc
+# depuis la source amont, dans la CI, comme les onze autres images du projet.
+sportal_privacyidea_image: "ghcr.io/{{ sportal_github_owner }}/sportal/privacyidea:{{ sportal_release_version }}"
+# MariaDB : version reprise de l'amont, epinglee. Pas de `latest`.
+sportal_privacyidea_db_image: "mariadb:10.6"
+
+# -----------------------------------------------------------------------------
+# Stockage — convention sportal : /data/<application>/<image>
+# -----------------------------------------------------------------------------
+sportal_privacyidea_data_dir: /data/privacyidea
+sportal_privacyidea_secrets_dir: /data/privacyidea/privacyidea/secrets
+
+# -----------------------------------------------------------------------------
+# Service
+# -----------------------------------------------------------------------------
+# Port d'ecoute sur l'hote, joint par HAProxy depuis .85 (backend bk_privacyidea).
+sportal_privacyidea_port: 8083
+sportal_privacyidea_workers: 4
+# Nom du compte administrateur amorce par pi-init. Son mot de passe est engendre
+# dans le coffre (bootstrap_admin_password) et doit etre change a la premiere
+# connexion.
+sportal_privacyidea_bootstrap_admin: admin
+
+# -----------------------------------------------------------------------------
+# Coffre — source unique des secrets
+# -----------------------------------------------------------------------------
+# Les huit secrets sont engendres UNE FOIS dans OpenBao puis materialises en
+# fichiers sur la cible (les secrets Docker sont des fichiers). Rien dans
+# secrets.yml, rien dans .generated_secrets.
+sportal_privacyidea_openbao_addr: "{{ sportal_openbao_api_addr }}"
+sportal_privacyidea_openbao_path: apps/privacyidea
+
+# -----------------------------------------------------------------------------
+# Resolveur LDAP (AD) — RECONSTITUE depuis l'etat reel de .84 (releve le
+# 28/09/2026 par l'API, cf. scratchpad/pi-backup/resolvers-realms-2026-09-28.json
+# AVANT toute modification). Ne PAS inventer de nom/valeur : ce qui suit
+# reproduit exactement ce qui existe, pour rendre Ansible idempotent dessus,
+# pas pour creer un nouvel objet.
+#
+# Fait mesure important : KCResolv (keycloakresolver) EXISTE mais n'est
+# assigne a AUCUN realm (ni "owa" ni "portal") — les deux realms utilisent
+# DEJA le resolveur LDAP direct. KCResolv reste hors Ansible (cree a la main,
+# non touche ici, non assigne).
+#
+# "node" dans le JSON de /realm/ n'est PAS un cluster multi-instance —
+# confirme par le responsable (28/09/2026) : artefact d'affichage de
+# privacyIDEA, une seule instance tourne sur .84.
+#
+# Compte de service : `keycloack-read-ad-user`, deja lecture seule sur l'AD
+# (fedration Keycloak `ldapportal`), reutilise ici (decision du responsable,
+# pas de compte dedie). Mot de passe : PAS de defaut ici, fourni une seule
+# fois via `sportal_privacyidea_ldap_bind_password` en extra-var au premier
+# run, puis engendre dans le coffre (cle `ldap_bind_password` du meme document
+# `sportal_privacyidea_openbao_path`) — jamais commite.
+# -----------------------------------------------------------------------------
+sportal_privacyidea_ldap_resolver_name: ADldapuser
+sportal_privacyidea_ldap_uri: "ldap://dc.example.lan:389"
+sportal_privacyidea_ldap_base_dn: "DC=example,DC=lan"
+sportal_privacyidea_ldap_bind_dn: "CN=svc-privacyidea,OU=Services,DC=example,DC=lan"
+sportal_privacyidea_ldap_search_filter: "(sAMAccountName=*)(objectCategory=person)"
+# sportal_privacyidea_ldap_bind_password: fourni en -e, jamais de defaut
+
+# Realms rattaches au resolveur ci-dessus. "owa" (minuscule — c'est le nom
+# reel sur .84 ; une valeur "OWA" majuscule creerait un DOUBLON, privacyIDEA
+# etant sensible a la casse sur le nom de realm) sert RADIUS (NPS, Kemp ESP,
+# OWA). "portal" (realm par defaut, id=2) sert deja le flow Keycloak — il
+# utilise CE MEME resolveur LDAP, pas KCResolv. FreeRADIUS (role
+# sportal_freeradius) consomme "owa" via REALM= dans rlm_perl.ini.j2 — cf.
+# sportal_freeradius_privacyidea_realm, meme valeur.
+sportal_privacyidea_radius_realm: owa
+sportal_privacyidea_portal_realm: portal
+
+# -----------------------------------------------------------------------------
+# Recreation des conteneurs (auto | always)
+# -----------------------------------------------------------------------------
+sportal_privacyidea_recreate: auto

@@ -11,7 +11,7 @@
 #
 # Cible retenue pour le test : PharmSap (proxysite), groupe réel
 # GG-USER-PORTAIL-PHARMSAP (déjà déclaré dans
-# roles/pomeguac_keycloak/defaults/configure.yml).
+# roles/sportal_keycloak/defaults/configure.yml).
 #
 # Comptes créés (state=present) :
 #   - test-exact          -> membre de GG-USER-PORTAIL-PHARMSAP (groupe exact)
@@ -54,9 +54,9 @@
   vars:
     fixtures_state: present   # present (creation) ou absent (nettoyage post-test)
 
-    fixtures_auth_url: "{{ pomeguac_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
-    fixtures_realm: "{{ pomeguac_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
-    fixtures_admin_user: "{{ pomeguac_keycloak_admin_user | default('admin') }}"
+    fixtures_auth_url: "{{ sportal_keycloak_issuer | regex_replace('/realms/.*$', '') }}"
+    fixtures_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
+    fixtures_admin_user: "{{ sportal_keycloak_admin_user | default('admin') }}"
 
     fixtures_overlap_group: GG-USER-PORTAIL-PHARMSAP-LECTURE
     fixtures_target_group: GG-USER-PORTAIL-PHARMSAP   # groupe reel, venu de l'AD — jamais supprime ici
@@ -85,11 +85,11 @@
     - name: Valider que le mot de passe admin Keycloak est disponible
       ansible.builtin.assert:
         that:
-          - pomeguac_keycloak_admin_password is defined
-          - pomeguac_keycloak_admin_password | length > 0
+          - sportal_keycloak_admin_password is defined
+          - sportal_keycloak_admin_password | length > 0
         fail_msg: >
-          pomeguac_keycloak_admin_password absent de secrets.yml — lancer
-          depuis /data/pomeguac/ansible (ansible.cfg y pointe vers
+          sportal_keycloak_admin_password absent de secrets.yml — lancer
+          depuis /data/sportal/ansible (ansible.cfg y pointe vers
           inventory/hosts.yml).
 
   tasks:
@@ -98,7 +98,7 @@
         auth_keycloak_url: "{{ fixtures_auth_url }}"
         auth_realm: master
         auth_username: "{{ fixtures_admin_user }}"
-        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        auth_password: "{{ sportal_keycloak_admin_password }}"
         validate_certs: false
         realm: "{{ fixtures_realm }}"
         name: "{{ fixtures_overlap_group }}"
@@ -111,7 +111,7 @@
         auth_keycloak_url: "{{ fixtures_auth_url }}"
         auth_realm: master
         auth_username: "{{ fixtures_admin_user }}"
-        auth_password: "{{ pomeguac_keycloak_admin_password }}"
+        auth_password: "{{ sportal_keycloak_admin_password }}"
         validate_certs: false
         realm: "{{ fixtures_realm }}"
         username: "{{ item.username }}"
@@ -135,7 +135,7 @@
         body:
           client_id: admin-cli
           username: "{{ fixtures_admin_user }}"
-          password: "{{ pomeguac_keycloak_admin_password }}"
+          password: "{{ sportal_keycloak_admin_password }}"
           grant_type: password
         return_content: true
       register: fixtures_token

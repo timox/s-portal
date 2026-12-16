@@ -4,7 +4,7 @@
 # =============================================================================
 #
 # Playbook AUTONOME : deploie Filestash (acces web aux fichiers, plugin de session
-# du projet) sur la VM satellite du groupe pomeguac_filestash, sans toucher au core.
+# du projet) sur la VM satellite du groupe sportal_filestash, sans toucher au core.
 #
 # Prerequis :
 #   - deploy-core.yml a ete execute au moins une fois (genere le .env)
@@ -14,8 +14,8 @@
 # Essai en local, sans CI : l'image est construite sur le controleur et chargee sur
 # la cible, puis le tag local est passe en extra var (un essai, jamais l'inventaire) :
 #   docker save <tag-local> | ssh <cible> docker load
-#   ansible-playbook deploy-filestash.yml -e pomeguac_filestash_image=<tag-local>
-# Sans l'extra var : l'image de la release (ghcr.io/<owner>/pomeguac/filestash:<tag>).
+#   ansible-playbook deploy-filestash.yml -e sportal_filestash_image=<tag-local>
+# Sans l'extra var : l'image de la release (ghcr.io/<owner>/sportal/filestash:<tag>).
 #
 # Usage :
 #   ansible-playbook deploy-filestash.yml --check --diff
@@ -23,31 +23,31 @@
 # =============================================================================
 
 - name: Deploy Filestash
-  hosts: pomeguac_filestash
+  hosts: sportal_filestash
   become: true
   gather_facts: false
 
   vars:
-    # pomeguac_deploy_filestash vient de l'inventaire : false = stack arretee.
-    # Cible un satellite : pomeguac_config ne deploie JAMAIS credentials-api ici.
-    pomeguac_config_satellite_mode: true
+    # sportal_deploy_filestash vient de l'inventaire : false = stack arretee.
+    # Cible un satellite : sportal_config ne deploie JAMAIS credentials-api ici.
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (controleur = source unique de verite) vers la cible.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_filestash
+    - role: sportal_filestash
       tags:
         - filestash
         - deploy

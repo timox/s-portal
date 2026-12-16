@@ -1,0 +1,53 @@
+---
+# Backup Akvorado — execute LOCALEMENT sur 1.89.
+#
+# Perimetre : la CONFIGURATION seule (config/*.yaml, docker-compose.yml,
+# scripts, et console.sqlite qui porte les filtres enregistres par les
+# utilisateurs — la seule donnee de cette VM qui n'existe nulle part ailleurs).
+#
+# Les flux ClickHouse ne sont PAS sauvegardes : donnee d'observation
+# volumineuse, a duree de vie bornee par les TTL, et qu'une restauration ne
+# rendrait pas de toute facon (les flux perdus pendant une panne le restent).
+# Dimensionnement et purge : docs/01-guide-admin/AKVORADO-EXPLOITATION.md
+
+- name: AKVORADO | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/akvorado"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: AKVORADO | Copy backup-akvorado.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-akvorado.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-akvorado.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: AKVORADO | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-akvorado
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      AKVORADO_BACKUP_DIR={{ sportal_backup_root_dir }}/akvorado
+      AKVORADO_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-akvorado.sh
+      >> {{ sportal_backup_log_dir }}/akvorado.log 2>&1
+    minute: "{{ sportal_backup_akvorado_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_akvorado_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_akvorado_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_akvorado_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_akvorado_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_akvorado_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup

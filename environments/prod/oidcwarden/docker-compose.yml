@@ -27,7 +27,7 @@ services:
     ports:
       - "${VAULTWARDEN_PORT:-8222}:80"
     volumes:
-      # Bind mount conforme convention pomeguac /data/<service> : coffre persistant
+      # Bind mount conforme convention sportal /data/<service> : coffre persistant
       # (cf feedback_volumes_nomenclature). Recovery 2026-07-24 : le conteneur
       # tournait encore sur le volume Docker named ORPHELIN vaultwarden-data (base
       # du 1er mai, SANS l'org) ; les donnees reelles ont ete consolidees ici.
@@ -144,7 +144,7 @@ services:
       # SMTP_FROM_NAME: "OIDCWarden"
 
     networks:
-      - pomeguac-net
+      - sportal-net
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80/alive"]
       interval: 30s
@@ -160,5 +160,5 @@ services:
     #     max-file: "3"
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

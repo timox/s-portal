@@ -33,7 +33,7 @@ RUN make init && \
 FROM debian:trixie-slim
 # Identifiant dedie de l'utilisateur du conteneur, hors des comptes de login de l'hote (le 1000 par
 # defaut de useradd est celui du compte 'example'). Hors de la plage 64200 de guacd. Meme valeur que
-# pomeguac_filestash_uid / _gid (roles/pomeguac_filestash/defaults/main.yml) : les deux bougent ensemble.
+# sportal_filestash_uid / _gid (roles/sportal_filestash/defaults/main.yml) : les deux bougent ensemble.
 ARG FILESTASH_UID=1100
 WORKDIR /app/
 COPY --from=builder /home/filestash/dist/ .

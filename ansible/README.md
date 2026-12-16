@@ -1,4 +1,4 @@
-# Ansible — pomeguac
+# Ansible — sportal
 
 Automatisation Ansible du portail sécurisé. **Seul point d'entrée maintenu**
 pour le déploiement et la gestion du cycle de vie.
@@ -63,17 +63,17 @@ Au minimum :
 
 ```yaml
 # TLS
-pomeguac_tls_cert_src_path: "/data/certs/wildcard.example.com.crt"
-pomeguac_tls_key_src_path:  "/data/certs/wildcard.example.com.key"
+sportal_tls_cert_src_path: "/data/certs/wildcard.example.com.crt"
+sportal_tls_key_src_path:  "/data/certs/wildcard.example.com.key"
 
 # OIDC client secrets (récupérés dans Keycloak admin UI)
-pomeguac_oidc_client_secret: "..."                # oauth2-proxy
-pomeguac_oidcwarden_client_secret: "..."
+sportal_oidc_client_secret: "..."                # oauth2-proxy
+sportal_oidcwarden_client_secret: "..."
 ```
 
 Les secrets opérationnels (cookie, redis, db passwords, encryption keys) sont
-**auto-générés** par `pomeguac_config` au premier run et persistés dans
-`/data/pomeguac/environments/prod/.generated_secrets` sur le core. Les
+**auto-générés** par `sportal_config` au premier run et persistés dans
+`/data/sportal/environments/prod/.generated_secrets` sur le core. Les
 satellites les consomment via `slurp + delegate_to` (cf. `satellite.yml`).
 
 ### 2. Variables non-sensibles
@@ -85,11 +85,11 @@ vim inventory/group_vars/all/main.yml
 À minima :
 
 ```yaml
-pomeguac_domain: votre-domaine.com
-pomeguac_keycloak_issuer: "https://kc.votre-domaine.com/realms/portal"
+sportal_domain: votre-domaine.com
+sportal_keycloak_issuer: "https://kc.votre-domaine.com/realms/portal"
 
 # Activer les services optionnels
-pomeguac_deploy_guacamole: true
+sportal_deploy_guacamole: true
 ```
 
 ### 3. Inventaire
@@ -98,7 +98,7 @@ pomeguac_deploy_guacamole: true
 # inventory/hosts.yml
 all:
   children:
-    pomeguac:
+    sportal:
       hosts:
         portal-core.example.lan:
           ansible_host: 192.0.2.10
@@ -117,30 +117,30 @@ group_vars et host_vars.
 
 ## Inventaire
 
-### Méta-groupe `pomeguac_satellites`
+### Méta-groupe `sportal_satellites`
 
 Toutes les VMs satellites héritent des overrides de
-`inventory/group_vars/pomeguac_satellites.yml` (`pomeguac_deploy_syslog: false`,
-`pomeguac_is_core: false`). Le Docker `log-driver=syslog` vers le core n'y est
+`inventory/group_vars/sportal_satellites.yml` (`sportal_deploy_syslog: false`,
+`sportal_is_core: false`). Le Docker `log-driver=syslog` vers le core n'y est
 plus : il a été rapatrié dans `group_vars/all/main.yml` (commit `37e30b40`).
 Le meta-groupe est défini dans `inventory/hosts.yml` :
 
 ```yaml
-pomeguac_satellites:
+sportal_satellites:
   children:
-    pomeguac_pingvin:
-    pomeguac_oidcwarden:
-    pomeguac_guacamole:
-    pomeguac_openbao:
-    pomeguac_bastion_guac:
-    pomeguac_etherpad:
+    sportal_pingvin:
+    sportal_oidcwarden:
+    sportal_guacamole:
+    sportal_openbao:
+    sportal_bastion_guac:
+    sportal_etherpad:
 ```
 
 ### Conditions pour activer un satellite
 
 | Condition | Où elle vit réellement | Effet |
 |-----------|------------------------|-------|
-| IP renseignée | `hosts.yml` (groupe `pomeguac_<service>`) | Ansible sait où se connecter |
+| IP renseignée | `hosts.yml` (groupe `sportal_<service>`) | Ansible sait où se connecter |
 
 Détail par groupe : [`inventory/README.md`](inventory/README.md).
 
@@ -165,15 +165,15 @@ Détails et options dans [`PLAYBOOKS.md`](PLAYBOOKS.md).
 | `deploy-guacamole-drive-scan.yml` | Sas antivirus du drive Guacamole (`.86`) |
 | `deploy-guac-agent.yml` | Agent des drives RDP sur la VM Guacamole (`.86`) |
 | `deploy-fileshare.yml` | Partage Samba du drive (serveur `.86`, montage CIFS sur `.90`) |
-| `deploy-bastion.yml` | Navigateur confiné : spawner kiosk (`pomeguac_bastion`) |
+| `deploy-bastion.yml` | Navigateur confiné : spawner kiosk (`sportal_bastion`) |
 | `deploy-bastion-guac.yml` | Guacamole dédié au navigateur confiné (`.90`, contexte `/ephnav`) |
-| `deploy-host-agents.yml` | Agent unifié (conteneur `pomeguac_agent`) sur tous les satellites |
+| `deploy-host-agents.yml` | Agent unifié (conteneur `sportal_agent`) sur tous les satellites |
 | `deploy-openbao.yml` | OpenBao autonome (`.84`) |
 | `deploy-privacyidea.yml` | privacyIDEA autonome (`.84`) |
 | `deploy-freeradius.yml` | FreeRADIUS + plugin privacyIDEA (`.84`) |
 | `deploy-pingvin.yml` | Pingvin Share autonome (`.87`) |
-| `deploy-etherpad.yml` | Etherpad autonome (groupe `pomeguac_etherpad`) |
-| `deploy-antibot.yml` | Anti-bot (cœur, interne à `pomeguac-net`, sans route HAProxy) |
+| `deploy-etherpad.yml` | Etherpad autonome (groupe `sportal_etherpad`) |
+| `deploy-antibot.yml` | Anti-bot (cœur, interne à `sportal-net`, sans route HAProxy) |
 | `deploy.yml` | Alias de `deploy-core.yml` (compatibilité anciens templates AWX) |
 | `verify-haproxy-dataplane.yml` | Pilote Data Plane API : vérification locale sur le contrôleur, ne touche aucune VM |
 | `configure-keycloak.yml` | Realm + clients OIDC Keycloak via API |
@@ -184,71 +184,71 @@ Détails et options dans [`PLAYBOOKS.md`](PLAYBOOKS.md).
 
 ## Index des rôles
 
-Les 40 rôles du dépôt, par domaine. `pomeguac_portal_api` a été retiré de cet
-index (le rôle n'existe plus sur le disque — absorbé par `pomeguac_credentials_api`,
+Les 40 rôles du dépôt, par domaine. `sportal_portal_api` a été retiré de cet
+index (le rôle n'existe plus sur le disque — absorbé par `sportal_credentials_api`,
 cf. `CLAUDE.md` § « portal-api absorbé »).
 
 **Cœur** (`10.0.1.85`, déployés par `deploy-core.yml`) :
 
 | Rôle | Doc | Fonction |
 |------|-----|----------|
-| `pomeguac_host` | [README](roles/pomeguac_host/README.md) | Provisionnement OS, paquets, Docker, sysctl, ulimits, `/data` |
-| `pomeguac_certs` | [README](roles/pomeguac_certs/README.md) | Déploiement cert TLS wildcard + CA custom |
-| `pomeguac_common` | [README](roles/pomeguac_common/README.md) | Réseau Docker `pomeguac-net`, CA bundle |
-| `pomeguac_config` | [README](roles/pomeguac_config/README.md) | Checkout git, génération `.env`, secrets auto-générés |
-| `pomeguac_haproxy` | [README](roles/pomeguac_haproxy/README.md) | Reverse proxy TLS + Lua auth-request |
-| `pomeguac_oauth2_proxy` | [README](roles/pomeguac_oauth2_proxy/README.md) | Auth OIDC + Redis session storage |
-| `pomeguac_portal_db` | [README](roles/pomeguac_portal_db/README.md) | Base Postgres dédiée au portail (`pomeguac-postgres`), découplée de la base Guacamole |
-| `pomeguac_credentials_api` | [README](roles/pomeguac_credentials_api/README.md) | API credentials RDP chiffrés, catalogue, connexions — a absorbé `portal-api` |
-| `pomeguac_agent` | [README](roles/pomeguac_agent/README.md) | Agent unifié (même image sur toutes les VMs) + agrégateur `api-v2` (cœur seul) |
+| `sportal_host` | [README](roles/sportal_host/README.md) | Provisionnement OS, paquets, Docker, sysctl, ulimits, `/data` |
+| `sportal_certs` | [README](roles/sportal_certs/README.md) | Déploiement cert TLS wildcard + CA custom |
+| `sportal_common` | [README](roles/sportal_common/README.md) | Réseau Docker `sportal-net`, CA bundle |
+| `sportal_config` | [README](roles/sportal_config/README.md) | Checkout git, génération `.env`, secrets auto-générés |
+| `sportal_haproxy` | [README](roles/sportal_haproxy/README.md) | Reverse proxy TLS + Lua auth-request |
+| `sportal_oauth2_proxy` | [README](roles/sportal_oauth2_proxy/README.md) | Auth OIDC + Redis session storage |
+| `sportal_portal_db` | [README](roles/sportal_portal_db/README.md) | Base Postgres dédiée au portail (`sportal-postgres`), découplée de la base Guacamole |
+| `sportal_credentials_api` | [README](roles/sportal_credentials_api/README.md) | API credentials RDP chiffrés, catalogue, connexions — a absorbé `portal-api` |
+| `sportal_agent` | [README](roles/sportal_agent/README.md) | Agent unifié (même image sur toutes les VMs) + agrégateur `api-v2` (cœur seul) |
 
 **Guacamole et ses extensions :**
 
 | Rôle | Doc | Fonction |
 |------|-----|----------|
-| `pomeguac_guacamole` | [README](roles/pomeguac_guacamole/README.md) | Bastion RDP/SSH/VNC + scripts mgmt |
-| `pomeguac_guacamole_drive_scan` | [README](roles/pomeguac_guacamole_drive_scan/README.md) | Sas antivirus temps réel du drive Guacamole (`.86`) |
-| `pomeguac_guacamole_filetransfer_ext` | [README](roles/pomeguac_guacamole_filetransfer_ext/README.md) | Extension Secure File Transfer |
-| `pomeguac_guacamole_logout_redirect_ext` | [README](roles/pomeguac_guacamole_logout_redirect_ext/README.md) | Extension redirect logout vers portail |
-| `pomeguac_guac_agent` | [README](roles/pomeguac_guac_agent/README.md) | Service HTTP léger (`.86`, port 9098) : introspection/purge des drives RDP |
+| `sportal_guacamole` | [README](roles/sportal_guacamole/README.md) | Bastion RDP/SSH/VNC + scripts mgmt |
+| `sportal_guacamole_drive_scan` | [README](roles/sportal_guacamole_drive_scan/README.md) | Sas antivirus temps réel du drive Guacamole (`.86`) |
+| `sportal_guacamole_filetransfer_ext` | [README](roles/sportal_guacamole_filetransfer_ext/README.md) | Extension Secure File Transfer |
+| `sportal_guacamole_logout_redirect_ext` | [README](roles/sportal_guacamole_logout_redirect_ext/README.md) | Extension redirect logout vers portail |
+| `sportal_guac_agent` | [README](roles/sportal_guac_agent/README.md) | Service HTTP léger (`.86`, port 9098) : introspection/purge des drives RDP |
 
 **Navigateur confiné (bastion) :**
 
 | Rôle | Doc | Fonction |
 |------|-----|----------|
-| `pomeguac_bastion` | [README](roles/pomeguac_bastion/README.md) | Conteneurs xrdp jetables, créés/détruits par session |
-| `pomeguac_bastion_guac` | [README](roles/pomeguac_bastion_guac/README.md) | Stack Guacamole allégée dédiée au nœud bastion (`.90`, json-auth, `/ephnav`) |
-| `pomeguac_host_agent` | [README](roles/pomeguac_host_agent/README.md) | **Rôle mort** : agent host en service systemd, remplacé par le conteneur `pomeguac_agent` (commit `92cd6859`, 09/07/2026) ; aucun playbook ne l'inclut, suppression proposée |
+| `sportal_bastion` | [README](roles/sportal_bastion/README.md) | Conteneurs xrdp jetables, créés/détruits par session |
+| `sportal_bastion_guac` | [README](roles/sportal_bastion_guac/README.md) | Stack Guacamole allégée dédiée au nœud bastion (`.90`, json-auth, `/ephnav`) |
+| `sportal_host_agent` | [README](roles/sportal_host_agent/README.md) | **Rôle mort** : agent host en service systemd, remplacé par le conteneur `sportal_agent` (commit `92cd6859`, 09/07/2026) ; aucun playbook ne l'inclut, suppression proposée |
 
 **Applications optionnelles (satellites) :**
 
 | Rôle | Doc | Fonction |
 |------|-----|----------|
-| `pomeguac_oidcwarden` | [README](roles/pomeguac_oidcwarden/README.md) | Coffre-fort OIDCWarden |
-| `pomeguac_etherpad` | [README](roles/pomeguac_etherpad/README.md) | Édition collaborative de texte (OIDC natif) |
-| `pomeguac_fileshare` | [README](roles/pomeguac_fileshare/README.md) | Rôle serveur/client Samba selon la VM |
-| `pomeguac_openbao` | [README](roles/pomeguac_openbao/README.md) | Coffre secrets/PKI, VM dédiée `.84` |
-| `pomeguac_privacyidea` | [README](roles/pomeguac_privacyidea/README.md) | Serveur de seconds facteurs (TOTP via RADIUS), co-localisé OpenBao `.84` |
-| `pomeguac_freeradius` | [README](roles/pomeguac_freeradius/README.md) | FreeRADIUS + plugin privacyIDEA, `.84` |
-| `pomeguac_intranet_proxy` | [README](roles/pomeguac_intranet_proxy/README.md) | Proxysites OpenResty (intranet **désactivé**, PharmSap et CRPlus actifs) |
+| `sportal_oidcwarden` | [README](roles/sportal_oidcwarden/README.md) | Coffre-fort OIDCWarden |
+| `sportal_etherpad` | [README](roles/sportal_etherpad/README.md) | Édition collaborative de texte (OIDC natif) |
+| `sportal_fileshare` | [README](roles/sportal_fileshare/README.md) | Rôle serveur/client Samba selon la VM |
+| `sportal_openbao` | [README](roles/sportal_openbao/README.md) | Coffre secrets/PKI, VM dédiée `.84` |
+| `sportal_privacyidea` | [README](roles/sportal_privacyidea/README.md) | Serveur de seconds facteurs (TOTP via RADIUS), co-localisé OpenBao `.84` |
+| `sportal_freeradius` | [README](roles/sportal_freeradius/README.md) | FreeRADIUS + plugin privacyIDEA, `.84` |
+| `sportal_intranet_proxy` | [README](roles/sportal_intranet_proxy/README.md) | Proxysites OpenResty (intranet **désactivé**, PharmSap et CRPlus actifs) |
 
 **Infrastructure et exploitation :**
 
 | Rôle | Doc | Fonction |
 |------|-----|----------|
-| `pomeguac_syslog` | [README](roles/pomeguac_syslog/README.md) | Receveur syslog natif (core only) |
-| `pomeguac_keycloak` | [README](roles/pomeguac_keycloak/README.md) | IdP local + scripts backup/restore |
-| `pomeguac_backup` | [README](roles/pomeguac_backup/README.md) | Crons sauvegarde + scripts par service |
-| `pomeguac_manage` | [README](roles/pomeguac_manage/README.md) | Lifecycle services (stop/restart/destroy/info/…) |
-| `pomeguac_docker_app` | [README](roles/pomeguac_docker_app/README.md) | Helper générique `docker_compose_v2` — **non appelé** : inclus par aucun rôle ni playbook (`grep -rn pomeguac_docker_app ansible/*.yml ansible/roles/*/tasks` vide) |
+| `sportal_syslog` | [README](roles/sportal_syslog/README.md) | Receveur syslog natif (core only) |
+| `sportal_keycloak` | [README](roles/sportal_keycloak/README.md) | IdP local + scripts backup/restore |
+| `sportal_backup` | [README](roles/sportal_backup/README.md) | Crons sauvegarde + scripts par service |
+| `sportal_manage` | [README](roles/sportal_manage/README.md) | Lifecycle services (stop/restart/destroy/info/…) |
+| `sportal_docker_app` | [README](roles/sportal_docker_app/README.md) | Helper générique `docker_compose_v2` — **non appelé** : inclus par aucun rôle ni playbook (`grep -rn sportal_docker_app ansible/*.yml ansible/roles/*/tasks` vide) |
 
 Aucun rôle ne déclare de dépendance meta — chaque playbook liste explicitement
 ce qu'il consomme. `dependencies: []` est explicite dans la plupart des
-`meta/main.yml` ; il est simplement absent dans `pomeguac_common`,
-`pomeguac_pingvin`, `pomeguac_oidcwarden`,
-`pomeguac_openbao`, `pomeguac_syslog`, et ces quatre rôles
-n'ont pas de `meta/main.yml` : `pomeguac_backup`, `pomeguac_certs`,
-`pomeguac_config`, `pomeguac_host`.
+`meta/main.yml` ; il est simplement absent dans `sportal_common`,
+`sportal_pingvin`, `sportal_oidcwarden`,
+`sportal_openbao`, `sportal_syslog`, et ces quatre rôles
+n'ont pas de `meta/main.yml` : `sportal_backup`, `sportal_certs`,
+`sportal_config`, `sportal_host`.
 
 ---
 
@@ -266,14 +266,14 @@ ansible-playbook site.yml
 # Dry-run
 ansible-playbook site.yml --check --diff
 
-# Déployer/redéployer un service (chacun re-rend le .env via pomeguac_config)
+# Déployer/redéployer un service (chacun re-rend le .env via sportal_config)
 ansible-playbook deploy-guacamole.yml
 ansible-playbook deploy-oidcwarden.yml
 
 # Satellite spécifique
 ansible-playbook satellite.yml --limit portal-sat1.example.lan
 
-# Lifecycle — manage.yml vise `hosts: pomeguac` (le CŒUR seulement) ;
+# Lifecycle — manage.yml vise `hosts: sportal` (le CŒUR seulement) ;
 # --limit ne peut pas élargir la cible. Valable pour les stacks du cœur :
 ansible-playbook manage.yml --tags "restart,haproxy"
 ansible-playbook manage.yml --tags "logs,credentials_api"
@@ -283,7 +283,7 @@ ansible-playbook manage.yml --tags "destroy_all"        # ⚠ reset complet du c
 # Pour un service SATELLITE (guacamole, oidcwarden, openbao, pingvin…) :
 # rejouer son playbook, ou docker sur la VM
 ansible-playbook deploy-guacamole.yml
-ssh root@10.0.1.86 'cd /data/pomeguac/environments/prod/guacamole && docker compose restart'
+ssh root@10.0.1.86 'cd /data/sportal/environments/prod/guacamole && docker compose restart'
 
 # Info / état (cœur)
 ansible-playbook manage.yml --tags info

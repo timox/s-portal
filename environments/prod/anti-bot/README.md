@@ -53,12 +53,12 @@ Redirect oauth2-proxy + Portail
 ## 🚀 Déploiement (production)
 
 **Ansible est le seul point d'entrée.** Pas de `docker compose` à la main, pas de
-`.env` à remplir : le compose est rendu par le rôle `pomeguac_antibot` depuis
+`.env` à remplir : le compose est rendu par le rôle `sportal_antibot` depuis
 l'inventaire, les secrets vivent dans OpenBao (`apps/antibot`), l'image est
 construite par la CI (`release.yml`, matrice `antibot`).
 
 ```bash
-# inventaire : pomeguac_deploy_antibot: true (group_vars/all/main.yml)
+# inventaire : sportal_deploy_antibot: true (group_vars/all/main.yml)
 ansible-playbook ansible/deploy-antibot.yml                       # service (cœur)
 ansible-playbook ansible/deploy-core.yml --tags config,haproxy,agent  # route API + agent (APP_PROXY) + api-v2
 ```
@@ -66,7 +66,7 @@ ansible-playbook ansible/deploy-core.yml --tags config,haproxy,agent  # route AP
 Pilotage au quotidien : *Administration › Anti-bot* du portail, par l'API
 unifiée `/api/applications/antibot/api/*` (api-v2 → agent du cœur → service).
 Cycle de vie : `ansible-playbook ansible/manage.yml --tags "<stop|restart|logs|clean|destroy>,antibot"`.
-Détail : `ansible/roles/pomeguac_antibot/README.md`.
+Détail : `ansible/roles/sportal_antibot/README.md`.
 
 ## 🧪 Démarrage local (développement uniquement)
 
@@ -307,10 +307,10 @@ dans le document OpenBao `apps/antibot`, puis en redéployant :
 
 ```yaml
 # ansible/inventory/group_vars/all/main.yml
-pomeguac_antibot_kemp_host: "https://kemp.example.com:8443"   # WAF OWASP amont
-pomeguac_antibot_kemp_user: "antibot-monitor"
-pomeguac_antibot_fortinet_host: "https://fortigate.example.com"
-pomeguac_antibot_grafana_url: "https://monitoring.example.com"
+sportal_antibot_kemp_host: "https://kemp.example.com:8443"   # WAF OWASP amont
+sportal_antibot_kemp_user: "antibot-monitor"
+sportal_antibot_fortinet_host: "https://fortigate.example.com"
+sportal_antibot_grafana_url: "https://monitoring.example.com"
 ```
 
 ```bash
@@ -383,12 +383,12 @@ Si tous les tests passent : **système autonome validé**. Vous pouvez alors pro
 
 | Symptôme | Où regarder | Correctif |
 |---|---|---|
-| `deploy-antibot.yml` échoue sur « Ouvrir une session OpenBao » | AppRole d'écriture du contrôleur (`pomeguac_openbao_write_approle_*`) | Renseigner secrets.yml du contrôleur ; le coffre doit être joignable depuis le contrôleur |
+| `deploy-antibot.yml` échoue sur « Ouvrir une session OpenBao » | AppRole d'écriture du contrôleur (`sportal_openbao_write_approle_*`) | Renseigner secrets.yml du contrôleur ; le coffre doit être joignable depuis le contrôleur |
 | Conteneur `antibot` jamais `healthy` | `manage.yml --tags "logs,antibot"` ou `docker logs antibot` / `antibot-redis` sur le cœur | Redis absent → mot de passe OpenBao ; image absente → release non taguée/construite |
 | Vue admin : « Application inconnue du relais » | agent du cœur sans `app:antibot`, ou registre api-v2 | `deploy-core.yml --tags config,agent` (APP_PROXY + API_V2_AGENTS) |
 | Vue admin : « secret indisponible (OpenBao) » | AppRole de lecture d'api-v2 sans droit sur `apps/antibot` | Politique OpenBao du rôle api-v2 |
 | Vue admin : 403 | groupe de l'utilisateur | Réservé à `GG-ADMIN-PORTAIL` (gate api-v2) |
-| Alertes jamais envoyées | onglet Alertes : destinataires vides ? SMTP (`pomeguac_smtp_*`) | Renseigner les destinataires ; les alertes restent listées même sans envoi |
+| Alertes jamais envoyées | onglet Alertes : destinataires vides ? SMTP (`sportal_smtp_*`) | Renseigner les destinataires ; les alertes restent listées même sans envoi |
 | Rotation du secret d'administration | document OpenBao `apps/antibot` | Supprimer la clé `token`, relancer `deploy-antibot.yml` |
 
 ## 📈 Performance & Scaling
@@ -415,9 +415,9 @@ Si tous les tests passent : **système autonome validé**. Vous pouvez alors pro
 ### Avant de Déployer
 
 - [ ] Release taguée, images `antibot` et `portal-web` publiées par `release.yml`
-- [ ] `pomeguac_deploy_antibot: true` dans l'inventaire
+- [ ] `sportal_deploy_antibot: true` dans l'inventaire
 - [ ] OpenBao joignable depuis le contrôleur avec l'AppRole d'écriture
-- [ ] `pomeguac_host_agent_app_proxy` du cœur contient `antibot=...` ; `pomeguac_api_v2_agents` contient `antibot=`
+- [ ] `sportal_host_agent_app_proxy` du cœur contient `antibot=...` ; `sportal_api_v2_agents` contient `antibot=`
 
 ### Après `deploy-antibot.yml`
 
@@ -454,5 +454,5 @@ MIT
 - ✅ Plugin manager (graceful degradation)
 - ✅ Autonomous system verification script
 
-**Déploiement** : rôle `pomeguac_antibot` (Ansible), secrets OpenBao, vue admin
+**Déploiement** : rôle `sportal_antibot` (Ansible), secrets OpenBao, vue admin
 du portail par l'API unifiée — cf. section « Déploiement (production) ».

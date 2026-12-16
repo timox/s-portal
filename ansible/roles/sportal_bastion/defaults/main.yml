@@ -1,0 +1,79 @@
+---
+# =============================================================================
+# sportal_bastion role defaults
+# =============================================================================
+# Ephemeral bastion: spawns xrdp containers (Firefox kiosk) on demand,
+# managed via broker API (bastion-broker.py).
+# Source of POC: /data/poc-bastion-kiosk on 10.0.1.86 (validated).
+# =============================================================================
+
+# Feature flag: enable bastion deployment (default: false globally, true on guacamole group)
+sportal_deploy_bastion: false
+
+# Build context directory (conservé pour fallback dev local uniquement)
+sportal_bastion_build_dir: "{{ sportal_project_dir }}/environments/prod/bastion-kiosk"
+
+# Images ghcr.io du LOT : tag unique sportal_release_version (cf. group_vars).
+# Produites par .github/workflows/build.yml, promues par release.yml.
+# VARIANT firefox (défaut historique) : image xrdp + Firefox ESR FR.
+sportal_bastion_image: "ghcr.io/{{ sportal_github_owner }}/sportal/bastion-kiosk:{{ sportal_release_version }}"
+
+# VARIANT chromium (version alternative, GPU-less optimisée) : image xrdp +
+# Chromium --disable-gpu. Publiée par le même workflow (matrice build).
+sportal_bastion_chromium_build_dir: "{{ sportal_project_dir }}/environments/prod/bastion-kiosk-chromium"
+sportal_bastion_chromium_image: "ghcr.io/{{ sportal_github_owner }}/sportal/bastion-kiosk-chromium:{{ sportal_release_version }}"
+
+# Agent configuration
+sportal_bastion_max_sessions: 4
+
+# Default homepage URL (env var KIOSK_URL inside container). Sert aussi de cible
+# au signet "Intranet" du kiosque. Via le portail (auth + proxy nginx) plutôt que
+# l'intranet direct. Modifiable sans rebuild (broker) ; le signet suit le homepage.
+sportal_bastion_homepage: "https://portail.example.com/intranet"
+
+# Firefox WebsiteFilter allowed domains (applied to policies.json).
+# VIDE [] = AUCUN filtre (le kiosque navigue librement). Non-vide = Block all +
+# ces exceptions. Modifiable ici SANS rebuild d'image (piloté par l'env du broker).
+# Example: ["*://*.example.lan/*", "*://*.example.com/*"]
+sportal_bastion_allowed_domains: []
+
+# Chromium URLAllowlist allowed domains (variant chromium). FORMAT CHROMIUM
+# (≠ Firefox) : domaines nus, sous-domaines + chemins inclus. VIDE [] = aucun
+# filtre. Chaque image interprète SON propre format ; pas de conversion croisée.
+# Example: ["example.lan", "example.com"]
+sportal_bastion_chromium_allowed_domains: []
+
+# Entrées /etc/hosts ajoutées à chaque conteneur kiosk (docker run --add-host),
+# pour joindre un site interne que le DNS du conteneur ne résout pas.
+# Format "nom:ip". Exemple : ["intranet.example.lan:10.0.2.3"]
+sportal_bastion_extra_hosts: []
+
+# Targets available via broker (user selects from this list)
+# Format: { "target_name": "url" }
+sportal_bastion_targets:
+  intranet: "http://intranet.example.lan/"
+
+# Agent (capability bastion) configuration. Le cycle de vie des sessions est
+# servi par l'AGENT generique (agent.py) sous /api/agent/host/bastion/*, auth
+# allowlist IP (pas de token). Remplace l'ancien bastion-broker.py.
+sportal_bastion_agent_port: 9099
+# Allowlist = IP source autorisee a piloter l'agent = le coeur (credentials-api).
+# Seul le coeur interroge cet agent. Son adresse est declaree une fois
+# (sportal_core_ip) — `groups['sportal'][0]` prenait le premier hote du groupe,
+# ce qui n'etait la definition de personne.
+sportal_bastion_agent_allowlist: "{{ sportal_core_ip }}"
+
+# Time to run bastion-agent reap (cron hour)
+sportal_bastion_reap_hour: "23"
+
+# Paths
+sportal_bastion_agent_path: "/data/bastion-kiosk/bastion-agent.sh"
+sportal_bastion_targets_file: "/data/bastion-kiosk/targets.json"
+sportal_bastion_log_dir: "/var/log/bastion"
+
+# Data directory
+sportal_bastion_data_dir: "/data/bastion-kiosk"
+
+# Source de l'agent (synchronisee sur la cible par sportal_config) + cible.
+sportal_bastion_agent_src: "{{ sportal_config_project_dir | default(sportal_project_dir) }}/environments/prod/agent/agent.py"
+sportal_bastion_agent_script_path: "/data/bastion-kiosk/agent.py"

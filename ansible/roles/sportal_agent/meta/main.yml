@@ -1,0 +1,5 @@
+---
+# Dépendances meta minimales (cf. principe 4 : chaque playbook inclut les rôles
+# dont il a besoin). L'agent suppose : réseau sportal-net présent, socket stats
+# HAProxy exposé (sportal_haproxy), .env rendu (sportal_config).
+dependencies: []

@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# Synchronisation horloge (systemd-timesyncd) pointee sur les serveurs NTP de
+# l'inventaire — typiquement les contrôleurs de domaine AD.
+#
+# CRITIQUE pour Kerberos : le client (guacd) DOIT partager la reference de temps
+# des KDC (tolerance ±5 min, sinon KRB_AP_ERR_SKEW). Se synchroniser sur le pool
+# Internet au lieu des DC laisse une derive possible entre client et KDC.
+#
+# Si sportal_ntp_servers est vide, on ne touche a rien (synchro OS par defaut).
+# =============================================================================
+
+- name: Configure systemd-timesyncd NTP servers (DC AD)
+  ansible.builtin.copy:
+    dest: /etc/systemd/timesyncd.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Géré par Ansible (sportal_host) — NE PAS EDITER A LA MAIN
+      # Reference de temps = serveurs NTP de l'inventaire (DC AD), pour rester
+      # aligne avec les KDC Kerberos.
+      [Time]
+      NTP={{ sportal_ntp_servers | join(' ') }}
+  when: sportal_ntp_servers | default([]) | length > 0
+  notify: restart timesyncd
+
+- name: Ensure systemd-timesyncd is enabled and synchronizing
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+  when: sportal_ntp_servers | default([]) | length > 0

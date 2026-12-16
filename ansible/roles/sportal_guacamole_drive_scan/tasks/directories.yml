@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# Répertoires du sas sur l'hôte Guacamole.
+#   staging    : déposé par l'extension filetransfer (ingress), vidé par le scanner
+#   quarantine : fichiers infectés (ingress + egress)
+#   clamav     : base de signatures persistée
+#   drive      : déjà créé par sportal_guacamole (on n'y touche pas ici)
+# =============================================================================
+
+- name: Create staging directory (ingress)
+  # owner/group = uid dedie guacd (64200) + setgid : l'extension (root) y depose,
+  # le scanner (root) y lit/deplace ; coherent avec le drive.
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_staging_dir }}"
+    state: directory
+    owner: "{{ sportal_guacamole_uid | default(64200) }}"
+    group: "{{ sportal_guacamole_gid | default(64200) }}"
+    mode: "2770"
+  become: true
+  tags:
+    - drive-scan
+
+- name: Create quarantine directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_quarantine_dir }}"
+    state: directory
+    owner: "{{ sportal_guacamole_uid | default(64200) }}"
+    group: "{{ sportal_guacamole_gid | default(64200) }}"
+    mode: "2770"
+  become: true
+  tags:
+    - drive-scan
+
+- name: Create ClamAV signature directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_clamav_dir }}"
+    state: directory
+    mode: "0755"
+  become: true
+  tags:
+    - drive-scan

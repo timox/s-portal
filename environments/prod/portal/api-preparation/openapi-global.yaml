@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Pomeguac Portal — API globale (CIBLE, URL par objet)
+  title: Sportal Portal — API globale (CIBLE, URL par objet)
   version: 5.0.0
   description: 'VUE CIBLE URL-PAR-OBJET. Les prefixes backend /api/agent/{credential,portail,haproxy,host}/*
     et les bare /api/agent/{agents,capabilities,logs} DISPARAISSENT : chaque endpoint est rattache a son
@@ -28,7 +28,7 @@ tags:
 - name: Page
   description: 'Sous-objet de l''Application portail : les pages/contenus du portail — textes editables
     (overrides de libelles + infobulles) et pages d''aide statiques (Markdown). Ecritures admin ; source
-    pomeguac_settings.'
+    sportal_settings.'
 - name: User
   description: 'L''acteur : on lit ses proprietes/caracteristiques (login, email, name, groups[], nature
     human|service, sessions[]).'
@@ -243,7 +243,7 @@ components:
           description: >-
             PERSISTANCE de la valeur (orthogonal a provenance) :
             deployed = vit dans l'inventaire Ansible (source de deploiement, edition "a la source") ;
-            persisted = persistee HORS deploiement (store portail, ex. pomeguac_settings) — survit aux redeploys ;
+            persisted = persistee HORS deploiement (store portail, ex. sportal_settings) — survit aux redeploys ;
             ephemeral = NON persistee — une modif ne dure qu'une session, reinitialisee au prochain deploiement.
         provenance:
           type: string
@@ -255,7 +255,7 @@ components:
           type: string
           description: >-
             Localisateur CONCRET pour "editer a la source" quand nature=deployed :
-            ex "inventory:pomeguac_access_matrix.guacamole-web", "compose".
+            ex "inventory:sportal_access_matrix.guacamole-web", "compose".
             Complete `nature` (la categorie) par le pointeur exact ; relie vers les projections.
         options:
           type: array
@@ -853,7 +853,7 @@ components:
           description: >-
             Sous-section de gouvernance des sessions : seuils PORTAIL d'inactivite/verrou.
             Semantique de valeur = axes nature/provenance de ConfigField : nature=persisted
-            (persistes dans pomeguac_settings, survivent aux redeploys, meme modele que le TTL
+            (persistes dans sportal_settings, survivent aux redeploys, meme modele que le TTL
             des credentials) + provenance=web (edites par l'admin via l'UI). PAS une configuration
             Ansible desiree. Remplace le schema racine SessionPolicy (deprecie).
           properties:
@@ -868,7 +868,7 @@ components:
             nature:
               type: string
               enum: [deployed, persisted, ephemeral]
-              description: 'Persistance (cf ConfigField). Ici : persisted (pomeguac_settings, survit aux redeploys).'
+              description: 'Persistance (cf ConfigField). Ici : persisted (sportal_settings, survit aux redeploys).'
             provenance:
               type: string
               enum: [deployment, web]
@@ -1404,7 +1404,7 @@ paths:
 
         '
       x-alimentation:
-        source: Store credentials-api (pomeguac_bastion_assignment) + API Guac bastion POST BASTION_GUAC_TOKEN_URL/ephnav/api/tokens.
+        source: Store credentials-api (sportal_bastion_assignment) + API Guac bastion POST BASTION_GUAC_TOKEN_URL/ephnav/api/tokens.
         mecanisme: bastion_assignment_for_user(username) (anti-IDOR) ; params INLINE (kiosk) ; build_launch_payload ;
           generate_json_auth_token ; POST token ; redirect BASTION_GUAC_PUBLIC_URL/#/client/... [bastion.py]
       security:
@@ -1457,7 +1457,7 @@ paths:
 
         '
       x-alimentation:
-        source: Store credentials-api (pomeguac_bastion_assignment).
+        source: Store credentials-api (sportal_bastion_assignment).
         mecanisme: bastion_assignment_for_user(username) -> le plus récent, ou None. [bastion.py]
       security:
       - oauth2ProxyHeaders: []
@@ -1754,7 +1754,7 @@ paths:
       description: 'Alimente l''écran Config (politique TTL) : durée de validité par défaut, seuil d''alerte,
         bornes. Admin requis.'
       x-alimentation:
-        source: pomeguac_settings clé 'credential_ttl_hours' (DB locale) ; sinon config CREDENTIALS_EXPIRY_HOURS.
+        source: sportal_settings clé 'credential_ttl_hours' (DB locale) ; sinon config CREDENTIALS_EXPIRY_HOURS.
         mecanisme: _require_admin() ; _ensure_settings_table puis SELECT. [credentials.py:244-285]
       security:
       - oauth2ProxyHeaders: []
@@ -1806,7 +1806,7 @@ paths:
       summary: Met à jour la politique TTL (admin)
       description: L'admin règle la durée de vie par défaut des identifiants (heures). Admin requis.
       x-alimentation:
-        source: upsert pomeguac_settings clé 'credential_ttl_hours' (DB locale).
+        source: upsert sportal_settings clé 'credential_ttl_hours' (DB locale).
         mecanisme: _require_admin() ; validation bornes [TTL_MIN_HOURS, TTL_MAX_HOURS] ; INSERT ... ON
           CONFLICT DO UPDATE. [credentials.py:288-329]
       security:
@@ -3367,7 +3367,7 @@ paths:
                       l'envoi.
                   transferToFichiers:
                     type: boolean
-                    description: Vrai si Fichiers est déployé (pomeguac_deploy_drive dans l'inventaire,
+                    description: Vrai si Fichiers est déployé (sportal_deploy_drive dans l'inventaire,
                       projeté en FICHIERS_URL et FICHIERS_HOSTNAME). Faux, le bouton « Transférer vers
                       Fichiers » n'est pas affiché et POST .../drives/file/transfer répond 503
                       not_configured.
@@ -4265,7 +4265,7 @@ paths:
 
         '
       x-alimentation:
-        source: Fichier haproxy.cfg rendu par Ansible (template pomeguac_haproxy), monté ro dans credentials-api
+        source: Fichier haproxy.cfg rendu par Ansible (template sportal_haproxy), monté ro dans credentials-api
           (HAPROXY_CFG_PATH).
         mecanisme: Lecture directe du fichier + parsing regex (ACL/backend/deny/rate) — même projection
           que le portal-api Node. [portal_apps.py:431-562]
@@ -5513,7 +5513,7 @@ paths:
         required: true
         schema:
           type: string
-        description: Libellé d'une connexion de pomeguac_filestash_connections.
+        description: Libellé d'une connexion de sportal_filestash_connections.
       - name: path
         in: path
         required: false
@@ -5540,10 +5540,10 @@ paths:
         informelle, ce document privilégie l''exactitude fonctionnelle à la stricte forme OpenAPI.
 
 
-        Mécanisme : api-v2 résout l''agent par REGISTRY.get(id) (registre pomeguac_api_v2_agents,
+        Mécanisme : api-v2 résout l''agent par REGISTRY.get(id) (registre sportal_api_v2_agents,
         CLÉ = id d''APPLICATION, jamais un nom de VM — deux applications co-localisées sur la même
         VM ont chacune leur propre clé), forward vers cet agent, qui résout la cible LOCALE via
-        APP_PROXY.get(id) (pomeguac_host_agent_app_proxy) et construit
+        APP_PROXY.get(id) (sportal_host_agent_app_proxy) et construit
         target + ''/'' + subpath. Le PRÉFIXE, s''il en faut un, est dans la valeur de target
         elle-même — l''agent n''en rajoute plus (corrigé 19/09/2026, cf ci-dessous).
 
@@ -5566,7 +5566,7 @@ paths:
 
         HISTORIQUE (pourquoi cette description existe) : ce mécanisme, écrit à l''origine pour
         privacyIDEA, n''avait jamais été vérifié bout en bout avant le 19/09/2026. Deux bugs
-        distincts le rendaient inopérant : (1) pomeguac_api_v2_agents n''avait de clé que pour
+        distincts le rendaient inopérant : (1) sportal_api_v2_agents n''avait de clé que pour
         les VMs (openbao, guacamole...), jamais pour privacyidea elle-même ; (2) l''agent préfixait
         target + ''/api/'' + subpath EN DUR, ce qui fonctionne pour Etherpad mais casse
         SILENCIEUSEMENT (404 générique de l''app en aval, jamais une erreur de l''agent) toute
@@ -5581,7 +5581,7 @@ paths:
         required: true
         schema:
           type: string
-        description: Identifiant d'Application (clé de pomeguac_api_v2_agents ET de APP_PROXY —
+        description: Identifiant d'Application (clé de sportal_api_v2_agents ET de APP_PROXY —
           jamais un nom de VM).
       - name: subpath
         in: path
@@ -5596,7 +5596,7 @@ paths:
             en passthrough).
         '404':
           description: Application inconnue (hors registre agents, code=not_implemented) — id
-            absent de pomeguac_api_v2_agents.
+            absent de sportal_api_v2_agents.
           content:
             application/json:
               schema:
@@ -5616,18 +5616,18 @@ paths:
       description: 'Liens de présentation (nom, url, icône, ordre) que l''utilisateur voit sur l''accueil,
         résolus par ses groupes CÔTÉ SERVEUR (X-Forwarded-Groups, non usurpable). Présentation
         seulement — ne change pas la nature des applications, et n''ouvre aucun accès : la
-        barrière est HAProxy (pomeguac_access_matrix) et Keycloak.
+        barrière est HAProxy (sportal_access_matrix) et Keycloak.
 
 
         SOURCE UNIQUE = INVENTAIRE. La liste affichée est la projection de
-        `pomeguac_portal_apps` rendue au déploiement ; il n''existe plus de magasin
+        `sportal_portal_apps` rendue au déploiement ; il n''existe plus de magasin
         éditable. Ajouter, retirer, renommer ou réordonner un lien — y compris un lien
         fixe arbitraire, déclaré sans champ `deployed` — se fait dans le YAML de
         l''inventaire, suivi d''un `deploy-core.yml`. Aucune écriture par l''API.
 
         '
       x-alimentation:
-        source: Inventaire Ansible (pomeguac_portal_apps + pomeguac_access_matrix), projeté au déploiement.
+        source: Inventaire Ansible (sportal_portal_apps + sportal_access_matrix), projeté au déploiement.
         mecanisme: Lecture de la projection + filtrage par groupes via X-Forwarded-Groups. [app_links.py:239]
       security:
       - oauth2ProxyHeaders: []
@@ -6243,7 +6243,7 @@ paths:
         même modèle que le TTL des credentials, PAS une config Ansible désirée) et leur métadonnée de
         modification (updatedAt/updatedBy). Admin requis.
       x-alimentation:
-        source: Table pomeguac_settings (base portail).
+        source: Table sportal_settings (base portail).
         mecanisme: _require_admin ; _get_session_config. [session_lifecycle.py:433-452]
       security:
       - oauth2ProxyHeaders: []
@@ -6279,12 +6279,12 @@ paths:
       summary: Mettre à jour la sous-section Policy.session (inactivité/verrou, admin)
       description: >-
         Écrit un ou les deux seuils portail de la sous-section Policy.session (provenance operational :
-        persistée dans pomeguac_settings, éditable par l'admin). Au moins un champ valide est requis
+        persistée dans sportal_settings, éditable par l'admin). Au moins un champ valide est requis
         (400 sinon). Chaque valeur doit être entière et dans ses bornes : inactivity_lock_secs dans
         [60, 3600], lock_countdown_secs dans [15, 600] (422 sinon). La réponse renvoie la sous-section
         Policy.session consolidée (valeurs + provenance + updatedAt/updatedBy). Admin requis.
       x-alimentation:
-        source: Corps de requête -> UPSERT dans pomeguac_settings (base portail).
+        source: Corps de requête -> UPSERT dans sportal_settings (base portail).
         mecanisme: _require_admin ; validation bornes ; INSERT ... ON CONFLICT ; trace session_trace 'policy_changed'. [session_lifecycle.py:455-502]
       security:
       - oauth2ProxyHeaders: []
@@ -6782,7 +6782,7 @@ paths:
 
         '
       x-alimentation:
-        source: 'pomeguac_credential_binding JOIN pomeguac_credential_account (DB locale, bindings actifs)
+        source: 'sportal_credential_binding JOIN sportal_credential_account (DB locale, bindings actifs)
           ; connection_name/protocol résolus best-effort via guacamole_connection de chaque source.
 
           '
@@ -6856,7 +6856,7 @@ paths:
 
         '
       x-alimentation:
-        source: pomeguac_credential_account actifs, hors labels 'connection-*'/'imported-*' (DB locale).
+        source: sportal_credential_account actifs, hors labels 'connection-*'/'imported-*' (DB locale).
         mecanisme: store.list_accounts(username). [credentials_v3.py:69-77 ; credential_store.py:588-605]
       security:
       - oauth2ProxyHeaders: []
@@ -6936,7 +6936,7 @@ paths:
       description: Ajoute un identifiant réutilisable (libellé + login + mot de passe + TTL propre + tags).
         TTL 0 = jamais.
       x-alimentation:
-        source: INSERT pomeguac_credential_account (mot de passe chiffré AES-GCM, tags JSON) (DB locale).
+        source: INSERT sportal_credential_account (mot de passe chiffré AES-GCM, tags JSON) (DB locale).
         mecanisme: validation label/TTL/tags ; store.create_account(). [credentials_v3.py:80-108 ; credential_store.py:623-660]
       security:
       - oauth2ProxyHeaders: []
@@ -7051,7 +7051,7 @@ paths:
       description: Mise à jour partielle (libellé, login, mot de passe, TTL, type). Mot de passe changé
         seulement si fourni non vide.
       x-alimentation:
-        source: UPDATE pomeguac_credential_account (champs fournis ; mot de passe rechiffré si présent),
+        source: UPDATE sportal_credential_account (champs fournis ; mot de passe rechiffré si présent),
           restreint au propriétaire (DB locale).
         mecanisme: store.update_account(username, account_id, **kwargs). [credentials_v3.py:111-150 ;
           credential_store.py:645-676]
@@ -7173,7 +7173,7 @@ paths:
       summary: Supprime un compte « Mes identifiants »
       description: 'Soft-delete + purge des bindings : les connexions retombent sur le défaut.'
       x-alimentation:
-        source: désactive pomeguac_credential_account + DELETE bindings (DB locale).
+        source: désactive sportal_credential_account + DELETE bindings (DB locale).
         mecanisme: store.delete_account(username, account_id). [credentials_v3.py:153-163 ; credential_store.py:679-698]
       security:
       - oauth2ProxyHeaders: []
@@ -7214,7 +7214,7 @@ paths:
       description: 'Sélecteur « Compte utilisé » : renvoie le compte associé (libellé, login, validité)
         pour pré-sélection + bouton Lancer.'
       x-alimentation:
-        source: pomeguac_credential_binding -> pomeguac_credential_account (DB locale).
+        source: sportal_credential_binding -> sportal_credential_account (DB locale).
         mecanisme: store.get_bound_credentials(username, [connection_id], source). [binding_v3.py:27-39
           ; credential_store.py:705-732]
       security:
@@ -7273,7 +7273,7 @@ paths:
       description: L'utilisateur choisit le compte à employer pour lancer cette connexion. N'écrit rien
         dans Guacamole (préférence résolue au lancement).
       x-alimentation:
-        source: upsert pomeguac_credential_binding (type 'explicit') après vérif d'appartenance du compte
+        source: upsert sportal_credential_binding (type 'explicit') après vérif d'appartenance du compte
           (DB locale).
         mecanisme: store.set_binding(username, source, connection_id, account_id). [binding_v3.py:42-59
           ; credential_store.py:735-752]
@@ -7354,7 +7354,7 @@ paths:
       description: '« Réinitialiser le compte utilisé » : au prochain lancement, retour au credential
         par défaut.'
       x-alimentation:
-        source: DELETE pomeguac_credential_binding (owner, source, connection_id) (DB locale).
+        source: DELETE sportal_credential_binding (owner, source, connection_id) (DB locale).
         mecanisme: store.clear_binding() ; idempotent. [binding_v3.py:62-71 ; credential_store.py:755-767]
       security:
       - oauth2ProxyHeaders: []
@@ -7395,7 +7395,7 @@ paths:
 
         '
       x-alimentation:
-        source: pomeguac_credential_account label 'AD principal' actif (DB locale).
+        source: sportal_credential_account label 'AD principal' actif (DB locale).
         mecanisme: store.get_default(username). [credentials.py:166-192 ; credential_store.py:157-164]
       security:
       - oauth2ProxyHeaders: []
@@ -7457,8 +7457,8 @@ paths:
 
         '
       x-alimentation:
-        source: 'upsert pomeguac_credential_account ''AD principal'' (mot de passe chiffré AES-GCM) ;
-          si apply_to_all, upsert pomeguac_credential_binding sur les connexions READ (DB locale).
+        source: 'upsert sportal_credential_account ''AD principal'' (mot de passe chiffré AES-GCM) ;
+          si apply_to_all, upsert sportal_credential_binding sur les connexions READ (DB locale).
 
           '
         mecanisme: store.save_default() puis store.apply_default_to_all() si demandé. [credentials.py:195-223
@@ -7526,7 +7526,7 @@ paths:
 
         '
       x-alimentation:
-        source: désactive pomeguac_credential_account 'AD principal' + DELETE des bindings associés (DB
+        source: désactive sportal_credential_account 'AD principal' + DELETE des bindings associés (DB
           locale).
         mecanisme: store.delete_default(username). [credentials.py:226-237 ; credential_store.py:189-209]
       security:
@@ -7564,7 +7564,7 @@ paths:
       description: Vue « Identifiants nommés » (comptes réutilisables). Admin (GG-ADMIN-PORTAIL)
         requis.
       x-alimentation:
-        source: pomeguac_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*')
+        source: sportal_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*')
           (DB locale).
         mecanisme: _require_admin() puis store.list_named(username). [credentials.py:336-347 ; credential_store.py:482-507]
       security:
@@ -7620,7 +7620,7 @@ paths:
       description: Identifiant réutilisable identifié par un nom (compte de service partageable). Admin
         requis.
       x-alimentation:
-        source: upsert pomeguac_credential_account (label = name, mot de passe chiffré AES-GCM) (DB locale).
+        source: upsert sportal_credential_account (label = name, mot de passe chiffré AES-GCM) (DB locale).
         mecanisme: _require_admin() ; validation nom (regex [a-zA-Z0-9_.-]{1,100}, préfixe 'connection-'
           interdit) ; store.save_named(). [credentials.py:350-377 ; credential_store.py:510-521]
       security:
@@ -7690,7 +7690,7 @@ paths:
       summary: Supprime un credential nommé (admin)
       description: Retire un identifiant nommé du catalogue. Admin requis.
       x-alimentation:
-        source: désactive pomeguac_credential_account + DELETE bindings (DB locale) ; refuse si label
+        source: désactive sportal_credential_account + DELETE bindings (DB locale) ; refuse si label
           non 'nommé'.
         mecanisme: _require_admin() ; store.delete_named(username, cred_id). [credentials.py:380-395 ;
           credential_store.py:543-567]
@@ -7748,7 +7748,7 @@ paths:
 
         '
       x-alimentation:
-        source: pomeguac_credential_binding -> pomeguac_credential_account (DB locale) ; nom via guacamole_connection.
+        source: sportal_credential_binding -> sportal_credential_account (DB locale) ; nom via guacamole_connection.
         mecanisme: store.get_connection_credential(username, source, connection_id) ; pas de déchiffrement.
           [credentials.py:50-63 ; credential_store.py:450-475]
       security:
@@ -7829,7 +7829,7 @@ paths:
 
         '
       x-alimentation:
-        source: 'écrit pomeguac_credential_account (mot de passe chiffré AES-GCM) + pomeguac_credential_binding
+        source: 'écrit sportal_credential_account (mot de passe chiffré AES-GCM) + sportal_credential_binding
           (DB locale) ; lecture guacamole_connection + _permission/_parameter (contrôle d''accès, variables
           ${GUAC_*}).
 
@@ -7946,7 +7946,7 @@ paths:
 
         '
       x-alimentation:
-        source: supprime pomeguac_credential_binding + désactive le compte per-connexion orphelin (DB
+        source: supprime sportal_credential_binding + désactive le compte per-connexion orphelin (DB
           locale).
         mecanisme: store.delete_connection_credential(username, source, connection_id). [credentials.py:141-159
           ; credential_store.py:285-316]
@@ -8004,7 +8004,7 @@ paths:
         verrouille et force la déconnexion. Quand plusieurs sessions SSO existent, le restant renvoyé est
         celui de la session qui EXPIRE LE PLUS TÔT (min), pour un verrou conservateur.
       x-alimentation:
-        source: Keycloak Admin API (compte de service) — user-sessions de l'appelant ; seuils portail depuis pomeguac_settings.
+        source: Keycloak Admin API (compte de service) — user-sessions de l'appelant ; seuils portail depuis sportal_settings.
         mecanisme: _expiry_for(request.username) réduit les sessions SSO au restant MINIMUM (session qui expire le plus tôt) ; restant d'une session = min(inactivité portail, expiration absolue Keycloak). [session_lifecycle.py:202-259, 333-341]
       security:
       - oauth2ProxyHeaders: []
@@ -8542,13 +8542,13 @@ paths:
 
         metrics.containerList detaille CHAQUE conteneur observe par l''agent : image complete,
         repository, tag, imageId (identifiant LOCAL de l''image, pas le digest du registre) et
-        un verdict de conformite calcule par api-v2 contre le tag attendu (POMEGUAC_IMAGE_TAG,
-        = pomeguac_release_version) :
+        un verdict de conformite calcule par api-v2 contre le tag attendu (SPORTAL_IMAGE_TAG,
+        = sportal_release_version) :
 
 
-        * bundle   : image du lot pomeguac, tag == attendu -> conforme
+        * bundle   : image du lot sportal, tag == attendu -> conforme
 
-        * drift    : image du lot pomeguac, tag != attendu -> DERIVE (ex: guacamole-web reste
+        * drift    : image du lot sportal, tag != attendu -> DERIVE (ex: guacamole-web reste
         en v3.9.0 alors que le lot est en v3.12.0)
 
         * external : image hors lot (haproxy, postgres, oauth2-proxy, anssi-*) -> non evaluee
@@ -8930,7 +8930,7 @@ paths:
         Lisible par tout utilisateur authentifié : le front en a besoin pour rendre
         sa page.
       x-alimentation:
-        source: "Réglage 'content:<viewId>' (pomeguac_settings) — clés hidden, labels, order."
+        source: "Réglage 'content:<viewId>' (sportal_settings) — clés hidden, labels, order."
         mecanisme: Lecture du document de contenu de la vue. [content.py]
       security:
       - oauth2ProxyHeaders: []
@@ -9054,7 +9054,7 @@ paths:
         defauts codes via t(''cle'',''defaut''). Cle absente = defaut affiche. Lisible par tout utilisateur
         authentifie.'
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON {texts, helpPages}).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON {texts, helpPages}).
         mecanisme: Lecture directe du magasin cle/valeur. [content.py get_texts]
       security:
       - oauth2ProxyHeaders: []
@@ -9087,7 +9087,7 @@ paths:
       description: 'Remplace la map d''overrides pour une vue. Une cle retiree = retour au defaut code. Refuse un vidage
         total sans force=true (409). Reserve aux admins.'
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON).
         mecanisme: Validation (cles [a-z0-9._-], longueur bornee) puis upsert. [content.py put_texts]
       security:
       - oauth2ProxyHeaders: []
@@ -9143,7 +9143,7 @@ paths:
       summary: Lister les pages d'aide du portail par vue
       description: 'Non-admin : pages actives visibles selon ses groupes (ou sans groupe). Admin : toutes.'
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON {texts, helpPages}).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON {texts, helpPages}).
         mecanisme: Lecture + filtrage par groupes cote serveur. [content.py list_pages]
       security:
       - oauth2ProxyHeaders: []
@@ -9176,7 +9176,7 @@ paths:
       operationId: createHelpPage
       summary: Creer une page d'aide par vue (admin)
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON).
         mecanisme: Validation slug/title puis ajout a la liste. [content.py create_page]
       security:
       - oauth2ProxyHeaders: []
@@ -9234,7 +9234,7 @@ paths:
       description: 'body_html = Markdown rendu + sanitize (bleach). body_md ajoute pour les admins (edition).
         404 si absente ou non visible par l''appelant.'
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON).
         mecanisme: Lecture + rendu Markdown -> HTML sanitize. [content.py get_page]
       security:
       - oauth2ProxyHeaders: []
@@ -9263,7 +9263,7 @@ paths:
       summary: Mettre a jour une page d'aide par vue (admin)
       description: Le slug de l'URL fait foi (pas de rename silencieux).
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON).
         mecanisme: Remplacement de la page par slug. [content.py update_page]
       security:
       - oauth2ProxyHeaders: []
@@ -9305,7 +9305,7 @@ paths:
       operationId: deleteHelpPage
       summary: Supprimer une page d'aide par vue (admin)
       x-alimentation:
-        source: Reglage 'content:{viewId}' (table pomeguac_settings, valeur JSON).
+        source: Reglage 'content:{viewId}' (table sportal_settings, valeur JSON).
         mecanisme: Retrait de la liste. [content.py delete_page]
       security:
       - oauth2ProxyHeaders: []

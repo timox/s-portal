@@ -49,16 +49,16 @@ Modèle formel détaillé : voir [`CAPABILITIES-MODEL.md`](../agent-specificatio
 | `apps` | `GET /api/applications` (portal-api, `applications.json`) + mapping `category→icône lucide`, `color→tone` |
 | `connections` | `GET /api/connections` (credentials-api) : SQL `guacamole_connection` + binding, par source |
 | `sources` | credentials-api `get_all_db_sources()` (`local` + `GUACAMOLE_EXTRA_DBS`) → NEW `GET /api/sources` |
-| `credentials`/`namedCredentials` | `GET /api/credential-accounts` : SQL `pomeguac_credential_account` ; `ttl/state` calculés |
+| `credentials`/`namedCredentials` | `GET /api/credential-accounts` : SQL `sportal_credential_account` ; `ttl/state` calculés |
 | `bastion` | `GET /api/bastion/mine` (SQL) + `GET /api/bastion/sessions` (broker hôte guac) |
 | `scans` | `GET /api/admin/filetransfer/scan-log` : SQL `filetransfer_scan_log` ; `dir` = `zone` (ingress→in/egress→out) |
 | `clamav` | NEW `GET /api/admin/filetransfer/engine` → agent guac interroge **clamd** (TCP 3310, `VERSION`) |
 | `drives` | `GET /api/admin/filetransfer/drives` → agent guac (`/data/guacamole/drive/*`) ; `totalGo` = `df` |
-| `services` | manifeste `arch.services` (Ansible ← svc + `pomeguac_access_matrix` + `force_portal`) → projection |
+| `services` | manifeste `arch.services` (Ansible ← svc + `sportal_access_matrix` + `force_portal`) → projection |
 | `config` | manifeste/inventaire : cookie_expire, TLS, rate-limit, observabilité |
 | `aclGroups` | manifeste (Jinja) : groupes de `access_matrix` ; description dérivée |
 | `dnsExposure` | manifeste (Jinja) : `arch.services` → `[host, name]` |
-| `vmsSatellites` | manifeste (Jinja) : `groups['pomeguac_<svc>']` + `hostvars[...].ansible_host` |
+| `vmsSatellites` | manifeste (Jinja) : `groups['sportal_<svc>']` + `hostvars[...].ansible_host` |
 | `oidcClients` | manifeste (Jinja) : `*_oidc_client_id` + `DEPLOY_*` + type (convention) |
 | `arch`/`objects`/`policies`/`simUsers` | manifeste (FAIT + vérifié : coords + simUsers) |
 | `aclMatrix` | manifeste (Jinja) : services × groupes (∈ user+admin groups) |
@@ -108,9 +108,9 @@ puis **une** release par service.
 5. **endpoints** : parser `openapi.yaml`.
 6. Re-câbler la **maquette** sur ces données (sans toucher au design).
 
-## 7. Agent de VM (`pomeguac_agent`) — résout la synchronisation
+## 7. Agent de VM (`sportal_agent`) — résout la synchronisation
 
-**Un agent par VM** (cœur + chaque satellite). Généralisation de `pomeguac_guac_agent`.
+**Un agent par VM** (cœur + chaque satellite). Généralisation de `sportal_guac_agent`.
 
 - **C'est une propriété de déploiement à déclarer** : chaque VM expose
   `agent: { endpoint, version, capabilities:[…] }` (où il est, sa version, ce
@@ -122,7 +122,7 @@ puis **une** release par service.
   les propriétés attendues + **déploie/met à jour l'agent et ses capacités** ;
   entre deux déploiements l'agent rapporte l'**observé** live → le cœur agrège et
   peut **comparer** (détection de désync) **sans relancer Ansible par requête**.
-- **Cycle de vie = Ansible** : rôle `pomeguac_agent` déployé sur chaque VM ; Ansible
+- **Cycle de vie = Ansible** : rôle `sportal_agent` déployé sur chaque VM ; Ansible
   le versionne et étend ses capacités.
 - **Interface** (token-auth) : `GET /healthz`, `GET /capabilities` (version + liste),
   `GET /properties` (objet complet des propriétés de la VM), + actions (ex `/drives`).

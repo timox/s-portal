@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 # =============================================================================
-# Pomeguac Credentials API — contrat OpenAPI (méthode : environments/prod/portal/API-METHODE.md)
+# Sportal Credentials API — contrat OpenAPI (méthode : environments/prod/portal/API-METHODE.md)
 #
 # RÉFÉRENCE = besoins de la maquette (écrans Connexions, Mes identifiants,
 # Bastion, Transfert sécurisé, Config) + justification fonctionnelle par
@@ -21,7 +21,7 @@ openapi: 3.0.3
 # =============================================================================
 
 info:
-  title: Pomeguac Credentials API
+  title: Sportal Credentials API
   version: 4.0.0
   description: >
     API de gestion des identifiants RDP/SSH pour Guacamole : credentials par
@@ -42,7 +42,7 @@ info:
 
 
     RÔLES DE PORTAIL, CAPACITÉS, PÉRIMÈTRE. Les rôles sont déclarés à l'inventaire
-    (`pomeguac_portal_roles` : id, groupe, section de navigation, capacités,
+    (`sportal_portal_roles` : id, groupe, section de navigation, capacités,
     `scope.only_groups` facultatif) et rendus dans `.env` (`PORTAL_ROLES`) ; aucun
     rôle ne se crée depuis l'interface. Un rôle porte une liste de CAPACITÉS, prises
     dans un catalogue fermé (schéma `Capability`). Un endpoint teste une capacité
@@ -104,7 +104,7 @@ tags:
   - { name: identities, description: "Objets identité (utilisateurs, groupes AD) : suggestions/recherche pour désigner un sujet d'affectation. Proxy Keycloak, lecture seule." }
   - { name: content, description: "Contenu éditable du portail : textes (overrides) + pages d'aide statiques (Markdown). Écritures admin." }
   - { name: links, description: "Liens libres : raccourcis simples (libellé + URL + icône + groupes) que l'admin ajoute depuis l'UI. Objet possédé par le portail, fusionné dans /api/catalogue ; l'inventaire prime sur collision d'id. Écritures admin, tracées (catégorie affectation)." }
-  - { name: correspondants, description: "Rôles de portail de niveau 1 (pomeguac_portal_roles, dont les correspondants) : voir qui est connecté, provisionner un partage. Agit sur des utilisateurs, jamais sur l'infrastructure. Chaque opération exige une capacité (Capability) et ne vise que des cibles du périmètre de l'appelant (règle de visibilité, cf. info.description)." }
+  - { name: correspondants, description: "Rôles de portail de niveau 1 (sportal_portal_roles, dont les correspondants) : voir qui est connecté, provisionner un partage. Agit sur des utilisateurs, jamais sur l'infrastructure. Chaque opération exige une capacité (Capability) et ne vise que des cibles du périmètre de l'appelant (règle de visibilité, cf. info.description)." }
   - { name: publications, description: "Connexions Guacamole publiées comme applications (tuiles de l'accueil) auprès de groupes cibles. Réservé aux admins, géré dans la Configuration, onglet « Liens ». Tracé (catégorie affectation)." }
   - { name: certs, description: "Page admin Certificats : Let's Encrypt par sous-domaine (HTTP-01 automatisé, capability acme de l'agent OpenBao) PKI interne OpenBao (self-service : émission, révocation, suivi) et wildcard envoyé (stockage OpenBao, tous formats)." }
   - { name: dns, description: "Vérification DNS en lecture seule des noms exposés en externe : zone lue par l'API PowerDNS du fournisseur, réponses des serveurs de noms faisant autorité, vue interne. Aucune écriture DNS depuis cette famille." }
@@ -146,7 +146,7 @@ components:
         rights:
           type: array
           description: >-
-            Droits : une ligne par entrée de la matrice d'accès (pomeguac_access_matrix),
+            Droits : une ligne par entrée de la matrice d'accès (sportal_access_matrix),
             tuile ou non. Répond à « qu'est-ce qui est ouvert à cette population, et
             qu'est-ce qui s'en sert ? ». Un droit n'exige pas de tuile : il exige un
             consommateur.
@@ -162,7 +162,7 @@ components:
           description: >-
             Adresse à laquelle la barrière HAProxy est évaluée, rendue par Ansible dans le
             manifeste : URL de la tuile si elle existe, sinon nom d'hôte ou sous-chemin de la
-            route (haproxy_extra_backends, haproxy_path_backends, pomeguac_haproxy_routes).
+            route (haproxy_extra_backends, haproxy_path_backends, sportal_haproxy_routes).
             null : droit sans adresse propre, servi seulement par ses routes d'API (ex.
             antibot) ; access est alors celui de ces routes.
         launch:
@@ -171,7 +171,7 @@ components:
           description: >-
             Adresse à donner à une tuile quand le portail doit ouvrir la session à la place
             de l'utilisateur (identifiants tirés d'OpenBao, cookie posé par le cœur) :
-            route de lancement de pomeguac_api_routes de forme /api/applications/<id>/open/
+            route de lancement de sportal_api_routes de forme /api/applications/<id>/open/
             (ex. /api/applications/filestash/open/{connexion}/{dossier}). null : pas de
             lanceur, la tuile pointe vers l'adresse de l'application (url), qui
             authentifie elle-même (OIDC natif ou barrière HAProxy).
@@ -183,14 +183,14 @@ components:
             tile (tuile du catalogue de même id, ou lien libre dont l'URL est celle de
             l'application ou commence par /api/applications/<id>/) ; publication
             (connexions publiées, lancées à travers guacamole) ; api (route de pilotage
-            /api/applications/<id>/api/ de pomeguac_api_routes, relayée par api-v2 et
+            /api/applications/<id>/api/ de sportal_api_routes, relayée par api-v2 et
             l'agent : usage machine ou vue d'administration). Vide : aucun consommateur.
           items:
             type: object
             required: [kind, ref, reachable]
             properties:
               kind: { type: string, enum: [tile, publication, api] }
-              ref: { type: string, description: "Id de tuile ou de lien libre, id de connexion publiée, ou id de route de pomeguac_api_routes." }
+              ref: { type: string, description: "Id de tuile ou de lien libre, id de connexion publiée, ou id de route de sportal_api_routes." }
               reachable:
                 type: boolean
                 nullable: true
@@ -336,7 +336,7 @@ components:
       type: string
       description: >
         Catalogue FERMÉ des capacités de portail (inventaire :
-        `pomeguac_portal_capabilities`, contrôlé au rendu Ansible). Un rôle en porte
+        `sportal_portal_capabilities`, contrôlé au rendu Ansible). Un rôle en porte
         une liste ; les admins les ont toutes implicitement. Un endpoint teste une
         capacité, jamais l'identifiant d'un rôle. Rattachement :
         `users.search` = recherche d'utilisateurs, suggestions de groupes, membres
@@ -368,7 +368,7 @@ components:
         - fleet.view
     PortalRole:
       type: object
-      description: "Rôle de portail : entrée de pomeguac_portal_roles. Dans `roles`, ceux de l'appelant (groupe présent dans son jeton) ; dans `roleCatalogue`, tous (admin seul)."
+      description: "Rôle de portail : entrée de sportal_portal_roles. Dans `roles`, ceux de l'appelant (groupe présent dans son jeton) ; dans `roleCatalogue`, tous (admin seul)."
       required: [id, group, navSection, capabilities]
       properties:
         id: { type: string, description: "Identifiant du rôle (inventaire). Sert à désigner un rôle émetteur ou des onglets ; aucun endpoint n'en déduit un droit.", example: correspondants-example }
@@ -601,7 +601,7 @@ paths:
 
 
         Le serveur, le partage et le domaine ne viennent PAS de l'appelant : `connection` est le
-        libellé d'une connexion déclarée dans l'inventaire (`pomeguac_filestash_connections`), qui les
+        libellé d'une connexion déclarée dans l'inventaire (`sportal_filestash_connections`), qui les
         fige. Le mot de passe ne transite que du cœur à l'agent puis à Filestash (HTTP, VLAN des
         satellites) et n'est jamais journalisé. Un refus du serveur de fichiers (mot de passe expiré,
         ACL) est un `403` explicite, sans repli. Attention : un mot de passe AD périmé répété à chaque
@@ -668,7 +668,7 @@ paths:
                     description: >
                       Droits portail actuels, calculés en croisant `groups` avec
                       accessMatrix (policy-manifest.json, source
-                      pomeguac_access_matrix). Diagnostic pur : ne modifie rien,
+                      sportal_access_matrix). Diagnostic pur : ne modifie rien,
                       l'affectation aux groupes reste une décision annuaire.
                     items:
                       type: object
@@ -745,7 +745,7 @@ paths:
         (roles.check_target).
       x-capability: users.search
       x-alimentation:
-        source: "pomeguac_credential_account label 'AD principal' actif (DB locale)."
+        source: "sportal_credential_account label 'AD principal' actif (DB locale)."
         mecanisme: "roles.require_capability('users.search') ; roles.check_target(login) ; store.get_default(login). [routes/credentials.py get_user_default_credential]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -782,7 +782,7 @@ paths:
         utilisateur. Admin ou capacité `drive.provision`. Garde métier RE-VÉRIFIÉE
         côté serveur (le front ne fait pas foi) : le user CIBLE doit appartenir à
         un groupe qui donne accès au portail — sinon `403 group_required`. Ces
-        groupes sont ceux de `pomeguac_access_matrix.portal.user_groups`, dérivés de
+        groupes sont ceux de `sportal_access_matrix.portal.user_groups`, dérivés de
         l'inventaire : groupe des utilisateurs du portail, groupe de chaque rôle et
         groupes de périmètre (`scope.only_groups`) ; l'API les dérive de la même
         façon depuis `PORTAL_USER_GROUP` et `PORTAL_ROLES` (décision du 06/11/2026,
@@ -960,7 +960,7 @@ paths:
         d'expiration (badge Prêt/Expiré). Toutes sources confondues.
       x-alimentation:
         source: >
-          pomeguac_credential_binding JOIN pomeguac_credential_account (DB locale,
+          sportal_credential_binding JOIN sportal_credential_account (DB locale,
           bindings actifs) ; connection_name/protocol résolus best-effort via
           guacamole_connection de chaque source.
         mecanisme: "store.list_connection_credentials(username) ; aucun déchiffrement. [credentials.py:38-47 ; credential_store.py:395-447]"
@@ -1007,7 +1007,7 @@ paths:
         enregistré et lequel (login, état d'expiration). Ne renvoie jamais le
         mot de passe.
       x-alimentation:
-        source: "pomeguac_credential_binding -> pomeguac_credential_account (DB locale) ; nom via guacamole_connection."
+        source: "sportal_credential_binding -> sportal_credential_account (DB locale) ; nom via guacamole_connection."
         mecanisme: "store.get_connection_credential(username, source, connection_id) ; pas de déchiffrement. [credentials.py:50-63 ; credential_store.py:450-475]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -1052,8 +1052,8 @@ paths:
         jamais écrit dans Guacamole (injecté au lancement). Anti-IDOR : READ requis.
       x-alimentation:
         source: >
-          écrit pomeguac_credential_account (mot de passe chiffré AES-GCM) +
-          pomeguac_credential_binding (DB locale) ; lecture guacamole_connection
+          écrit sportal_credential_account (mot de passe chiffré AES-GCM) +
+          sportal_credential_binding (DB locale) ; lecture guacamole_connection
           + _permission/_parameter (contrôle d'accès, variables ${GUAC_*}).
         mecanisme: "find_db_for_connection -> user_can_read_connection (anti-IDOR) -> détection variables (requires_clone) -> store.save_connection_credential(). [credentials.py:66-138 ; credential_store.py:258-282]"
       security: [{ oauth2ProxyHeaders: [] }]
@@ -1111,7 +1111,7 @@ paths:
         « Oublier l'identifiant » : retire le binding (et désactive le compte
         per-connexion orphelin). La connexion repasse sur le credential par défaut.
       x-alimentation:
-        source: "supprime pomeguac_credential_binding + désactive le compte per-connexion orphelin (DB locale)."
+        source: "supprime sportal_credential_binding + désactive le compte per-connexion orphelin (DB locale)."
         mecanisme: "store.delete_connection_credential(username, source, connection_id). [credentials.py:141-159 ; credential_store.py:285-316]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -1139,7 +1139,7 @@ paths:
         Alimente l'encart « Identifiant AD principal » : login utilisé en repli
         au lancement de toute connexion sans binding, avec état d'expiration.
       x-alimentation:
-        source: "pomeguac_credential_account label 'AD principal' actif (DB locale)."
+        source: "sportal_credential_account label 'AD principal' actif (DB locale)."
         mecanisme: "store.get_default(username). [credentials.py:166-192 ; credential_store.py:157-164]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -1173,8 +1173,8 @@ paths:
         ses connexions lisibles (affichage immédiat « Prêt »).
       x-alimentation:
         source: >
-          upsert pomeguac_credential_account 'AD principal' (mot de passe chiffré
-          AES-GCM) ; si apply_to_all, upsert pomeguac_credential_binding sur les
+          upsert sportal_credential_account 'AD principal' (mot de passe chiffré
+          AES-GCM) ; si apply_to_all, upsert sportal_credential_binding sur les
           connexions READ (DB locale).
         mecanisme: "store.save_default() puis store.apply_default_to_all() si demandé. [credentials.py:195-223 ; credential_store.py:175-186,212-251]"
       security: [{ oauth2ProxyHeaders: [] }]
@@ -1212,7 +1212,7 @@ paths:
         « Oublier mon identifiant AD principal » : soft-delete + purge des
         bindings « default ». Les lancements sans binding échoueront ensuite.
       x-alimentation:
-        source: "désactive pomeguac_credential_account 'AD principal' + DELETE des bindings associés (DB locale)."
+        source: "désactive sportal_credential_account 'AD principal' + DELETE des bindings associés (DB locale)."
         mecanisme: "store.delete_default(username). [credentials.py:226-237 ; credential_store.py:189-209]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -1234,7 +1234,7 @@ paths:
       summary: Liste les credentials nommés (admin)
       description: "Vue « Identifiants nommés » (comptes réutilisables). Admin (GG-ADMIN-GUACAMOLE|GG-ADMIN-PORTAIL) requis."
       x-alimentation:
-        source: "pomeguac_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*') (DB locale)."
+        source: "sportal_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*') (DB locale)."
         mecanisme: "_require_admin() puis store.list_named(username). [credentials.py:336-347 ; credential_store.py:482-507]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés (vs /api/credential-accounts) — structuration à arbitrer (ne pas merger sans décision)."
@@ -1264,7 +1264,7 @@ paths:
       summary: Crée/met à jour un credential nommé (admin)
       description: "Identifiant réutilisable identifié par un nom (compte de service partageable). Admin requis."
       x-alimentation:
-        source: "upsert pomeguac_credential_account (label = name, mot de passe chiffré AES-GCM) (DB locale)."
+        source: "upsert sportal_credential_account (label = name, mot de passe chiffré AES-GCM) (DB locale)."
         mecanisme: "_require_admin() ; validation nom (regex [a-zA-Z0-9_.-]{1,100}, préfixe 'connection-' interdit) ; store.save_named(). [credentials.py:350-377 ; credential_store.py:510-521]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés — structuration à arbitrer (ne pas merger sans décision)."
@@ -1301,7 +1301,7 @@ paths:
       summary: Supprime un credential nommé (admin)
       description: "Retire un identifiant nommé du catalogue. Admin requis."
       x-alimentation:
-        source: "désactive pomeguac_credential_account + DELETE bindings (DB locale) ; refuse si label non 'nommé'."
+        source: "désactive sportal_credential_account + DELETE bindings (DB locale) ; refuse si label non 'nommé'."
         mecanisme: "_require_admin() ; store.delete_named(username, cred_id). [credentials.py:380-395 ; credential_store.py:543-567]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés — structuration à arbitrer (ne pas merger sans décision)."
@@ -1331,9 +1331,9 @@ paths:
         disparaît, l'utilisateur ressaisit son mot de passe au prochain
         lancement (409 credential_no_password). Les comptes à TTL 0 (« jamais »)
         sont hors périmètre.
-        Appelée quotidiennement par un cron d'hôte (rôle pomeguac_credentials_api).
+        Appelée quotidiennement par un cron d'hôte (rôle sportal_credentials_api).
       x-alimentation:
-        source: "pomeguac_credential_account (échéance = updated_at + expires_in_hours) + OpenBao KV v2."
+        source: "sportal_credential_account (échéance = updated_at + expires_in_hours) + OpenBao KV v2."
         mecanisme: "_require_admin() ; credential_store.purge_expired_secrets() ; openbao_store.delete_cred() par compte échu. [routes/admin.py]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -1380,7 +1380,7 @@ paths:
       summary: Lit la politique de TTL des credentials (admin)
       description: "Alimente l'écran Config (politique TTL) : durée de validité par défaut, seuil d'alerte, bornes. Admin requis."
       x-alimentation:
-        source: "pomeguac_settings clé 'credential_ttl_hours' (DB locale) ; sinon config CREDENTIALS_EXPIRY_HOURS."
+        source: "sportal_settings clé 'credential_ttl_hours' (DB locale) ; sinon config CREDENTIALS_EXPIRY_HOURS."
         mecanisme: "_require_admin() ; _ensure_settings_table puis SELECT. [credentials.py:244-285]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -1405,7 +1405,7 @@ paths:
       summary: Met à jour la politique TTL (admin)
       description: "L'admin règle la durée de RÉTENTION par défaut des secrets (heures) : au-delà, le coffre ne conserve plus le mot de passe. Ne dit rien de la validité du compte dans l'annuaire. Admin requis."
       x-alimentation:
-        source: "upsert pomeguac_settings clé 'credential_ttl_hours' (DB locale)."
+        source: "upsert sportal_settings clé 'credential_ttl_hours' (DB locale)."
         mecanisme: "_require_admin() ; validation bornes [TTL_MIN_HOURS, TTL_MAX_HOURS] ; INSERT ... ON CONFLICT DO UPDATE. [credentials.py:288-329]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -1450,7 +1450,7 @@ paths:
         'AD principal' en tête + nommés), avec libellé, login, méthode
         d'authentification, expiration. Hors comptes techniques per-connexion.
       x-alimentation:
-        source: "pomeguac_credential_account actifs, hors labels 'connection-*'/'imported-*' (DB locale)."
+        source: "sportal_credential_account actifs, hors labels 'connection-*'/'imported-*' (DB locale)."
         mecanisme: "store.list_accounts(username). [credentials_v3.py:146 ; credential_store.py:662-677]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés (vs /api/credentials/named) — structuration à arbitrer (ne pas merger sans décision)."
@@ -1477,7 +1477,7 @@ paths:
         auth_method — mutuellement exclusifs, l'un des deux requis. TTL 0 =
         jamais.
       x-alimentation:
-        source: "INSERT pomeguac_credential_account (auth_method, cred_type legacy) + OpenBao secret/data/users/<login>/creds/<id> (login, password, private_key, passphrase — DB locale + coffre)."
+        source: "INSERT sportal_credential_account (auth_method, cred_type legacy) + OpenBao secret/data/users/<login>/creds/<id> (login, password, private_key, passphrase — DB locale + coffre)."
         mecanisme: "validation label/TTL/auth_method+secret (_validate_secret) ; store.create_account(). [credentials_v3.py:98-133,157-186 ; credential_store.py:697-737]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés — structuration à arbitrer (ne pas merger sans décision)."
@@ -1521,7 +1521,7 @@ paths:
         secret correspondant dans la même requête (sinon 400) — jamais de
         bascule de méthode qui laisserait le coffre sur l'ancien secret.
       x-alimentation:
-        source: "UPDATE pomeguac_credential_account (champs fournis) + OpenBao (secret réécrit en entier si password/private_key fourni), restreint au propriétaire (DB locale)."
+        source: "UPDATE sportal_credential_account (champs fournis) + OpenBao (secret réécrit en entier si password/private_key fourni), restreint au propriétaire (DB locale)."
         mecanisme: "store.get_account() (méthode actuelle) puis _validate_secret(is_create=False) puis store.update_account(username, account_id, **kwargs). [credentials_v3.py:98-133,193-233 ; credential_store.py:751-793]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés — structuration à arbitrer (ne pas merger sans décision)."
@@ -1562,7 +1562,7 @@ paths:
       summary: Supprime un compte « Mes identifiants »
       description: "Soft-delete + purge des bindings : les connexions retombent sur le défaut."
       x-alimentation:
-        source: "désactive pomeguac_credential_account + DELETE bindings (DB locale) + purge secret coffre (openbao_store.delete_cred)."
+        source: "désactive sportal_credential_account + DELETE bindings (DB locale) + purge secret coffre (openbao_store.delete_cred)."
         mecanisme: "store.delete_account(username, account_id). [credentials_v3.py:251 ; credential_store.py:801-818]"
       security: [{ oauth2ProxyHeaders: [] }]
       x-releve: "Redondance v2/v3 comptes nommés — structuration à arbitrer (ne pas merger sans décision)."
@@ -1582,7 +1582,7 @@ paths:
       summary: Compte credential lié à une connexion
       description: "Sélecteur « Compte utilisé » : renvoie le compte associé (libellé, login, validité) pour pré-sélection + bouton Lancer."
       x-alimentation:
-        source: "pomeguac_credential_binding -> pomeguac_credential_account (DB locale)."
+        source: "sportal_credential_binding -> sportal_credential_account (DB locale)."
         mecanisme: "store.get_bound_credentials(username, [connection_id], source). [binding_v3.py:27-39 ; credential_store.py:705-732]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -1612,7 +1612,7 @@ paths:
       summary: Associe un compte credential à une connexion
       description: "L'utilisateur choisit le compte à employer pour lancer cette connexion. N'écrit rien dans Guacamole (préférence résolue au lancement)."
       x-alimentation:
-        source: "upsert pomeguac_credential_binding (type 'explicit') après vérif d'appartenance du compte (DB locale)."
+        source: "upsert sportal_credential_binding (type 'explicit') après vérif d'appartenance du compte (DB locale)."
         mecanisme: "store.set_binding(username, source, connection_id, account_id). [binding_v3.py:42-59 ; credential_store.py:735-752]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -1652,7 +1652,7 @@ paths:
       summary: Retire l'association compte<->connexion
       description: "« Réinitialiser le compte utilisé » : au prochain lancement, retour au credential par défaut."
       x-alimentation:
-        source: "DELETE pomeguac_credential_binding (owner, source, connection_id) (DB locale)."
+        source: "DELETE sportal_credential_binding (owner, source, connection_id) (DB locale)."
         mecanisme: "store.clear_binding() ; idempotent. [binding_v3.py:62-71 ; credential_store.py:755-767]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -2422,7 +2422,7 @@ paths:
       tags: [bastion]
       operationId: bastionSessions
       summary: Sessions bastion actives (admin)
-      description: "Sessions bastion en cours et cap d'emplacements (pomeguac_bastion_max_sessions, relevé auprès de l'agent — jamais figé côté UI). Proxifie le broker hôte. Admin requis."
+      description: "Sessions bastion en cours et cap d'emplacements (sportal_bastion_max_sessions, relevé auprès de l'agent — jamais figé côté UI). Proxifie le broker hôte. Admin requis."
       x-alimentation:
         source: "Broker bastion distant (GET /sessions), champ max via bastion-agent.sh max."
         mecanisme: "_require_admin ; _broker('GET','/sessions') ; relais {sessions, max}. [bastion.py:135-149]"
@@ -2491,8 +2491,8 @@ paths:
                       properties:
                         name: { type: string }
                         declared: { type: boolean, description: "Le nom figure dans la Policy (publié par HAProxy). false : nom exposé par le DNS public mais inconnu du portail." }
-                        expected_public: { type: string, description: "Adresse attendue du DNS public : la VIP FortiGate qui traduit vers la VIP Kemp. Inventaire : pomeguac_dns_expected_public." }
-                        expected_internal: { type: string, description: "Adresse attendue du résolveur interne : la VIP Kemp. Inventaire : pomeguac_dns_expected_internal." }
+                        expected_public: { type: string, description: "Adresse attendue du DNS public : la VIP FortiGate qui traduit vers la VIP Kemp. Inventaire : sportal_dns_expected_public." }
+                        expected_internal: { type: string, description: "Adresse attendue du résolveur interne : la VIP Kemp. Inventaire : sportal_dns_expected_internal." }
                         api: { type: object, additionalProperties: true, description: "Enregistrements A et CNAME du nom, et `_acme-challenge` (TXT ou CNAME), lus par l'API du fournisseur." }
                         public:
                           type: object
@@ -2530,7 +2530,7 @@ paths:
       tags: [dns]
       operationId: dnsRecordCreate
       summary: Publier un nom dans la zone publique du fournisseur (admin)
-      description: "Crée l'enregistrement A d'un nom exposé en externe, vers la cible publique attendue (inventaire : pomeguac_dns_expected_public, la VIP FortiGate qui traduit vers la VIP Kemp). Seule action d'écriture DNS du portail : elle n'écrase jamais. Un nom qui possède déjà un enregistrement de n'importe quel type est refusé (409). Le nom doit être un sous-domaine strict de la zone du fournisseur. Le DNS interne n'est pas touché (split-brain : il se gère à part). Publier un nom ne le fait pas router : Kemp doit aussi le déclarer. La propagation chez les résolveurs publics dépend du TTL : vérifier ensuite avec GET /api/dns/check. Le certificat d'un tel nom s'émet séparément (POST /api/certs/letsencrypt). Admin requis ; toute création est journalisée."
+      description: "Crée l'enregistrement A d'un nom exposé en externe, vers la cible publique attendue (inventaire : sportal_dns_expected_public, la VIP FortiGate qui traduit vers la VIP Kemp). Seule action d'écriture DNS du portail : elle n'écrase jamais. Un nom qui possède déjà un enregistrement de n'importe quel type est refusé (409). Le nom doit être un sous-domaine strict de la zone du fournisseur. Le DNS interne n'est pas touché (split-brain : il se gère à part). Publier un nom ne le fait pas router : Kemp doit aussi le déclarer. La propagation chez les résolveurs publics dépend du TTL : vérifier ensuite avec GET /api/dns/check. Le certificat d'un tel nom s'émet séparément (POST /api/certs/letsencrypt). Admin requis ; toute création est journalisée."
       x-alimentation:
         source: "API PowerDNS du fournisseur (clé : OpenBao secret/apps/altinea-dns), écriture par la capability dns de l'agent."
         mecanisme: "_require_admin ; relais de la capability dns de l'agent ; aucun repli. Lecture préalable de la zone pour refuser un nom existant."
@@ -2638,7 +2638,7 @@ paths:
       summary: Suivi des certs Let's Encrypt par sous-domaine (admin)
       description: "Compte ACME (email, inventaire — jamais saisi par l'admin) + liste des certificats émis par sous-domaine (fqdn, issued_at, expires_at). Lecture directe OpenBao (AppRole certs-subdomains-reader) pour les certs, variable d'environnement pour l'email. Admin requis."
       x-alimentation:
-        source: "OpenBao KV secret/certs/subdomains/* (certs) + ACME_EMAIL (env, = pomeguac_agent_acme_email inventaire)."
+        source: "OpenBao KV secret/certs/subdomains/* (certs) + ACME_EMAIL (env, = sportal_agent_acme_email inventaire)."
         mecanisme: "_require_admin ; { email: config.ACME_EMAIL, certs: openbao_certs.list_subdomain_certs() }. [routes/certs.py]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3026,7 +3026,7 @@ paths:
                 allowedDomains:
                   type: array
                   items: { type: string }
-                  description: "Liste blanche saisie (« example.com » ou « *.example.com », sous-domaines inclus). Admin ou capacité `bastion.manage` (403 capability_required sinon) ; chaque entrée reste sous pomeguac_bastion_selfservice_custom_domains (400 domain_not_allowed sinon). Appliquée à la création : une session existante est remplacée."
+                  description: "Liste blanche saisie (« example.com » ou « *.example.com », sous-domaines inclus). Admin ou capacité `bastion.manage` (403 capability_required sinon) ; chaque entrée reste sous sportal_bastion_selfservice_custom_domains (400 domain_not_allowed sinon). Appliquée à la création : une session existante est remplacée."
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
         '200':
@@ -3204,7 +3204,7 @@ paths:
         credentials liés, sessions actives, état login/mdp, flag modèle. Agrégé
         multi-source. Admin requis.
       x-alimentation:
-        source: "Bases Guacamole de toutes les sources (get_all_db_sources) + tables pomeguac_credential_*."
+        source: "Bases Guacamole de toutes les sources (get_all_db_sources) + tables sportal_credential_*."
         mecanisme: "Requêtes SQL par source (groups, connections, permissions READ, bindings v3, historique sessions, paramètres) ; sources en échec -> errors[]. [admin.py:30-191]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3452,7 +3452,7 @@ paths:
       tags: [policy]
       operationId: getGrafanaDashboards
       summary: Dashboards Grafana intégrés à Surveillance (admin)
-      description: "Liste { id, title, url } déclarée dans l'inventaire (pomeguac_grafana_dashboards), affichée en iframe par l'onglet Grafana de Surveillance. Admin requis."
+      description: "Liste { id, title, url } déclarée dans l'inventaire (sportal_grafana_dashboards), affichée en iframe par l'onglet Grafana de Surveillance. Admin requis."
       x-alimentation:
         source: "Manifeste de politique généré par Ansible (clé grafanaDashboards)."
         mecanisme: "Lecture du manifeste. [routes/policy.py grafana_dashboards]"
@@ -3491,7 +3491,7 @@ paths:
         de l'inventaire et des liens libres, aucune déclaration nouvelle. Hors de cette
         version : sous-barrières (/admin de Docs et de Filestash).
       x-alimentation:
-        source: "haproxy.cfg rendu (monté en lecture seule), manifeste de politique (matrice d'accès, adresse de chaque droit, pomeguac_api_routes), liens libres, attributs de publication et droits de groupe Guacamole, présentation par audience."
+        source: "haproxy.cfg rendu (monté en lecture seule), manifeste de politique (matrice d'accès, adresse de chaque droit, sportal_api_routes), liens libres, attributs de publication et droits de groupe Guacamole, présentation par audience."
         mecanisme: "Évaluation des conditions d'ACL HAProxy (haproxy_access.py) et projection du catalogue (routes/app_links.py). [routes/policy.py effective_access]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -3612,7 +3612,7 @@ paths:
         '503': { description: "Manifeste indisponible (non généré). Aucun fallback.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/policy/role-tabs/{role}:
     parameters:
-      - { name: role, in: path, required: true, schema: { type: string }, description: "Identifiant d'un rôle de pomeguac_portal_roles. Inconnu : 404 unknown_role." }
+      - { name: role, in: path, required: true, schema: { type: string }, description: "Identifiant d'un rôle de sportal_portal_roles. Inconnu : 404 unknown_role." }
     get:
       tags: [policy]
       operationId: getRoleTabs
@@ -3632,7 +3632,7 @@ paths:
         'console:corr_tabs') est renommé au démarrage de l'API vers le rôle
         `correspondants`, sans écraser un réglage déjà migré.
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'console:role_tabs:<role>')."
+        source: "Base portail — sportal_settings (clé 'console:role_tabs:<role>')."
         mecanisme: "Lecture du réglage du rôle ; défaut si absent. [routes/policy.py role_tabs_get]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3658,7 +3658,7 @@ paths:
         Admin seul : aucune capacité ne l'ouvre. Ne modifie AUCUN droit réel (chaque
         endpoint garde son propre contrôle) — seulement ce que l'interface montre.
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'console:role_tabs:<role>')."
+        source: "Base portail — sportal_settings (clé 'console:role_tabs:<role>')."
         mecanisme: "Admin requis ; validation contre allTabs ; upsert. [routes/policy.py role_tabs_set]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -3682,7 +3682,7 @@ paths:
       operationId: listApplications
       summary: Applications de l'inventaire, filtrées selon l'appelant
       description: >
-        Applications déclarées par l'inventaire (pomeguac_portal_apps). Lecture
+        Applications déclarées par l'inventaire (sportal_portal_apps). Lecture
         seule ; le catalogue se modifie dans l'inventaire. Tout utilisateur
         authentifié, sans capacité.
 
@@ -3708,7 +3708,7 @@ paths:
       description: >
         Configuration servie au front. Outre le domaine, les groupes et les
         applications, elle porte les RÔLES de l'appelant et ses CAPACITÉS
-        effectives, calculés depuis l'inventaire (`pomeguac_portal_roles`) et les
+        effectives, calculés depuis l'inventaire (`sportal_portal_roles`) et les
         groupes de son jeton : le front n'affiche une entrée de navigation que si la
         capacité correspondante est présente, et ne teste jamais un nom de rôle.
         Un admin reçoit toutes les capacités. Utilisateur sans rôle : `roles` et
@@ -3725,7 +3725,7 @@ paths:
         présentation : un utilisateur sans rôle garde ses propres audiences. Admin :
         tout.
       x-alimentation:
-        source: "Inventaire (pomeguac_portal_roles, pomeguac_portal_view_audiences) rendu dans .env (PORTAL_ROLES, PORTAL_VIEW_AUDIENCES) et policy-manifest.json + groupes du jeton."
+        source: "Inventaire (sportal_portal_roles, sportal_portal_view_audiences) rendu dans .env (PORTAL_ROLES, PORTAL_VIEW_AUDIENCES) et policy-manifest.json + groupes du jeton."
         mecanisme: "Résolution rôles -> capacités ; filtrage des applications et des audiences par visibilité. [routes/portal_apps.py get_portal_config]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3750,7 +3750,7 @@ paths:
                   applications: { type: object, additionalProperties: true, description: "Applications visibles de l'appelant, indexées par id." }
                   roles:
                     type: array
-                    description: "Rôles de l'appelant (pomeguac_portal_roles dont le groupe figure dans son jeton). Vide pour un admin qui ne porte aucun groupe de rôle."
+                    description: "Rôles de l'appelant (sportal_portal_roles dont le groupe figure dans son jeton). Vide pour un admin qui ne porte aucun groupe de rôle."
                     items: { $ref: '#/components/schemas/PortalRole' }
                   capabilities:
                     type: array
@@ -3759,7 +3759,7 @@ paths:
                   roleCatalogue:
                     type: array
                     description: >
-                      ADMIN SEUL : tous les rôles de l'inventaire (pomeguac_portal_roles),
+                      ADMIN SEUL : tous les rôles de l'inventaire (sportal_portal_roles),
                       dans l'ordre déclaré. Sert à l'admin à désigner le rôle émetteur
                       d'une annonce ou d'un document. Absent pour un non-admin : la
                       liste nomme les groupes réservés des populations cloisonnées.
@@ -3778,7 +3778,7 @@ paths:
 
 
         Une application de l'inventaire marquée non déployée (`deployed: false`,
-        drapeau `pomeguac_deploy_<service>` à `false`) n'est rendue à personne : sa
+        drapeau `sportal_deploy_<service>` à `false`) n'est rendue à personne : sa
         tuile mènerait à un service arrêté.
 
 
@@ -3793,7 +3793,7 @@ paths:
         du portail (`PORTAL_USER_GROUP`), soit le même public qu'avant. Migration
         idempotente, qui ne touche pas une publication qui a déjà ses groupes.
       x-alimentation:
-        source: "policy-manifest.json, pomeguac_settings ('links:free'), attributs des connexions Guacamole."
+        source: "policy-manifest.json, sportal_settings ('links:free'), attributs des connexions Guacamole."
         mecanisme: "Fusion puis filtrage par groupes de l'appelant. [routes/app_links.py my_app_links]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3904,7 +3904,7 @@ paths:
       summary: Overrides de texte du portail
       description: "Map des textes surchargés par l'admin. Le front la fusionne avec ses défauts codés (t('clé','défaut')). Lisible par tout utilisateur authentifié."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'content_texts')."
+        source: "Base portail — sportal_settings (clé 'content_texts')."
         mecanisme: "Lecture directe du magasin clé/valeur. [routes/content.py get_texts]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3918,7 +3918,7 @@ paths:
       summary: Remplacer les overrides de texte (admin)
       description: "Remplace la map d'overrides. Une clé retirée = retour au défaut codé. Refuse un vidage total sans force=true (409)."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'content_texts')."
+        source: "Base portail — sportal_settings (clé 'content_texts')."
         mecanisme: "Validation (clés [a-z0-9._-], longueur bornée) puis upsert. [routes/content.py put_texts]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -3936,7 +3936,7 @@ paths:
       summary: Lister les pages d'aide
       description: "Non-admin : pages actives visibles selon ses groupes. Admin : toutes."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'help_pages')."
+        source: "Base portail — sportal_settings (clé 'help_pages')."
         mecanisme: "Lecture + filtrage par groupe côté serveur. [routes/content.py list_pages]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3947,7 +3947,7 @@ paths:
       operationId: createHelpPage
       summary: Créer une page d'aide (admin)
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'help_pages')."
+        source: "Base portail — sportal_settings (clé 'help_pages')."
         mecanisme: "Validation slug/title puis ajout à la liste. [routes/content.py create_page]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HelpPage' } } } }
@@ -3965,7 +3965,7 @@ paths:
       summary: Lire une page d'aide (HTML rendu)
       description: "body_html = Markdown rendu + sanitizé. body_md ajouté pour les admins (édition). 404 si absente ou non visible."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'help_pages')."
+        source: "Base portail — sportal_settings (clé 'help_pages')."
         mecanisme: "Lecture + rendu Markdown -> HTML sanitizé (bleach). [routes/content.py get_page]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -3977,7 +3977,7 @@ paths:
       summary: Mettre à jour une page d'aide (admin)
       description: "Le slug de l'URL fait foi (pas de rename silencieux)."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'help_pages')."
+        source: "Base portail — sportal_settings (clé 'help_pages')."
         mecanisme: "Remplacement de la page par slug. [routes/content.py update_page]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HelpPage' } } } }
@@ -3991,7 +3991,7 @@ paths:
       operationId: deleteHelpPage
       summary: Supprimer une page d'aide (admin)
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'help_pages')."
+        source: "Base portail — sportal_settings (clé 'help_pages')."
         mecanisme: "Retrait de la liste. [routes/content.py delete_page]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4013,7 +4013,7 @@ paths:
         groupes n'est PAS appliquée ici (c'est /api/catalogue qui filtre pour
         l'utilisateur) : l'admin voit l'ensemble.
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'links:free')."
+        source: "Base portail — sportal_settings (clé 'links:free')."
         mecanisme: "load_free_links() normalise la liste stockée. [routes/links.py list_links]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4035,7 +4035,7 @@ paths:
         liens libres). Seules les URL http/https sont acceptées (un lien est un
         raccourci de navigation, pas un vecteur javascript:/data:). Tracé.
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'links:free')."
+        source: "Base portail — sportal_settings (clé 'links:free')."
         mecanisme: "Validation label/url/groups ; _slug + _unique_id ; persistance ; session_trace('modif_liens'). [routes/links.py create_link]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -4091,7 +4091,7 @@ paths:
       summary: Modifier un lien libre (admin)
       description: "Remplace libellé/URL/icône/groupes d'un lien. L'`id` est immuable (le masquage par audience y est indexé). Tracé."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'links:free')."
+        source: "Base portail — sportal_settings (clé 'links:free')."
         mecanisme: "Recherche par id ; remplacement ; persistance ; session_trace('modif_liens'). [routes/links.py update_link]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -4112,7 +4112,7 @@ paths:
       summary: Supprimer un lien libre (admin)
       description: "Retire un raccourci. Tracé."
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'links:free')."
+        source: "Base portail — sportal_settings (clé 'links:free')."
         mecanisme: "Retrait par id ; persistance ; session_trace('modif_liens'). [routes/links.py delete_link]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -4275,7 +4275,7 @@ paths:
         visibilité, cf. info.description) — un correspondant consulte ainsi la vue
         des agents de sa population. Sinon `403 out_of_scope`. Admin : tout groupe.
       x-alimentation:
-        source: "Réglage 'content:<vue>' par audience (pomeguac_settings)."
+        source: "Réglage 'content:<vue>' par audience (sportal_settings)."
         mecanisme: "Résolution de l'audience, visibilité du groupe, lecture. [routes/content.py get_presentation]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4302,7 +4302,7 @@ paths:
         enregistré en cas de refus. Admin : tout groupe existant.
       x-capability: presentation.write
       x-alimentation:
-        source: "Réglage 'content:<vue>' par audience (pomeguac_settings)."
+        source: "Réglage 'content:<vue>' par audience (sportal_settings)."
         mecanisme: "Capacité ou admin ; visibilité du groupe ; upsert des clés fournies. [routes/content.py put_presentation]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -4353,11 +4353,11 @@ paths:
         émetteur, est rattachée au rôle `correspondants` au démarrage de l'API
         (migration idempotente, aucune donnée supprimée).
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'announcement:<rôle>', une annonce par rôle émetteur)."
+        source: "Base portail — sportal_settings (clé 'announcement:<rôle>', une annonce par rôle émetteur)."
         mecanisme: "Population de l'appelant (roles.in_population) pour chaque rôle de l'inventaire, ou rôle désigné, puis lecture de l'annonce de ce rôle. [routes/content.py get_announcement]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
-        - { name: role, in: query, required: false, schema: { type: string }, description: "Rôle émetteur dont l'annonce est lue (pomeguac_portal_roles)." }
+        - { name: role, in: query, required: false, schema: { type: string }, description: "Rôle émetteur dont l'annonce est lue (sportal_portal_roles)." }
       responses:
         '200':
           description: "Annonces applicables."
@@ -4396,7 +4396,7 @@ paths:
         (`403 role_not_held` sinon).
       x-capability: announce.publish
       x-alimentation:
-        source: "Base portail — pomeguac_settings (une annonce par rôle émetteur)."
+        source: "Base portail — sportal_settings (une annonce par rôle émetteur)."
         mecanisme: "Capacité ou admin ; résolution du rôle émetteur ; upsert {role, message, active, updated_at} pour ce rôle. [routes/content.py put_announcement]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -4409,7 +4409,7 @@ paths:
               properties:
                 message: { type: string, maxLength: 500 }
                 active: { type: boolean }
-                role: { type: string, description: "Rôle émetteur (pomeguac_portal_roles). Obligatoire pour un admin ou un appelant à plusieurs rôles émetteurs.", example: correspondants-example }
+                role: { type: string, description: "Rôle émetteur (sportal_portal_roles). Obligatoire pour un admin ou un appelant à plusieurs rôles émetteurs.", example: correspondants-example }
       responses:
         '200': { description: "Annonce enregistrée : { role, message, active, updated_at }.", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '400': { description: "Message trop long, ou absent pour une publication, ou rôle émetteur non désigné alors qu'il est obligatoire (code role_required).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -4420,7 +4420,7 @@ paths:
   # Petits fichiers (10 Mo, 20 au plus PAR RÔLE ÉMETTEUR) stockés dans la base du
   # portail, liés depuis les pages d'aide par /api/documents/{id}. Admin ou capacité
   # documents.manage. Chaque document porte son rôle émetteur (`role`, colonne de
-  # pomeguac_document ajoutée par db.py::ensure_schema) ; liste, téléchargement,
+  # sportal_document ajoutée par db.py::ensure_schema) ; liste, téléchargement,
   # ajout et suppression sont limités à la population de ce rôle.
   /api/documents:
     get:
@@ -4439,7 +4439,7 @@ paths:
         (colonne `role` ajoutée par db.py::ensure_schema, migration idempotente).
       x-capability: documents.manage
       x-alimentation:
-        source: "Base portail — table pomeguac_document (colonne rôle émetteur)."
+        source: "Base portail — table sportal_document (colonne rôle émetteur)."
         mecanisme: "Lecture des métadonnées (jamais le contenu), filtrée par population du rôle émetteur. [routes/documents.py list_documents]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -4467,7 +4467,7 @@ paths:
         20 documents et 10 Mo évalué sur ce rôle émetteur.
       x-capability: documents.manage
       x-alimentation:
-        source: "Agent hôte-Guacamole GET /drives/{user}/file ; base portail — table pomeguac_document."
+        source: "Agent hôte-Guacamole GET /drives/{user}/file ; base portail — table sportal_document."
         mecanisme: "Capacité ou admin ; résolution du rôle émetteur ; lecture par l'agent puis INSERT avec le rôle. [routes/documents.py add_document]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [path], properties: { path: { type: string }, role: { type: string, description: "Rôle émetteur. Obligatoire pour un admin ou un appelant à plusieurs rôles émetteurs." } } } } } }
@@ -4494,7 +4494,7 @@ paths:
         `403 out_of_scope`. Admin : tous.
       x-capability: documents.manage
       x-alimentation:
-        source: "Base portail — table pomeguac_document."
+        source: "Base portail — table sportal_document."
         mecanisme: "Capacité ou admin ; population du rôle émetteur ; contenu servi en pièce jointe, X-Content-Type-Options nosniff. [routes/documents.py download_document]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4512,7 +4512,7 @@ paths:
         tout document.
       x-capability: documents.manage
       x-alimentation:
-        source: "Base portail — table pomeguac_document."
+        source: "Base portail — table sportal_document."
         mecanisme: "Capacité ou admin ; appartenance du rôle émetteur aux rôles de l'appelant ; DELETE ... RETURNING. [routes/documents.py delete_document]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4527,7 +4527,7 @@ paths:
       description: "Titulaire de la capacité `anomaly.declare` : ses propres déclarations. Admin : toutes, filtre optionnel ?status=open|resolved."
       x-capability: anomaly.declare
       x-alimentation:
-        source: "Base portail — table pomeguac_anomaly_report."
+        source: "Base portail — table sportal_anomaly_report."
         mecanisme: "SELECT filtré par reported_by pour un non-admin. [routes/anomalies.py list_anomalies]"
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
@@ -4546,7 +4546,7 @@ paths:
         client. Les logs eux-mêmes ne sont jamais copiés en base.
       x-capability: anomaly.declare
       x-alimentation:
-        source: "Base portail — table pomeguac_anomaly_report."
+        source: "Base portail — table sportal_anomaly_report."
         mecanisme: "INSERT ; session_trace('anomaly_reported'). [routes/anomalies.py create_anomaly]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AnomalyReportCreate' } } } }
@@ -4564,7 +4564,7 @@ paths:
       description: "404 uniforme pour un déclarant qui tente l'id d'un tiers (pas de fuite d'existence) : une anomalie n'appartient qu'à son déclarant, ce n'est pas une cible de périmètre."
 
       x-alimentation:
-        source: "Base portail — table pomeguac_anomaly_report."
+        source: "Base portail — table sportal_anomaly_report."
         mecanisme: "SELECT par id. [routes/anomalies.py get_anomaly]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4576,7 +4576,7 @@ paths:
       summary: Marquer une anomalie résolue (admin)
       description: "Seule transition supportée : open -> resolved."
       x-alimentation:
-        source: "Base portail — table pomeguac_anomaly_report."
+        source: "Base portail — table sportal_anomaly_report."
         mecanisme: "UPDATE conditionné à status='open' ; session_trace('anomaly_resolved'). [routes/anomalies.py resolve_anomaly]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [resolved] } } } } } }
@@ -4592,7 +4592,7 @@ paths:
       summary: Rejeter une anomalie sans changelog (admin)
       description: "Déclaration invalide (doublon, test, hors-sujet). Suppression physique ; trace conservée dans session_trace avant suppression."
       x-alimentation:
-        source: "Base portail — table pomeguac_anomaly_report."
+        source: "Base portail — table sportal_anomaly_report."
         mecanisme: "session_trace('anomaly_rejected') puis DELETE. [routes/anomalies.py reject_anomaly]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -4633,7 +4633,7 @@ paths:
         échoue après la création de la page, l'anomalie reste visible mais toute
         nouvelle tentative échoue proprement en 409 (slug déjà utilisé).
       x-alimentation:
-        source: "Base portail — pomeguac_settings (clé 'content:changelog') + table pomeguac_anomaly_report."
+        source: "Base portail — sportal_settings (clé 'content:changelog') + table sportal_anomaly_report."
         mecanisme: "Réutilise _load/_save/_normalize_page de content.py puis DELETE ; session_trace('anomaly_converted'). [routes/anomalies.py convert_anomaly]"
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AnomalyConvertRequest' } } } }

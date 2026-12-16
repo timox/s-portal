@@ -1,7 +1,0 @@
----
-galaxy_info:
-  author: pomeguac
-  description: Anti-bot service (captcha / puzzle / quiz) for the portal, core-hosted
-  license: MIT
-
-dependencies: []

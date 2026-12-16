@@ -11,48 +11,48 @@
 #   - deploy-core.yml a ete execute au moins une fois (genere le .env)
 #   - hostname pingvin.example.com declare cote Kemp (URL autorisee)
 #   - client OIDC "pingvin-share" cree dans Keycloak (admin externe), puis
-#     OIDC saisi dans l'UI pingvin /admin/config (cf roles/pomeguac_pingvin/README.md)
+#     OIDC saisi dans l'UI pingvin /admin/config (cf roles/sportal_pingvin/README.md)
 #
 # Variables heritees (group_vars/all/main.yml) :
-#   pomeguac_domain                domaine principal
-#   pomeguac_pingvin_hostname      pingvin.example.com
-#   pomeguac_pingvin_version       version du container
-#   pomeguac_pingvin_backend_host  IP satellite (route HAProxy)
+#   sportal_domain                domaine principal
+#   sportal_pingvin_hostname      pingvin.example.com
+#   sportal_pingvin_version       version du container
+#   sportal_pingvin_backend_host  IP satellite (route HAProxy)
 #
 # Usage :
 #   ansible-playbook ansible/deploy-pingvin.yml
 # =============================================================================
 
 - name: Deploy pingvin-share-x file sharing
-  hosts: pomeguac_pingvin
+  hosts: sportal_pingvin
   become: true
   gather_facts: false
 
   vars:
-    pomeguac_deploy_pingvin: true
+    sportal_deploy_pingvin: true
     # Defense en profondeur : cible un satellite. On pose le flag ici (en plus
-    # de l'inventaire) pour que pomeguac_config ne deploie
+    # de l'inventaire) pour que sportal_config ne deploie
     # JAMAIS credentials-api ici.
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/assert_env_exists.yml
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
     # Sync du projet (controleur = source unique de verite) vers la cible +
     # rendu du .env. Sans cette etape les modifs cote controleur
     # (docker-compose.yml) ne se propagent pas -> drift.
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - always
         - config
 
-    - role: pomeguac_pingvin
+    - role: sportal_pingvin
       tags:
         - pingvin
         - deploy

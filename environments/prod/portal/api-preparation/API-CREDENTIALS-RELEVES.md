@@ -39,7 +39,7 @@ réutilisables », **par conception** (cf. `routes/__init__.py`) :
   historique consommée par `portal.js`.
 - **v3** `/api/credential-accounts` (CRUD, **user**) — additive, « pour usage futur ».
 
-Stockage **commun** (`pomeguac_credential_account`). Ce n'est donc pas un bug mais un
+Stockage **commun** (`sportal_credential_account`). Ce n'est donc pas un bug mais un
 **état de transition** à converger. La maquette n'attend **qu'une** notion, forme
 `{id, label, login, source}`.
 - **Q1a** : on converge le front sur **v3** (et v2 déprécié), ou l'inverse ?

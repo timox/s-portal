@@ -127,7 +127,7 @@ def _list_connections_admin():
                 perms.setdefault(row['connection_id'], []).append(row['username'])
 
             # Credentials actifs par connexion (modele v3 : bindings + comptes).
-            # Ces tables (pomeguac_credential_binding / _account) vivent dans la
+            # Ces tables (sportal_credential_binding / _account) vivent dans la
             # base PORTAIL, pas dans la base Guacamole que pointe `cur` : on ouvre
             # une connexion PORTAIL dediee. Le filtre `b.source = src['name']`
             # rattache les bindings a la source Guacamole courante.
@@ -140,14 +140,14 @@ def _list_connections_admin():
                 pcur.execute("""
                     SELECT EXISTS (
                         SELECT 1 FROM information_schema.tables
-                        WHERE table_name = 'pomeguac_credential_binding'
+                        WHERE table_name = 'sportal_credential_binding'
                     )
                 """)
                 if pcur.fetchone()['exists']:
                     pcur.execute("""
                         SELECT b.connection_id, b.owner_username AS username, a.login AS ad_login
-                        FROM pomeguac_credential_binding b
-                        JOIN pomeguac_credential_account a ON a.id = b.credential_account_id
+                        FROM sportal_credential_binding b
+                        JOIN sportal_credential_account a ON a.id = b.credential_account_id
                         WHERE a.is_active = TRUE AND b.source = %s
                     """, (src['name'],))
                     for row in pcur.fetchall():
@@ -860,7 +860,7 @@ def create_base_template():
         return jsonify({'error': 'kind attendu parmi : %s' % ', '.join(sorted(MODELES_DE_BASE)),
                         'code': 'bad_request'}), 400
     # L'inventaire fournit le DEFAUT, il n'interdit rien. Pour un modele de
-    # ferme, le broker et la gateway viennent de pomeguac_rdweb_broker_host /
+    # ferme, le broker et la gateway viennent de sportal_rdweb_broker_host /
     # _gateway_host : on ne les saisit pas a chaque fois. Mais un admin qui cree
     # SON modele sur un autre hote le pose dans la requete, et c'est sa valeur
     # qui s'applique — creer un modele est un geste manuel, pas une synchro.

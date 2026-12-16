@@ -224,7 +224,7 @@ function RdwebSync() {
 
         {err && (
           <Banner tone="danger" title={err.code === 503 ? 'Compte de service RDWeb non configuré' : err.code === 502 ? 'RD Web Access injoignable' : err.code === 403 ? 'Accès refusé' : 'Erreur'}>
-            {err.msg}{err.code === 503 ? ' — renseigner pomeguac_rdweb_sa_user / pomeguac_rdweb_sa_password dans l\'inventaire.' : ''}
+            {err.msg}{err.code === 503 ? ' — renseigner sportal_rdweb_sa_user / sportal_rdweb_sa_password dans l\'inventaire.' : ''}
           </Banner>
         )}
 

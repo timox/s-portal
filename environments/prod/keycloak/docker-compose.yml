@@ -27,7 +27,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - pomeguac-net
+      - sportal-net
 
   keycloak:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.0.7}
@@ -68,12 +68,12 @@ services:
       keycloak-db:
         condition: service_healthy
     networks:
-      - pomeguac-net
+      - sportal-net
 
 volumes:
   keycloak-db-data:
   keycloak-data:
 
 networks:
-  pomeguac-net:
+  sportal-net:
     external: true

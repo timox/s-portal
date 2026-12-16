@@ -1,0 +1,117 @@
+---
+# =============================================================================
+# Create host directories required by the guacamole containers.
+#
+# Directory purposes:
+#   postgres  — PostgreSQL data volume (uid/gid 70 = postgres in alpine image)
+#   drive     — Per-user RDP shared drives (${GUAC_USERNAME} subdirectories)
+#   record    — Session recordings
+#   extensions — Guacamole extension JARs (openid, linshare, json-auth, etc.)
+#   ca-certs  — Custom CA certificates trusted by guacd (RDS Gateway TLS)
+# =============================================================================
+
+- name: Create guacamole postgres data directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_data_base }}/postgres"
+    state: directory
+    owner: "{{ sportal_postgres_data_uid }}"
+    group: "{{ sportal_postgres_data_gid }}"
+    mode: "0700"
+  become: true
+  tags:
+    - guacamole
+
+- name: Create guacamole drive directory
+  # owner/group = uid dedie guacd (64200, hors comptes hote) ; setgid (2770) ->
+  # les fichiers crees/livres heritent du groupe guacd, lecteur du drive RDP.
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_data_base }}/drive"
+    state: directory
+    owner: "{{ sportal_guacamole_uid | default(64200) }}"
+    group: "{{ sportal_guacamole_gid | default(64200) }}"
+    mode: "2770"
+  become: true
+  tags:
+    - guacamole
+
+- name: Detect drive/record data not owned by guacd uid (migration vers uid dedie)
+  ansible.builtin.command: >-
+    find {{ sportal_guacamole_data_base }}/drive {{ sportal_guacamole_recording_host_path }}
+    -not -uid {{ sportal_guacamole_uid | default(64200) }} -print -quit
+  register: guac_drive_wrong_owner
+  changed_when: false
+  failed_when: false
+  become: true
+  tags:
+    - guacamole
+
+- name: Migrate drive/record ownership to guacd uid (modes des fichiers preserves)
+  ansible.builtin.command: >-
+    chown -R {{ sportal_guacamole_uid | default(64200) }}:{{ sportal_guacamole_gid | default(64200) }}
+    {{ sportal_guacamole_data_base }}/drive {{ sportal_guacamole_recording_host_path }}
+  when: guac_drive_wrong_owner.stdout | default('') | length > 0
+  become: true
+  tags:
+    - guacamole
+
+- name: Create guacamole session recording directory
+  # Permissions conformes aux recommandations Apache Guacamole :
+  # - owner guacd (UID 1000 dans l'image Dockerfile.guacd) pour write
+  # - group guacd (GID 1000) pour que Tomcat puisse read
+  # - mode 2770 : rwxrws--- = setgid pour que les fichiers crees par guacd
+  #   heritent du groupe guacd (Tomcat les lit via le group)
+  # Nos images tournent actuellement en root (le mode n'est pas bloquant),
+  # mais on applique les perms Apache pour etre robuste si passage non-root.
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_recording_host_path }}"
+    state: directory
+    owner: "{{ sportal_guacamole_recording_uid | default(sportal_guacamole_uid) | default(64200) }}"
+    group: "{{ sportal_guacamole_recording_gid | default(sportal_guacamole_gid) | default(64200) }}"
+    mode: "2770"
+  become: true
+  tags:
+    - guacamole
+
+- name: Create guacamole extensions directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_data_base }}/extensions"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - guacamole
+
+- name: Create guacamole ca-certs directory
+  ansible.builtin.file:
+    path: "{{ sportal_guacamole_data_base }}/ca-certs"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - guacamole
+
+- name: Create postgres log directory (mounted into guacamole-db)
+  ansible.builtin.file:
+    path: /data/logs/postgres
+    state: directory
+    owner: "{{ sportal_postgres_data_uid }}"
+    group: "{{ sportal_postgres_data_gid }}"
+    mode: "0755"
+  become: true
+  tags:
+    - guacamole
+
+- name: Create guacd log directory (mounted into guacamole-daemon)
+  ansible.builtin.file:
+    path: /data/logs/guacd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - guacamole

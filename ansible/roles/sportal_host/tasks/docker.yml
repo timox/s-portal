@@ -1,0 +1,90 @@
+---
+# Install Docker Engine and docker-compose-plugin via official apt repository
+
+- name: Install Docker apt repository keyring dependencies
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+    state: present
+
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+
+- name: Check if Docker GPG key exists
+  ansible.builtin.stat:
+    path: /etc/apt/keyrings/docker.gpg
+  register: sportal_host_docker_gpg_stat
+
+- name: Download Docker GPG key
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      curl -fsSL https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg \
+        | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+      chmod a+r /etc/apt/keyrings/docker.gpg
+    executable: /bin/bash
+  when: not sportal_host_docker_gpg_stat.stat.exists
+  changed_when: true
+
+- name: Add Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') }}
+      signed-by=/etc/apt/keyrings/docker.gpg]
+      https://download.docker.com/linux/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} stable
+    state: present
+    filename: docker
+    update_cache: true
+
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+  notify: restart docker
+
+- name: Enable and start Docker service
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Add deploy user to docker group
+  ansible.builtin.user:
+    name: "{{ sportal_host_deploy_user }}"
+    groups: docker
+    append: true
+  when: sportal_host_deploy_user != 'root'
+
+- name: Configure Docker daemon
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ sportal_host_docker_daemon_config | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart docker
+  when: sportal_host_configure_docker_daemon | bool
+
+# Applique MAINTENANT un éventuel restart Docker (data-root, log-driver…) au lieu
+# d'attendre la fin du play. Sans ce flush, le handler « restart docker » tourne
+# APRÈS sportal_common (création de sportal-net) : un changement de data-root
+# (/var/lib/docker -> /data/docker) repart alors sur un root neuf et EFFACE le
+# réseau ET les conteneurs créés entre-temps. En flushant ici, Docker redémarre
+# sur son nouveau root avant toute création de réseau/conteneur. Cf incident
+# linshare (.87) du 2026-07-24 : data-root migré en fin de play -> stack wipée
+# (données bind-mount préservées, mais conteneurs/réseau perdus).
+- name: Flush handlers — apply Docker daemon restart before networks/containers
+  ansible.builtin.meta: flush_handlers

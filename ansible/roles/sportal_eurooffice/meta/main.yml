@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: sportal_eurooffice
+  author: sportal
+  description: >
+    Deploie Euro-Office Document Server (fork d'ONLYOFFICE Docs) via docker compose v2,
+    WOPI active, pour l'edition en ligne depuis Filestash. HTTP en clair, joint par HAProxy
+    (navigateur) et par Filestash (discovery) ; le TLS est termine par HAProxy.
+    Active par sportal_deploy_eurooffice.
+  license: MIT
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+
+dependencies: []

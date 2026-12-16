@@ -4,7 +4,7 @@
 # =============================================================================
 #
 # Playbook AUTONOME : deploie Euro-Office (editeur bureautique en ligne, WOPI) sur la VM
-# satellite du groupe pomeguac_eurooffice, sans toucher au core.
+# satellite du groupe sportal_eurooffice, sans toucher au core.
 #
 # Prerequis :
 #   - secret JWT dans OpenBao :
@@ -13,7 +13,7 @@
 #   - flux 99 a 101 de MATRICE-FLUX.md ouverts
 #
 # Puis, pour le lien avec Filestash et la publication :
-#   ansible-playbook deploy-filestash.yml -e pomeguac_filestash_build_local=true
+#   ansible-playbook deploy-filestash.yml -e sportal_filestash_build_local=true
 #                                                   # features.office + garde WOPI du plugin (sas)
 #   ansible-playbook deploy-core.yml --tags haproxy # route eof.<domaine>
 #
@@ -23,13 +23,13 @@
 # =============================================================================
 
 - name: Deploy Euro-Office Document Server
-  hosts: pomeguac_eurooffice
+  hosts: sportal_eurooffice
   become: true
   gather_facts: false
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags: [always]
 
-    - role: pomeguac_eurooffice
+    - role: sportal_eurooffice
       tags: [eurooffice, deploy]

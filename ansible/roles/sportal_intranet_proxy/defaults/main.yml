@@ -1,0 +1,6 @@
+---
+sportal_intranet_proxy_compose_dir: "{{ sportal_project_dir }}/environments/prod/intranet-proxy"
+sportal_intranet_proxy_env_file: "{{ sportal_project_dir }}/environments/prod/.env"
+sportal_intranet_proxy_backend_host: "{{ sportal_intranet_backend_host }}"
+sportal_intranet_proxy_backend_port: "{{ sportal_intranet_backend_port | default(80) }}"
+sportal_intranet_proxy_public_hostname: "{{ sportal_intranet_hostname }}"

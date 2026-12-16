@@ -44,10 +44,10 @@ create_networks() {
     # Reseaux externes requis par les docker-compose
     # Format: "nom_reseau:subnet" (subnet optionnel)
     local networks=(
-        "pomeguac-net:172.20.2.0/24"
-        "pomeguac-net:172.20.1.0/24"
-        "pomeguac-net:172.20.3.0/24"
-        "pomeguac-net:172.20.4.0/24"
+        "sportal-net:172.20.2.0/24"
+        "sportal-net:172.20.1.0/24"
+        "sportal-net:172.20.3.0/24"
+        "sportal-net:172.20.4.0/24"
     )
 
     for net_config in "${networks[@]}"; do

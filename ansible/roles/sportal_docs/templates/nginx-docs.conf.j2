@@ -1,0 +1,111 @@
+# Rendu par Ansible (rôle sportal_docs) — frontal nginx de Docs.
+# Repris de docker/files/production/etc/nginx/conf.d/default.conf.template
+# (amont, {{ sportal_docs_version }}). Deux écarts :
+#   - /media/ vise le S3 interne en http (amont : https codé en dur) ;
+#   - X-Forwarded-Proto https vers le backend, pour que les appels internes
+#     (yhub, convertisseur) ne soient pas redirigés vers https par Django. Tout
+#     le trafic public arrive déjà en TLS (Kemp, HAProxy).
+
+upstream docs_backend {
+    server docs-backend:8000 fail_timeout=0;
+}
+
+upstream docs_frontend {
+    server docs-frontend:3000 fail_timeout=0;
+}
+
+server {
+    listen 8083;
+    server_name localhost;
+    charset utf-8;
+
+    client_max_body_size 10m;
+    server_tokens off;
+
+    location @proxy_to_docs_backend {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+
+        proxy_redirect off;
+        proxy_pass http://docs_backend;
+    }
+
+    location @proxy_to_docs_frontend {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_redirect off;
+        proxy_pass http://docs_frontend;
+    }
+
+    location / {
+        try_files $uri @proxy_to_docs_frontend;
+    }
+
+    location /api {
+        try_files $uri @proxy_to_docs_backend;
+    }
+
+    location /admin {
+        try_files $uri @proxy_to_docs_backend;
+    }
+
+    location /external_api {
+        try_files $uri @proxy_to_docs_backend;
+    }
+
+    location /static {
+        try_files $uri @proxy_to_docs_backend;
+    }
+
+    # Serveur de collaboration : seules ces routes sont publiées ; les autres
+    # (create-ydoc, migrate, reset…) restent internes au backend.
+    location /collaboration/ws/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_pass http://docs-yhub:3002;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Host $host;
+    }
+
+    location ~ ^/collaboration/(ydoc|rollback|prune|changeset|activity|jwks)/ {
+        proxy_pass http://docs-yhub:3002;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Host $host;
+    }
+
+    # Médias : le backend autorise et signe, nginx lit dans le S3 interne.
+    location /media/ {
+        auth_request /media-auth;
+        auth_request_set $authHeader $upstream_http_authorization;
+        auth_request_set $authDate $upstream_http_x_amz_date;
+        auth_request_set $authContentSha256 $upstream_http_x_amz_content_sha256;
+
+        proxy_set_header Authorization $authHeader;
+        proxy_set_header X-Amz-Date $authDate;
+        proxy_set_header X-Amz-Content-SHA256 $authContentSha256;
+
+        proxy_pass http://docs-s3:9000/{{ sportal_docs_bucket }}/;
+        proxy_set_header Host docs-s3:9000;
+
+        add_header Content-Security-Policy "default-src 'none'" always;
+    }
+
+    location /media-auth {
+        proxy_pass http://docs_backend/api/v1.0/documents/media-auth/;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Original-URL $request_uri;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header X-Original-Method $request_method;
+    }
+}

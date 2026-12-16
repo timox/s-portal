@@ -1,0 +1,17 @@
+[Unit]
+Description=Sportal Agent (host capability bastion) — VM Guacamole
+After=docker.service
+Wants=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 {{ sportal_bastion_agent_script_path }}
+Environment=AGENT_PORT={{ sportal_bastion_agent_port }}
+Environment=AGENT_ALLOWLIST={{ sportal_bastion_agent_allowlist }}
+Environment=BASTION_SCRIPT={{ sportal_bastion_agent_path }}
+Environment=BASTION_TARGETS={{ sportal_bastion_targets_file }}
+Environment=PORTAL_ADMIN_GROUP={{ sportal_portal_admin_group }}
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target

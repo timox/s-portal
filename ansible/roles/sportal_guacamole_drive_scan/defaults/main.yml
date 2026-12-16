@@ -1,0 +1,21 @@
+---
+# =============================================================================
+# sportal_guacamole_drive_scan — defaults
+# =============================================================================
+# Sas antivirus du drive Guacamole. Déployé sur la VM satellite Guacamole.
+# Activer : sportal_deploy_guacamole_drive_scan: true
+# =============================================================================
+
+sportal_guacamole_drive_scan_project_dir: "{{ sportal_project_dir }}"
+
+# Version de l'image ClamAV (alignée sur le reste de la stack).
+sportal_guacamole_clamav_version: "1.4"
+
+# Backend de scan : clamd (défaut) | icap (ESET ESSL, réservé/non implémenté).
+sportal_guacamole_scan_backend: "clamd"
+
+# Répertoires sur l'hôte (le drive existe déjà, créé par sportal_guacamole).
+sportal_guacamole_drive_dir: /data/guacamole/drive
+sportal_guacamole_staging_dir: /data/guacamole/staging
+sportal_guacamole_quarantine_dir: /data/guacamole/quarantine
+sportal_guacamole_clamav_dir: /data/guacamole/clamav

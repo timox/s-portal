@@ -43,13 +43,13 @@ sql_escape() {
 }
 
 if [ -n "$DB_HOST" ]; then
-    # Mode remote : client psql dockerise sur le reseau pomeguac-net
+    # Mode remote : client psql dockerise sur le reseau sportal-net
     if [ -z "$DB_PASS" ]; then
         echo "ERREUR: GUAC_DB_HOST defini mais GUAC_DB_PASS / GUACAMOLE_DB_PASSWORD absent" >&2
         exit 1
     fi
     _docker_psql() {
-        docker run --rm --log-driver none -i --network pomeguac-net \
+        docker run --rm --log-driver none -i --network sportal-net \
             -e PGPASSWORD="$DB_PASS" \
             postgres:15-alpine \
             psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" "$@"
@@ -335,7 +335,7 @@ PYEOF
         echo "Import INI depuis $INI..."
         echo "$SQL" | {
             if [ -n "$DB_HOST" ]; then
-                docker run --rm --log-driver none -i --network pomeguac-net \
+                docker run --rm --log-driver none -i --network sportal-net \
                     -e PGPASSWORD="$DB_PASS" \
                     postgres:15-alpine \
                     psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1

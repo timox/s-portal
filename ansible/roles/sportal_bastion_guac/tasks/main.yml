@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# sportal_bastion_guac — task router
+#
+# Deployment is conditional on sportal_deploy_bastion_guac.
+# When false this role is a no-op, consistent with other optional service
+# roles in the sportal project.
+# =============================================================================
+
+- name: Skip bastion guacamole deployment (sportal_deploy_bastion_guac is false)
+  ansible.builtin.debug:
+    msg: "Bastion Guacamole deployment is disabled — set sportal_deploy_bastion_guac: true to enable"
+  when: not sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac
+
+- name: Create bastion guacamole data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac
+
+- name: Render bastion guacamole configuration files
+  ansible.builtin.include_tasks: config.yml
+  when: sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac
+
+# Transfert sécurisé : un Guacamole hors de la VM du drive a besoin des
+# partages drive/staging/quarantine (CIFS) ET du JAR de l'extension. Les deux
+# font partie du rôle, pas d'un playbook à part : sinon une nouvelle instance
+# démarre sans le panneau (constaté le 2026-11-05 sur .90).
+- name: Mount drive, staging and quarantine shares from the drive host
+  ansible.builtin.include_role:
+    name: sportal_fileshare
+    tasks_from: mount.yml
+    apply:
+      tags: [bastion_guac]
+  when: sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac
+
+- name: Install the secure file transfer extension
+  ansible.builtin.include_role:
+    name: sportal_guacamole_filetransfer_ext
+    apply:
+      tags: [bastion_guac]
+  vars:
+    sportal_guacamole_filetransfer_ext_dest_dir: "{{ sportal_bastion_guac_extensions_path }}"
+    sportal_guacamole_filetransfer_ext_container: bastion-guac-web
+  when: sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac
+
+- name: Deploy bastion guacamole service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_bastion_guac | bool
+  tags:
+    - bastion_guac

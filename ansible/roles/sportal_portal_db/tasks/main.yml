@@ -1,0 +1,22 @@
+---
+# Base PORTAIL dediee (sportal-postgres) — donnees propres du portail, decouplees
+# de la base Guacamole. Port NON publie : joignable uniquement via sportal-net.
+
+- name: Portal DB | Ensure data directory exists
+  ansible.builtin.file:
+    path: "{{ sportal_portal_db_data_dir }}"
+    state: directory
+    mode: "0700"
+  # Ownership gere par l'entrypoint postgres (chown PGDATA au premier init).
+
+- name: Portal DB | Deploy sportal-postgres via docker compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ sportal_portal_db_compose_dir }}"
+    project_name: "{{ sportal_portal_db_project_name }}"
+    env_files:
+      - "{{ env_file }}"
+    state: present
+    pull: missing
+    build: never
+    wait: true
+  tags: [portal-db]

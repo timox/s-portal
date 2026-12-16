@@ -20,7 +20,7 @@ BEGIN;
 --   - cred_name IS NOT NULL → label = cred_name
 --   - Sinon → label = 'connection-{connection_id}' (temporaire, utilisateur va renommer)
 
-INSERT INTO pomeguac_credential_account (owner_username, label, login, encrypted_password, encryption_nonce, expires_in_hours, is_active, created_at, updated_at)
+INSERT INTO sportal_credential_account (owner_username, label, login, encrypted_password, encryption_nonce, expires_in_hours, is_active, created_at, updated_at)
 SELECT DISTINCT
     ucc.username,
     CASE
@@ -46,7 +46,7 @@ ON CONFLICT (owner_username, label) DO NOTHING;
 -- Pour chaque (username, connection_id) legacy, chercher/créer le credential correspondant
 -- et créer une binding vers celui-ci.
 
-INSERT INTO pomeguac_credential_binding (owner_username, source, connection_id, credential_account_id, binding_type, created_at, updated_at)
+INSERT INTO sportal_credential_binding (owner_username, source, connection_id, credential_account_id, binding_type, created_at, updated_at)
 SELECT
     ucc.username,
     'local' as source,  -- nom de la source locale (db.py get_all_db_sources)
@@ -56,7 +56,7 @@ SELECT
     COALESCE(ucc.created_at, CURRENT_TIMESTAMP),
     COALESCE(ucc.updated_at, CURRENT_TIMESTAMP)
 FROM user_connection_credentials ucc
-LEFT JOIN pomeguac_credential_account pca ON
+LEFT JOIN sportal_credential_account pca ON
     pca.owner_username = ucc.username AND
     pca.label = CASE
         WHEN ucc.is_default = TRUE THEN 'AD principal'
@@ -95,9 +95,9 @@ DECLARE
     v_ownership INT;
     v_legacy_active INT;
 BEGIN
-    SELECT COUNT(*) INTO v_cred_account FROM pomeguac_credential_account;
-    SELECT COUNT(*) INTO v_cred_binding FROM pomeguac_credential_binding;
-    SELECT COUNT(*) INTO v_ownership FROM pomeguac_connection_ownership;
+    SELECT COUNT(*) INTO v_cred_account FROM sportal_credential_account;
+    SELECT COUNT(*) INTO v_cred_binding FROM sportal_credential_binding;
+    SELECT COUNT(*) INTO v_ownership FROM sportal_connection_ownership;
     SELECT COUNT(*) INTO v_legacy_active FROM user_connection_credentials WHERE is_active = TRUE;
 
     RAISE NOTICE '==== RAPPORT MIGRATION V2 -> V3 ====';

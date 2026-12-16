@@ -268,7 +268,7 @@ systemctl start docker
 sleep 10
 
 # Redémarrage conteneurs via compose
-cd /data/pomeguac/environments/prod 2>/dev/null && docker compose restart || true
+cd /data/sportal/environments/prod 2>/dev/null && docker compose restart || true
 
 logger "ENTREPRISE Deep cleanup completed"
 EOF

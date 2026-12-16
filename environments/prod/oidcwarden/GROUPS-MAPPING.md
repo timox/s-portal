@@ -44,20 +44,20 @@ collections. Un seul groupe pivot (nom = nom de l'org) suffit pour faire entrer 
 Résultat : user dans `GG-INFRA` → groupe d'org `infra` (matché par ExternalId) → ses
 collections + membre de l'org auto. `GG-APP` → `metier` → sa collection. Etc.
 
-## Configuration côté déploiement (pomeguac)
+## Configuration côté déploiement (sportal)
 
 Variables d'inventaire (`group_vars/all/main.yml`) → rendues dans `.env` par
-`pomeguac_config` → consommées par `oidcwarden/docker-compose.yml` :
+`sportal_config` → consommées par `oidcwarden/docker-compose.yml` :
 
 | Variable inventaire | Env compose | Rôle |
 |---|---|---|
-| `pomeguac_oidcwarden_orgs_all_collections` (déf. `true`) | `SSO_ORGANIZATIONS_ALL_COLLECTIONS` | `false` pour le modèle B |
-| `pomeguac_oidcwarden_orgs_groups_enabled` (déf. `true`) | `SSO_ORGANIZATIONS_GROUPS_ENABLED` | sync groupes OIDC → groupes d'org (prereq `ORG_GROUPS_ENABLED=true`) |
-| `pomeguac_oidcwarden_groups_allowlist` (déf. `""`) | `SSO_PROVIDER_GROUPS_ALLOWLIST` | liste des groupes AD dédiés vaultwarden ; **vide = tous les ~300 groupes AD** |
-| `pomeguac_oidcwarden_orgs_revocation` (déf. `true`) | `SSO_ORGANIZATIONS_REVOCATION` | retrait auto quand le groupe disparaît |
+| `sportal_oidcwarden_orgs_all_collections` (déf. `true`) | `SSO_ORGANIZATIONS_ALL_COLLECTIONS` | `false` pour le modèle B |
+| `sportal_oidcwarden_orgs_groups_enabled` (déf. `true`) | `SSO_ORGANIZATIONS_GROUPS_ENABLED` | sync groupes OIDC → groupes d'org (prereq `ORG_GROUPS_ENABLED=true`) |
+| `sportal_oidcwarden_groups_allowlist` (déf. `""`) | `SSO_PROVIDER_GROUPS_ALLOWLIST` | liste des groupes AD dédiés vaultwarden ; **vide = tous les ~300 groupes AD** |
+| `sportal_oidcwarden_orgs_revocation` (déf. `true`) | `SSO_ORGANIZATIONS_REVOCATION` | retrait auto quand le groupe disparaît |
 
-Déploiement : `cd /data/pomeguac/ansible && ansible-playbook deploy-oidcwarden.yml` (le rôle
-`pomeguac_config` re-rend le `.env` avant `pomeguac_oidcwarden` ; aucun tag `audit` n'existe
+Déploiement : `cd /data/sportal/ansible && ansible-playbook deploy-oidcwarden.yml` (le rôle
+`sportal_config` re-rend le `.env` avant `sportal_oidcwarden` ; aucun tag `audit` n'existe
 dans ce playbook ni dans le rôle).
 
 ### L'allowlist — combien de groupes déclarer ?
@@ -66,7 +66,7 @@ sont considérés (les non-mappés sont ignorés au mapping) MAIS la **révocati
 toucher des appartenances gérées à la main. Avec allowlist, oidcwarden ne considère et
 ne révoque **que** les groupes listés. Ex :
 ```
-pomeguac_oidcwarden_groups_allowlist: "GG-INFRA,GG-APP,GG-SERVICE-A"
+sportal_oidcwarden_groups_allowlist: "GG-INFRA,GG-APP,GG-SERVICE-A"
 ```
 
 ## État vérifié (2026-07-24)

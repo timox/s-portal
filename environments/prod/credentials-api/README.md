@@ -9,11 +9,11 @@ Auth, navigateur confiné, drives RDP, catalogue et politique d'accès, certific
 
 | Élément | Valeur | Source |
 |---|---|---|
-| Conteneur | `credentials-api`, image `ghcr.io/<owner>/pomeguac/credentials-api:${POMEGUAC_IMAGE_TAG}`, réseau `pomeguac-net`, port `5000` **non publié** sur l'hôte | `docker-compose.yml` |
+| Conteneur | `credentials-api`, image `ghcr.io/<owner>/sportal/credentials-api:${SPORTAL_IMAGE_TAG}`, réseau `sportal-net`, port `5000` **non publié** sur l'hôte | `docker-compose.yml` |
 | Serveur | `gunicorn --bind 0.0.0.0:5000 --workers 2 app:app`, utilisateur `appuser` | `Dockerfile` |
-| Déployé par | rôle `pomeguac_credentials_api` (tag `credentials_api` dans `deploy-core.yml`), `pull: missing`, `build: never`, `recreate: always` | `ansible/roles/pomeguac_credentials_api/tasks/deploy.yml`, `ansible/deploy-core.yml` |
-| Configuration | `../.env` rendu par `pomeguac_config` (`dot_env.j2`), remappé par le bloc `environment:` du compose | `docker-compose.yml` |
-| Routage | HAProxy route par object-URL (`pomeguac_api_routes`, `backend: credentials_api` → `bk_credentials_api` = `credentials-api:5000`) | `group_vars/all/main.yml`, `haproxy.cfg.j2` |
+| Déployé par | rôle `sportal_credentials_api` (tag `credentials_api` dans `deploy-core.yml`), `pull: missing`, `build: never`, `recreate: always` | `ansible/roles/sportal_credentials_api/tasks/deploy.yml`, `ansible/deploy-core.yml` |
+| Configuration | `../.env` rendu par `sportal_config` (`dot_env.j2`), remappé par le bloc `environment:` du compose | `docker-compose.yml` |
+| Routage | HAProxy route par object-URL (`sportal_api_routes`, `backend: credentials_api` → `bk_credentials_api` = `credentials-api:5000`) | `group_vars/all/main.yml`, `haproxy.cfg.j2` |
 | Limitation de débit | `st_rate_api` (`haproxy_rate_limit_api` req/min/IP) sur `/api/users/me/credentials`, `/api/applications/guacamole-web/connections`, `/api/sessions`, `/api/applications/guacamole-web/remoteapps` | `haproxy.cfg.j2` |
 | Fichiers montés | `/data/credentials-api` → `/app/policy` (ro : `policy-manifest.json`, `infra-map.json` rendus par le rôle) ; `/data/portal` → `/app/portal-data` (rw) ; `../haproxy/haproxy.cfg` → `/app/haproxy/haproxy.cfg` (ro) | `docker-compose.yml` |
 
@@ -23,7 +23,7 @@ Auth, navigateur confiné, drives RDP, catalogue et politique d'accès, certific
 ordre : `X-Forwarded-Preferred-Username`, puis `X-Forwarded-User`, puis la partie
 locale de `X-Forwarded-Email`. Sans en-tête : `401`. Les groupes viennent de
 `X-Forwarded-Groups`. Le droit admin est l'appartenance à `PORTAL_ADMIN_GROUP`
-(inventaire `pomeguac_portal_admin_group` = `GG-ADMIN-PORTAIL`), comparée à plat,
+(inventaire `sportal_portal_admin_group` = `GG-ADMIN-PORTAIL`), comparée à plat,
 sans imbrication ; `_require_admin()` renvoie `403` sinon.
 
 Deux exceptions n'utilisent pas ces en-têtes : `POST /api/applications/guacamole-web/connections/actions/import`
@@ -34,7 +34,7 @@ Deux exceptions n'utilisent pas ces en-têtes : `POST /api/applications/guacamol
 ```mermaid
 flowchart LR
     UI["Portail (SPA)"] -->|"X-Forwarded-*"| API["credentials-api"]
-    API -->|"comptes, liaisons, ownership, réglages"| PDB[("pomeguac_portal\n(pomeguac-postgres)")]
+    API -->|"comptes, liaisons, ownership, réglages"| PDB[("sportal_portal\n(sportal-postgres)")]
     API -->|"secret : login + mot de passe\nKV v2 users/<login>/creds/<id>"| BAO["OpenBao\n(AppRole credentials-api)"]
     API -->|"lecture/écriture connexions\nguacamole_*"| GDB[("guacamole_db\n(10.0.1.86)")]
     API -->|"POST /guacamole/api/tokens"| GW["guacamole-web"]
@@ -42,11 +42,11 @@ flowchart LR
 
 | Où | Quoi | Source |
 |---|---|---|
-| Base **portail** `pomeguac_portal` (`DB_*`, connexion par défaut de `get_db_connection()`) | `pomeguac_credential_account` (label, login, TTL, `auth_method`, tags), `pomeguac_credential_binding` (préférence compte ↔ connexion), `pomeguac_connection_ownership` (preuve de clone personnel), `pomeguac_settings`, `pomeguac_connection_pack_*`, `pomeguac_bastion_assignment`, `user_connection_credentials` (legacy, conservée) — créées par `bootstrap_schema()` au démarrage | `db.py`, `config.py` |
+| Base **portail** `sportal_portal` (`DB_*`, connexion par défaut de `get_db_connection()`) | `sportal_credential_account` (label, login, TTL, `auth_method`, tags), `sportal_credential_binding` (préférence compte ↔ connexion), `sportal_connection_ownership` (preuve de clone personnel), `sportal_settings`, `sportal_connection_pack_*`, `sportal_bastion_assignment`, `user_connection_credentials` (legacy, conservée) — créées par `bootstrap_schema()` au démarrage | `db.py`, `config.py` |
 | **OpenBao** KV v2, `secret/data/users/<login>/creds/<account_id>` | le seul endroit où vit le mot de passe (ou la clé privée SSH + passphrase). Pas de chiffrement applicatif en doublon : « OpenBao EST le coffre ». Pas de repli : coffre indisponible = `OpenBaoError`, jamais un store local | `openbao_store.py`, `credential_store.py` |
 | Base **Guacamole** (`GUACAMOLE_DB_*`, sources supplémentaires `GUACAMOLE_EXTRA_DBS`) | tables `guacamole_*` : connexions, groupes, paramètres, permissions. Jamais de `password`/`gateway-password` écrit dans `guacamole_connection_parameter` (`strip_template_secrets`, `guac_params.py` exclut les secrets du catalogue) | `guacamole.py`, `guac_params.py` |
 
-Les colonnes `encrypted_password`/`encryption_nonce` de `pomeguac_credential_account`
+Les colonnes `encrypted_password`/`encryption_nonce` de `sportal_credential_account`
 existent encore (`NOT NULL`) mais sont neutralisées : le secret n'y est plus
 (`credential_store._upsert_account`).
 
@@ -54,9 +54,9 @@ existent encore (`NOT NULL`) mais sont neutralisées : le secret n'y est plus
 pose `delete_version_after` sur OpenBao **avant** d'écrire, le coffre périme donc la
 version à l'échéance ; `purge_expired_secrets()` détruit ensuite toutes les versions
 (compte conservé, l'utilisateur ressaisit : `409 credential_no_password` au lancement).
-TTL effectif = `pomeguac_settings.credential_ttl_hours` (modifiable par
+TTL effectif = `sportal_settings.credential_ttl_hours` (modifiable par
 `PUT /api/applications/credentials-api/config`, bornes 1–8760 h), repli
-`CREDENTIALS_EXPIRY_HOURS` (inventaire `pomeguac_credentials_expiry_hours: 24`).
+`CREDENTIALS_EXPIRY_HOURS` (inventaire `sportal_credentials_expiry_hours: 24`).
 `expires_in_hours = 0` = jamais.
 
 ## Lancement d'une session (`POST /api/sessions`)
@@ -123,32 +123,32 @@ Valeurs par défaut telles que lues par `config.py` (ou le module indiqué) ; la
 
 | Variable conteneur | Défaut (code) | `.env` (inventaire) | Rôle |
 |---|---|---|---|
-| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | `pomeguac-postgres` / `5432` / `pomeguac_portal` / `pomeguac` / — | `PORTAL_DB_*` (`pomeguac_portal_db_*`) | base portail ; `DB_PASS` **obligatoire** |
-| `GUACAMOLE_DB_HOST` / `_PORT` / `_NAME` / `_USER` / `_PASSWORD` | `guacamole-postgres` / `5432` / `guacamole_db` / `guacamole_user` / — | `GUACAMOLE_DB_*` (`pomeguac_guacamole_db_host: 10.0.1.86`) | source Guacamole `local` ; mot de passe **obligatoire** |
-| `GUACAMOLE_DEFAULT_SOURCE` | `local` | `pomeguac_guacamole_default_source` | source visée par défaut |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | `sportal-postgres` / `5432` / `sportal_portal` / `sportal` / — | `PORTAL_DB_*` (`sportal_portal_db_*`) | base portail ; `DB_PASS` **obligatoire** |
+| `GUACAMOLE_DB_HOST` / `_PORT` / `_NAME` / `_USER` / `_PASSWORD` | `guacamole-postgres` / `5432` / `guacamole_db` / `guacamole_user` / — | `GUACAMOLE_DB_*` (`sportal_guacamole_db_host: 10.0.1.86`) | source Guacamole `local` ; mot de passe **obligatoire** |
+| `GUACAMOLE_DEFAULT_SOURCE` | `local` | `sportal_guacamole_default_source` | source visée par défaut |
 | `GUACAMOLE_EXTRA_DBS` | vide | idem | `name:host:port:db:user:pass,…` |
 | `ENCRYPTION_KEY` | — (**obligatoire**, dérivée par scrypt) | `CREDENTIALS_ENCRYPTION_KEY` | clé de `crypto.py` (AES-256-GCM) — toujours exigée au démarrage bien que le secret des credentials vive dans OpenBao |
-| `CREDENTIALS_EXPIRY_HOURS` | `8` | `pomeguac_credentials_expiry_hours` (24) | repli du TTL |
+| `CREDENTIALS_EXPIRY_HOURS` | `8` | `sportal_credentials_expiry_hours` (24) | repli du TTL |
 | `OPENBAO_ADDR` / `OPENBAO_ROLE_ID` / `OPENBAO_SECRET_ID` / `OPENBAO_MOUNT` / `OPENBAO_USERS_PREFIX` | vide / vide / vide / `secret` / `users` | `OPENBAO_ADDR`, `CREDENTIALS_OPENBAO_ROLE_ID`, `CREDENTIALS_OPENBAO_SECRET_ID` | coffre des credentials (`openbao_store.py`, TLS non vérifié) |
 | `OPENBAO_CERTS_ROLE_ID` / `_SECRET_ID` | vide | `CERTS_SUBDOMAINS_READER_*` | lecture des certificats LE (`openbao_certs.py`) |
 | `OPENBAO_PKI_ROLE_ID` / `_SECRET_ID` / `PKI_ROLE_NAME` | vide / vide / `internal` | `PKI_ISSUER_*`, `PKI_ROLE_NAME` | PKI interne (`openbao_pki.py`) |
 | `ACME_AGENT_URL` / `ACME_EMAIL` | vide | `ACME_AGENT_URL`, `AGENT_ACME_EMAIL` | émission LE via l'agent OpenBao |
-| `JSON_SECRET_KEY` | vide (→ `503` au lancement) | `pomeguac_json_secret_key` | jeton JSON Auth (partagé avec `guacamole.properties`) |
-| `GUACAMOLE_INTERNAL_URL` | `http://guacamole-web:8080` | `pomeguac_guacamole_internal_url` (`http://10.0.1.86:8081`) | POST du jeton |
+| `JSON_SECRET_KEY` | vide (→ `503` au lancement) | `sportal_json_secret_key` | jeton JSON Auth (partagé avec `guacamole.properties`) |
+| `GUACAMOLE_INTERNAL_URL` | `http://guacamole-web:8080` | `sportal_guacamole_internal_url` (`http://10.0.1.86:8081`) | POST du jeton |
 | `GUACAMOLE_INSTANCE_URLS` | vide | `local:https://guacamole.example.com` | URL publique de redirection par source |
 | `GUAC_ADMIN_USERNAME` / `GUAC_ADMIN_PASSWORD` / `GUAC_DATASOURCE` | vide / vide / `postgresql` | `GUAC_ADMIN_*` (mot de passe lu dans OpenBao au rendu du `.env`) | sessions actives via l'API Guacamole |
 | `GUAC_TEMPLATES_GROUP` / `GUAC_PACKS_GROUP` / `GUAC_RDWEB_GROUP` / `GUAC_BASE_MODELES_GROUP` / `GUAC_SPECIFIQUE_GROUP` / `GUAC_USERS_PARENT_GROUP` | `Templates` / `PACKS` / `RDWEB` / `BASE_MODELES` / `SPECIFIQUE` / vide | `GUAC_USERS_PARENT_GROUP` (`UTILISATEURS`) | arborescence Guacamole |
 | `GUACAMOLE_USER_GROUP` | `GG-USER-GUACAMOLE` | — | groupe exigé pour voir ses connexions |
-| `PORTAL_ADMIN_GROUP` / `PORTAL_USER_GROUP` / `PORTAL_CORRESPONDANTS_GROUP` / `PORTAL_VIEW_AUDIENCES` | `GG-ADMIN-PORTAIL` / `GG-USER-PORTAIL` / `GG-CORRESPONDANTS-PORTAIL` / vide | `pomeguac_portal_*` | gates et audiences |
-| `RDWEB_URL` / `RDWEB_DOMAIN` / `RDWEB_REALM_DNS` / `RDWEB_GATEWAY_HOST` / `RDWEB_GATEWAY_PORT` / `RDWEB_BROKER_HOST` / `RDWEB_CLIENT_NAME` / `RDWEB_CACHE_TTL` / `RDWEB_LANG` (`rdweb.py`) | vide / vide / vide / vide / `443` / vide / `GUAC83` / `300` / `fr-FR` | `pomeguac_rdweb_*` | passerelle RDS, voir `docs/04-modules/credentials-api/RDWEB-SYNC.md` |
-| `RDWEB_SA_USER` / `RDWEB_SA_PASSWORD` | vide (→ `503` sur `remoteapps/state`) | `pomeguac_rdweb_sa_user`, `pomeguac_rdweb_sa_password` | compte de service RDWeb |
+| `PORTAL_ADMIN_GROUP` / `PORTAL_USER_GROUP` / `PORTAL_CORRESPONDANTS_GROUP` / `PORTAL_VIEW_AUDIENCES` | `GG-ADMIN-PORTAIL` / `GG-USER-PORTAIL` / `GG-CORRESPONDANTS-PORTAIL` / vide | `sportal_portal_*` | gates et audiences |
+| `RDWEB_URL` / `RDWEB_DOMAIN` / `RDWEB_REALM_DNS` / `RDWEB_GATEWAY_HOST` / `RDWEB_GATEWAY_PORT` / `RDWEB_BROKER_HOST` / `RDWEB_CLIENT_NAME` / `RDWEB_CACHE_TTL` / `RDWEB_LANG` (`rdweb.py`) | vide / vide / vide / vide / `443` / vide / `GUAC83` / `300` / `fr-FR` | `sportal_rdweb_*` | passerelle RDS, voir `docs/04-modules/credentials-api/RDWEB-SYNC.md` |
+| `RDWEB_SA_USER` / `RDWEB_SA_PASSWORD` | vide (→ `503` sur `remoteapps/state`) | `sportal_rdweb_sa_user`, `sportal_rdweb_sa_password` | compte de service RDWeb |
 | `INTRANET_PROXY_SHARED_SECRET` / `INTRANET_RDP_GROUP_NAME` | vide / `intranet-rdp` | `INTRANET_PROXY_SHARED_SECRET` | import `.rdp` depuis intranet-proxy |
-| `BASTION_BROKER_URL` / `BASTION_GUAC_TOKEN_URL` / `BASTION_GUAC_PUBLIC_URL` | vide | `pomeguac_bastion_*` | navigateur confiné (agent `.90`) |
-| `BASTION_SELFSERVICE_ENABLED` / `_URL` / `_VARIANT` / `_ALLOWED_DOMAINS` / `_GROUP` / `_TTL_MINUTES` / `BASTION_REAPER_INTERVAL_SECONDS` | `false` / vide / `chromium` / vide / vide / `30` / `60` | `pomeguac_bastion_selfservice_*` | self-service + reaper |
-| `GUAC_AGENT_URL` / `GUAC_AGENT_TOKEN` / `GUAC_HOST_AGENT_URL` / `DRIVE_MAX_UPLOAD_BYTES` | vide / vide / vide / `524288000` | `pomeguac_guac_agent_url` (`:9098`), `pomeguac_guac_host_agent_url` (`:9099`) | drives RDP |
-| `KEYCLOAK_URL` / `KEYCLOAK_AUTH_REALM` / `KEYCLOAK_REALMS` / `KEYCLOAK_SERVICE_CLIENT_ID` / `_SECRET` | vide / `master` / `oidc` / `portal-api` / vide | `KEYCLOAK_*` (`pomeguac_keycloak_realms: portal`) | API admin Keycloak |
+| `BASTION_BROKER_URL` / `BASTION_GUAC_TOKEN_URL` / `BASTION_GUAC_PUBLIC_URL` | vide | `sportal_bastion_*` | navigateur confiné (agent `.90`) |
+| `BASTION_SELFSERVICE_ENABLED` / `_URL` / `_VARIANT` / `_ALLOWED_DOMAINS` / `_GROUP` / `_TTL_MINUTES` / `BASTION_REAPER_INTERVAL_SECONDS` | `false` / vide / `chromium` / vide / vide / `30` / `60` | `sportal_bastion_selfservice_*` | self-service + reaper |
+| `GUAC_AGENT_URL` / `GUAC_AGENT_TOKEN` / `GUAC_HOST_AGENT_URL` / `DRIVE_MAX_UPLOAD_BYTES` | vide / vide / vide / `524288000` | `sportal_guac_agent_url` (`:9098`), `sportal_guac_host_agent_url` (`:9099`) | drives RDP |
+| `KEYCLOAK_URL` / `KEYCLOAK_AUTH_REALM` / `KEYCLOAK_REALMS` / `KEYCLOAK_SERVICE_CLIENT_ID` / `_SECRET` | vide / `master` / `oidc` / `portal-api` / vide | `KEYCLOAK_*` (`sportal_keycloak_realms: portal`) | API admin Keycloak |
 | `POLICY_MANIFEST_PATH` / `INFRA_MAP_PATH` / `HAPROXY_CFG_PATH` / `PORTAL_DATA_DIR` | `/app/policy/policy-manifest.json` / `/app/policy/infra-map.json` / `/app/haproxy/haproxy.cfg` / `/app/portal-data` | fixés par le compose | fichiers rendus par Ansible |
-| `API_V2_URL` / `CORE_AGENT_NAME` / `HOST_AGENT_URL` / `AGENT_PORT` | `http://api-v2:9100` / `portail-ansible` / `http://agent:9099` / `9099` | `pomeguac_api_v2_url` | relais vers api-v2 et agents |
+| `API_V2_URL` / `CORE_AGENT_NAME` / `HOST_AGENT_URL` / `AGENT_PORT` | `http://api-v2:9100` / `portail-ansible` / `http://agent:9099` / `9099` | `sportal_api_v2_url` | relais vers api-v2 et agents |
 | `DNS_EXTERNAL_NS` / `DNS_INTERNAL_NS` | `1.1.1.1` / vide | — | `portail-ui/dns-check` |
 | `SESSION_TRACE_SYSLOG_TARGET` / `_HOSTNAME` (`session_trace.py`) | vide / vide | `<ansible_host>:514` / `portail-session-trace` | trace de session vers le rsyslog du cœur |
 | `CORS_ORIGINS` | vide | `https://${DOMAIN}` (compose) | CORS |
@@ -159,9 +159,9 @@ Valeurs par défaut telles que lues par `config.py` (ou le module indiqué) ; la
 Le rôle pose un cron sur l'hôte (`credentials_api_retention_purge_schedule: "20 3 * * *"`,
 `credentials_api_retention_purge_enabled: true`) qui exécute, **depuis le conteneur**,
 `POST http://127.0.0.1:5000/api/admin/credentials/purge-expired?apply=true` avec
-`X-Forwarded-Groups: {{ pomeguac_admin_group }}`, journal `/var/log/pomeguac-credentials-purge.log`.
+`X-Forwarded-Groups: {{ sportal_admin_group }}`, journal `/var/log/sportal-credentials-purge.log`.
 Sans `apply=true`, l'endpoint simule et liste. Le port n'étant pas publié, l'endpoint
-n'est pas joignable de l'extérieur par ce chemin (il n'est pas dans `pomeguac_api_routes`).
+n'est pas joignable de l'extérieur par ce chemin (il n'est pas dans `sportal_api_routes`).
 
 ## Tests
 
@@ -176,7 +176,7 @@ mockés) et `test_credentials_api.py` (10 tests unitaires purs) ; `pytest.ini` p
 | Guide administrateur (ce qu'on fait via l'UI/API) | `environments/prod/docs/04-modules/credentials-api/ADMIN.md` |
 | Parcours utilisateur | `environments/prod/docs/04-modules/credentials-api/UTILISATEUR.md` |
 | Synchro RDWeb ↔ Guacamole | `environments/prod/docs/04-modules/credentials-api/RDWEB-SYNC.md` |
-| Rôle Ansible | `ansible/roles/pomeguac_credentials_api/README.md` |
+| Rôle Ansible | `ansible/roles/sportal_credentials_api/README.md` |
 | Historique | `CHANGELOG.md` |
 
 ## Sources
@@ -184,8 +184,8 @@ mockés) et `test_credentials_api.py` (10 tests unitaires purs) ; `pytest.ini` p
 `app.py`, `config.py`, `auth.py`, `db.py`, `credential_store.py`, `openbao_store.py`,
 `guacamole.py`, `guac_params.py`, `rdweb.py`, `routes/__init__.py`, `routes/*.py`,
 `docker-compose.yml`, `Dockerfile`, `pytest.ini`, `openapi.yaml` ;
-`ansible/roles/pomeguac_credentials_api/{defaults/main.yml,tasks/main.yml,tasks/deploy.yml}`,
-`ansible/deploy-core.yml`, `ansible/roles/pomeguac_config/templates/dot_env.j2`,
-`ansible/roles/pomeguac_haproxy/templates/haproxy.cfg.j2`,
-`ansible/inventory/group_vars/all/main.yml` (`pomeguac_api_routes`, `pomeguac_rdweb_*`,
-`pomeguac_guacamole_*`, `pomeguac_portal_*`).
+`ansible/roles/sportal_credentials_api/{defaults/main.yml,tasks/main.yml,tasks/deploy.yml}`,
+`ansible/deploy-core.yml`, `ansible/roles/sportal_config/templates/dot_env.j2`,
+`ansible/roles/sportal_haproxy/templates/haproxy.cfg.j2`,
+`ansible/inventory/group_vars/all/main.yml` (`sportal_api_routes`, `sportal_rdweb_*`,
+`sportal_guacamole_*`, `sportal_portal_*`).

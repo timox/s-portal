@@ -2,11 +2,11 @@
 
 # NTP : override du defaut de group_vars/all/main.yml (10.10.1.254). Ce coeur
 # doit rester aligne sur 10.10.0.4, l'un des deux KDC Kerberos
-# (pomeguac_guacamole_krb5_kdcs) -- tolerance stricte ±5 min (KRB_AP_ERR_SKEW)
+# (sportal_guacamole_krb5_kdcs) -- tolerance stricte ±5 min (KRB_AP_ERR_SKEW)
 # pour l'auth Kerberos Guacamole/credentials-api. NE PAS aligner sur le defaut
 # global sans revalider le besoin Kerberos (incident 2026-08-13 : "corrige" par
 # erreur en pensant a une derive, cassait l'alignement KDC).
-pomeguac_ntp_servers:
+sportal_ntp_servers:
   - "10.10.0.4"
 
 
@@ -29,7 +29,7 @@ pomeguac_ntp_servers:
 #   websocket    true -> timeout serveur long (défaut false) ; ssl true -> backend HTTPS
 # Prérequis : flux firewall cœur(.85) -> backend_host:backend_port.
 # DEFINITION EFFECTIVE (host_vars > group_vars — ne PAS dupliquer la liste
-# dans group_vars). backend_host = nom du conteneur sur pomeguac-net :
+# dans group_vars). backend_host = nom du conteneur sur sportal-net :
 # 127.0.0.1 depuis le conteneur HAProxy = HAProxy lui-même -> 503.
 haproxy_path_backends:
   # Anti-bot : page de test (captcha/puzzle/quiz) servie sous
@@ -39,7 +39,7 @@ haproxy_path_backends:
   # anti-bot-token avant d'atteindre l'auth-request oauth2. strip: true ->
   # /api/verify, /api/test, /api/config etc. atteignent les routes reelles
   # du service (racine du conteneur antibot).
-  - { name: antibot, path: /_antibot, backend_host: antibot, backend_port: "{{ pomeguac_antibot_port | default(5000) }}", strip: true, auth: bypass }
+  - { name: antibot, path: /_antibot, backend_host: antibot, backend_port: "{{ sportal_antibot_port | default(5000) }}", strip: true, auth: bypass }
   # Exemple : une application servie en sous-chemin, préfixe retiré.
   # activity_beacon : HAProxy rafraîchit le cookie d'activité du portail sur ce chemin.
 #  - { name: monapp, path: /monapp, backend_host: 10.0.1.89, backend_port: 8095, strip: true, activity_beacon: true }
@@ -55,25 +55,25 @@ haproxy_path_backends:
   # deny_paths : les routes WOPI serveur a serveur de Filestash (CheckFileInfo, GetFile, PutFile) ne
   # sont appelees que par Euro-Office, en direct sur .89 (flux 101). Leur access_token donne acces a la
   # session : aucun navigateur n'a a les joindre par le portail. /filestash/api/wopi/iframe reste ouvert.
-  - { name: filestash, path: /filestash, backend_host: 10.0.1.89, backend_port: "{{ pomeguac_filestash_port }}", activity_beacon: true, groups: ["{{ pomeguac_groups.portal_user }}", "{{ pomeguac_groups.portal_admin }}"], admin_groups: ["{{ pomeguac_groups.portal_admin }}"], deny_paths: ["/filestash/api/wopi/files/"] }
+  - { name: filestash, path: /filestash, backend_host: 10.0.1.89, backend_port: "{{ sportal_filestash_port }}", activity_beacon: true, groups: ["{{ sportal_groups.portal_user }}", "{{ sportal_groups.portal_admin }}"], admin_groups: ["{{ sportal_groups.portal_admin }}"], deny_paths: ["/filestash/api/wopi/files/"] }
 
-# C'EST LE COEUR. Seule declaration de ce fait ; son adresse est pomeguac_core_ip.
-pomeguac_is_core: true
+# C'EST LE COEUR. Seule declaration de ce fait ; son adresse est sportal_core_ip.
+sportal_is_core: true
 
 # Apps du COEUR relayees par l'agent du coeur (capability app:<id>) — meme
-# mecanique que group_vars/pomeguac_etherpad.yml pour un satellite. Sur le
-# coeur l'agent est sur pomeguac-net : la cible est le nom du conteneur, pas
-# 127.0.0.1. Cle = id d'application (REGISTRY api-v2, pomeguac_api_v2_agents).
+# mecanique que group_vars/sportal_etherpad.yml pour un satellite. Sur le
+# coeur l'agent est sur sportal-net : la cible est le nom du conteneur, pas
+# 127.0.0.1. Cle = id d'application (REGISTRY api-v2, sportal_api_v2_agents).
 # Anti-bot : API native sous /api/... -> suffixe /api dans la cible (comme
 # Etherpad), d'ou /api/applications/antibot/api/admin/config -> /api/admin/config.
-# Conditionne au drapeau : pomeguac_deploy_antibot: false + deploy-core.yml
+# Conditionne au drapeau : sportal_deploy_antibot: false + deploy-core.yml
 # --tags config,agent retire la capability app:antibot de l'agent du coeur.
-pomeguac_host_agent_app_proxy: "{{ ('antibot=http://antibot:' ~ (pomeguac_antibot_port | default(5000)) ~ '/api') if (pomeguac_deploy_antibot | default(false) | bool) else '' }}"
+sportal_host_agent_app_proxy: "{{ ('antibot=http://antibot:' ~ (sportal_antibot_port | default(5000)) ~ '/api') if (sportal_deploy_antibot | default(false) | bool) else '' }}"
 
 # Certificats par nom d'hote, PKI interne (decision D1 : Sectigo sur Kemp seul).
 # Le role HAProxy sert le plus recent valide de secret/pki-meta/ et en emet un
 # nouveau a moins de haproxy_sni_renew_days jours de l'echeance ; tache
 # quotidienne : renew-haproxy-certs.yml. Seuls ces noms changent de certificat.
 haproxy_sni_certs:
-  - { host: "vault.{{ pomeguac_domain }}" }
-  - { host: "docs.{{ pomeguac_domain }}" }
+  - { host: "vault.{{ sportal_domain }}" }
+  - { host: "docs.{{ sportal_domain }}" }

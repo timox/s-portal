@@ -46,7 +46,7 @@ class FakeDB:
             hit = [r for r in self.rows if r['id'] == params[0] and r['role'] == params[1]]
             self.rows = [r for r in self.rows if r not in hit]
             self.last = hit
-        elif 'FROM pomeguac_document WHERE id' in sql:
+        elif 'FROM sportal_document WHERE id' in sql:
             self.last = [r for r in self.rows if r['id'] == params[0]]
         else:
             self.last = list(self.rows)

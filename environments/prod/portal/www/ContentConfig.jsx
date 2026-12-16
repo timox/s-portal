@@ -1,7 +1,7 @@
 /* Contenus — édition ADMIN des textes du portail + pages d'aide PAR VUE (onglet Configuration).
  * Objet " Page " (sous-objet de portail). Deux volets :
  *   - Textes : surcharge des libellés déclarés dans content-keys.js (window.t).
- *     Vide = retour au défaut codé. Persisté dans pomeguac_settings 'content:<viewId>'.
+ *     Vide = retour au défaut codé. Persisté dans sportal_settings 'content:<viewId>'.
  *   - Pages d'aide : CRUD de pages Markdown (rendues + sanitizées côté serveur),
  *     visibles dans la section " Aide " selon des groupes (vide = tous).
  * API : /api/applications/portail/content/{viewId}/* (GET/PUT/POST/PUT/DELETE).

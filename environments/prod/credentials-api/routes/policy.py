@@ -2,8 +2,8 @@
 """Routes policy : manifeste de politique (lecture) + proposition de modification.
 
 Le manifeste (accessMatrix + topologie arch + chaine de regles HAProxy) est genere
-par Ansible (role pomeguac_credentials_api, template policy-manifest.json.j2) depuis
-pomeguac_access_matrix -> source unique de verite. L'API LIT le manifeste et, pour
+par Ansible (role sportal_credentials_api, template policy-manifest.json.j2) depuis
+sportal_access_matrix -> source unique de verite. L'API LIT le manifeste et, pour
 les editions, produit une PROPOSITION (diff + snippet d'inventaire) : elle n'applique
 JAMAIS de changement au reverse-proxy. Revue humaine + application via le flux GitOps
 Ansible (hors UI). Reserve aux admins.
@@ -106,8 +106,8 @@ def _diff_matrix(current, proposed):
 
 
 def _matrix_to_inventory_yaml(matrix):
-    """Rend la matrice au format inventaire (pomeguac_access_matrix) pour revue/copie."""
-    lines = ['pomeguac_access_matrix:']
+    """Rend la matrice au format inventaire (sportal_access_matrix) pour revue/copie."""
+    lines = ['sportal_access_matrix:']
     for svc in sorted(matrix):
         e = matrix[svc]
         enf = 'true' if e.get('enforced') else 'false'
@@ -215,7 +215,7 @@ def policy_proposal():
     """Genere une PROPOSITION de modification de la matrice d'acces.
 
     N'APPLIQUE RIEN (pas de reload du reverse-proxy) : retourne un diff vs l'etat
-    courant + un snippet d'inventaire (pomeguac_access_matrix) a reviser puis
+    courant + un snippet d'inventaire (sportal_access_matrix) a reviser puis
     appliquer via le flux GitOps Ansible (deploy-core), hors UI.
     Admin only. Portee v1 : accessMatrix (groupes par service).
     """
@@ -237,7 +237,7 @@ def policy_proposal():
         'proposal': True,
         'applied': False,
         'note': ("Proposition NON appliquee. A reviser puis appliquer via l'inventaire "
-                 "Ansible (pomeguac_access_matrix) + deploy-core. Aucun reload direct "
+                 "Ansible (sportal_access_matrix) + deploy-core. Aucun reload direct "
                  "du reverse-proxy."),
         'changeCount': len(changes),
         'changes': changes,
@@ -249,11 +249,11 @@ def policy_proposal():
 
 
 # =============================================================================
-# Onglets de ConfigConsole visibles par ROLE (pomeguac_portal_roles) — PAS
-# pomeguac_access_matrix : ceci ne gate rien, chaque endpoint refuse deja pour
+# Onglets de ConfigConsole visibles par ROLE (sportal_portal_roles) — PAS
+# sportal_access_matrix : ceci ne gate rien, chaque endpoint refuse deja pour
 # son compte (admin, capacite, perimetre). C'est un filtre d'AFFICHAGE, donc
 # editable en direct par un admin, sans passer par l'inventaire.
-# Un reglage par role : cle 'console:role_tabs:<role>' de pomeguac_settings.
+# Un reglage par role : cle 'console:role_tabs:<role>' de sportal_settings.
 # =============================================================================
 ROLE_TABS_KEY_PREFIX = 'console:role_tabs:'
 _ALL_TABS = ['session', 'security', 'access', 'display', 'content', 'links', 'infra', 'containers']
@@ -281,7 +281,7 @@ def role_tabs_get(role):
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("SELECT value, updated_by, updated_at FROM pomeguac_settings WHERE key = %s",
+        cur.execute("SELECT value, updated_by, updated_at FROM sportal_settings WHERE key = %s",
                     (ROLE_TABS_KEY_PREFIX + role,))
         row = cur.fetchone()
     except Exception:
@@ -322,7 +322,7 @@ def role_tabs_set(role):
         cur = conn.cursor()
         cur.execute(
             """
-            INSERT INTO pomeguac_settings (key, value, updated_by, updated_at)
+            INSERT INTO sportal_settings (key, value, updated_by, updated_at)
             VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
             ON CONFLICT (key) DO UPDATE
               SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,

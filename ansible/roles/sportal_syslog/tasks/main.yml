@@ -1,0 +1,18 @@
+---
+# =============================================================================
+# sportal_syslog — task router
+# Deployment is gated by the sportal_deploy_syslog feature flag.
+# Set sportal_deploy_syslog: true in group_vars or host_vars to enable.
+# =============================================================================
+
+- name: Create syslog data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_syslog | bool
+  tags:
+    - syslog
+
+- name: Deploy syslog service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_syslog | bool
+  tags:
+    - syslog

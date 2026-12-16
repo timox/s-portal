@@ -3,7 +3,7 @@
 # deploy-fileshare.yml — partage Samba du drive utilisateur (accès inter-VM)
 # =============================================================================
 # Le drive utilisateur (dossiers par login) vit sur le disque local de la VM
-# Guacamole (pomeguac_fileshare_host). Le Guac bastion tourne sur une autre VM
+# Guacamole (sportal_fileshare_host). Le Guac bastion tourne sur une autre VM
 # (.90) : un bind-mount ne traverse pas la frontière machine. Ce playbook :
 #
 #   1. déploie un SERVEUR Samba sur la VM du drive (expose le drive en SMB) ;
@@ -14,14 +14,14 @@
 # dossier <login> écrit par les apps de confiance. force user = uid guacd (64200)
 # -> fichiers cohérents guacd / scanner AV / kiosk bastion.
 #
-# PRÉREQUIS : pomeguac_fileshare_password renseigné dans secrets.yml. Les VM
+# PRÉREQUIS : sportal_fileshare_password renseigné dans secrets.yml. Les VM
 # doivent déjà être provisionnées (deploy-guacamole / deploy-bastion-guac passés).
 #
 # Lancer :  ansible-playbook -i inventory/hosts.yml deploy-fileshare.yml
 # =============================================================================
 
 - name: Serveur Samba fileshare (VM qui porte le drive)
-  hosts: pomeguac_guacamole
+  hosts: sportal_guacamole
   become: true
   gather_facts: true
 
@@ -31,18 +31,18 @@
   tasks:
     - name: Synchronize project (compose fileshare) on the drive host
       ansible.builtin.import_role:
-        name: pomeguac_config
+        name: sportal_config
         tasks_from: checkout.yml
       tags: [fileshare, config]
 
     - name: Deploy the Samba server
       ansible.builtin.include_role:
-        name: pomeguac_fileshare
+        name: sportal_fileshare
         tasks_from: server.yml
       tags: [fileshare]
 
 - name: Montage CIFS du drive partagé (VM consommatrices)
-  hosts: pomeguac_bastion_guac
+  hosts: sportal_bastion_guac
   become: true
   gather_facts: true
 
@@ -52,6 +52,6 @@
   tasks:
     - name: Mount the shared drive via CIFS
       ansible.builtin.include_role:
-        name: pomeguac_fileshare
+        name: sportal_fileshare
         tasks_from: mount.yml
       tags: [fileshare]

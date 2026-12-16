@@ -7,8 +7,8 @@
 # sur les satellites qui n'en hébergent pas encore, pour exposer leurs métriques
 # perf (CPU/RAM/disque) à credentials-api -> /api/admin/infra -> UI Configuration.
 #
-# Exclut pomeguac_guacamole (.86) : déjà couvert par l'agent bastion (pomeguac_bastion).
-# Le cœur (.85) a son agent Docker (pomeguac_agent).
+# Exclut sportal_guacamole (.86) : déjà couvert par l'agent bastion (sportal_bastion).
+# Le cœur (.85) a son agent Docker (sportal_agent).
 #
 # Prérequis réseau : flux cœur (.85) -> satellite:9099 TCP ouvert côté firewall.
 # Sans le flux, l'agent tourne mais credentials-api le voit `reachable:false`
@@ -21,35 +21,35 @@
 
 - name: Deploy host agent on satellites
   # L'agent est desormais un CONTENEUR (meme image que le coeur). Il lui faut donc
-  # le reseau pomeguac-net (pomeguac_common) et le .env rendu (pomeguac_config),
+  # le reseau sportal-net (sportal_common) et le .env rendu (sportal_config),
   # qui porte AGENT_PUBLISH / AGENT_ALLOWLIST / AGENT_BASTION_SCRIPT.
   # TOUS les satellites, Guacamole compris. L'exclusion datait du temps ou la VM
-  # Guacamole faisait tourner agent.py sous l'unite pomeguac-bastion-agent.service
+  # Guacamole faisait tourner agent.py sous l'unite sportal-bastion-agent.service
   # (posee par le role bastion) : elle aurait ete servie deux fois. L'agent etant
   # desormais la meme image partout, .86 le recoit comme les autres — avec, en plus,
   # le script bastion (rendu depuis l'inventaire) : capability bastion uniforme.
-  hosts: pomeguac_satellites
+  hosts: sportal_satellites
   become: true
   gather_facts: true
 
   vars:
-    pomeguac_config_satellite_mode: true
+    sportal_config_satellite_mode: true
 
   pre_tasks:
     - ansible.builtin.import_tasks: tasks/load_generated_secrets.yml
 
   roles:
-    - role: pomeguac_common
+    - role: sportal_common
       tags:
         - always
 
-    - role: pomeguac_config
+    - role: sportal_config
       tags:
         - config
         - deploy
 
     # Meme image que le coeur : le conteneur `agent` remplace le service systemd.
-    - role: pomeguac_agent
+    - role: sportal_agent
       tags:
         - host_agent
         - deploy

@@ -1,0 +1,141 @@
+# Rendu par Ansible (rôle sportal_docs) — ne pas modifier sur la VM.
+# Docs {{ sportal_docs_version }} : 7 services, un seul port publié (frontal).
+services:
+  docs-db:
+    image: {{ sportal_docs_postgres_image }}
+    container_name: docs-db
+    restart: unless-stopped
+    env_file: [env/db.env]
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - {{ sportal_docs_data_dir }}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    networks: [sportal-net]
+
+  # Un seul Valkey : index 0 pour le serveur de collaboration (état vivant des
+  # documents, d'où l'append-only), index 1 pour le cache et les sessions
+  # Django. Pas de maxmemory : rien n'est évincé.
+  docs-redis:
+    image: {{ sportal_docs_valkey_image }}
+    container_name: docs-redis
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - {{ sportal_docs_data_dir }}/valkey:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    networks: [sportal-net]
+
+  # S3 interne : pièces jointes et historique des versions. Non publié.
+  docs-s3:
+    image: {{ sportal_docs_s3_image }}
+    container_name: docs-s3
+    restart: unless-stopped
+    user: "{{ sportal_docs_uid }}"
+    env_file: [env/s3.env]
+    environment:
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - {{ sportal_docs_data_dir }}/s3:/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    networks: [sportal-net]
+
+  # Tâche ponctuelle (profil init) : crée le bucket et active le versionnement.
+  # Lancée par Ansible avec `docker compose run --rm`, idempotente.
+  docs-s3-init:
+    image: {{ sportal_docs_s3_client_image }}
+    profiles: [init]
+    env_file: [env/s3-client.env]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        (aws s3api head-bucket --bucket {{ sportal_docs_bucket }} 2>/dev/null
+        || aws s3 mb s3://{{ sportal_docs_bucket }})
+        && aws s3api put-bucket-versioning --bucket {{ sportal_docs_bucket }}
+        --versioning-configuration Status=Enabled
+    networks: [sportal-net]
+
+  docs-backend:
+    image: lasuite/impress-backend:{{ sportal_docs_version }}
+    container_name: docs-backend
+    restart: unless-stopped
+    user: "{{ sportal_docs_uid }}"
+    env_file: [env/backend.env]
+    volumes:
+      - {{ sportal_docs_data_dir }}/keys/backend.pem:/keys/private.pem:ro
+      - {{ sportal_docs_data_dir }}/lasuite/sportal_lasuite_settings.py:/app/sportal_lasuite_settings.py:ro
+      - {{ sportal_docs_data_dir }}/lasuite/sportal_lasuite_auth.py:/app/sportal_lasuite_auth.py:ro
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "check"]
+      interval: 15s
+      timeout: 30s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      docs-db: {condition: service_healthy}
+      docs-redis: {condition: service_healthy}
+      docs-s3: {condition: service_healthy}
+    networks: [sportal-net]
+
+  # Serveur de collaboration : détient le contenu des documents.
+  docs-yhub:
+    image: lasuite/impress-yhub:{{ sportal_docs_version }}
+    container_name: docs-yhub
+    restart: unless-stopped
+    user: "{{ sportal_docs_uid }}"
+    env_file: [env/yhub.env]
+    volumes:
+      - {{ sportal_docs_data_dir }}/keys/yhub.pem:/keys/yhub-private.pem:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/collaboration/ready/v1').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      docs-db: {condition: service_healthy}
+      docs-redis: {condition: service_healthy}
+    networks: [sportal-net]
+
+  # Conversion (markdown, html, pdf, docx), appelée par le backend seulement.
+  docs-convert:
+    image: lasuite/impress-y-provider:{{ sportal_docs_version }}
+    container_name: docs-convert
+    restart: unless-stopped
+    user: "{{ sportal_docs_uid }}"
+    env_file: [env/convert.env]
+    networks: [sportal-net]
+
+  # Frontal : sert l'éditeur et répartit /api, /collaboration et /media.
+  docs-frontend:
+    image: lasuite/impress-frontend:{{ sportal_docs_version }}
+    container_name: docs-frontend
+    restart: unless-stopped
+    user: "101"
+    entrypoint: [/docker-entrypoint.sh]
+    command: ["nginx", "-g", "daemon off;"]
+    ports:
+      - "{{ sportal_docs_bind }}:{{ sportal_docs_port }}:8083"
+    volumes:
+      - {{ sportal_docs_data_dir }}/nginx/docs.conf:/etc/nginx/conf.d/docs.conf:ro
+    depends_on:
+      docs-backend: {condition: service_healthy}
+      docs-yhub: {condition: service_healthy}
+    networks: [sportal-net]
+
+networks:
+  sportal-net:
+    external: true

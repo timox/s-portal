@@ -13,11 +13,11 @@
 #   # Forcer un re-download (apres rebuild GHA) :
 #   ansible-playbook ansible/deploy-guacamole-logout-redirect-ext.yml \
 #     -i ansible/inventory/hosts.yml --limit portal-sat1.example.lan \
-#     -e pomeguac_guacamole_logout_redirect_ext_rebuild=true
+#     -e sportal_guacamole_logout_redirect_ext_rebuild=true
 # =============================================================================
 
 - name: Deploy Guacamole Logout Redirect extension
-  hosts: pomeguac:pomeguac_guacamole
+  hosts: sportal:sportal_guacamole
   become: true
   gather_facts: false
 
@@ -25,6 +25,6 @@
     - inventory/group_vars/all/secrets.yml
 
   roles:
-    - role: pomeguac_guacamole_logout_redirect_ext
+    - role: sportal_guacamole_logout_redirect_ext
       tags:
         - logout-redirect-ext

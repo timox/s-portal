@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# sportal_antibot — task router
+#
+# Deploiement conditionnel a sportal_deploy_antibot. Quand false, ce role est
+# un no-op, comme les autres roles de service optionnels du projet sportal.
+# =============================================================================
+
+- name: Skip anti-bot deployment (sportal_deploy_antibot is false)
+  ansible.builtin.debug:
+    msg: "anti-bot deployment is disabled — set sportal_deploy_antibot: true to enable"
+  when: not sportal_deploy_antibot | bool
+  tags:
+    - antibot
+
+- name: Create anti-bot data directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_antibot | bool
+  tags:
+    - antibot
+
+- name: Ensure anti-bot secrets in OpenBao
+  ansible.builtin.include_tasks: secrets.yml
+  when: sportal_deploy_antibot | bool
+  tags:
+    - antibot
+    - antibot-secrets
+
+- name: Deploy anti-bot service
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_antibot | bool
+  tags:
+    - antibot

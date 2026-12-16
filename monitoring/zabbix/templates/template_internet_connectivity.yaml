@@ -28,10 +28,10 @@ zabbix_export:
         - UserParameter configuré dans Zabbix agent
 
         Version: 1.0
-        Auteur: Pomeguac Project
+        Auteur: Sportal Project
         Date: 2025-11-21
       vendor:
-        name: 'Pomeguac'
+        name: 'Sportal'
         version: '1.0'
       groups:
         - name: 'Templates/Network'

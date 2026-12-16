@@ -1,4 +1,4 @@
-# agent — agent générique pomeguac (capabilities host / haproxy / bastion). Cf AGENT-SPEC.
+# agent — agent générique sportal (capabilities host / haproxy / bastion). Cf AGENT-SPEC.
 # Image minimale ; tourne en root pour lire le socket Runtime (mode 660, uid 99).
 
 # CLI Docker (client seul, pas de daemon). Necessaire a la capability `bastion` :

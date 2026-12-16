@@ -1,0 +1,66 @@
+---
+# Backup Arbitrage VLAN — execute LOCALEMENT sur le coeur (1.85).
+#
+# Arbitrage VLAN tourne sur le coeur : le scope y est "core", donc ce fichier est
+# inclus par tasks/core.yml plutot que d'inventer un scope par application (meme
+# motif qu'Akvorado sur le scope headscale).
+#
+# Ce qui est sauvegarde : /data/vlan/decisions et /data/vlan/depot, les SEULES
+# donnees de ce service qui n'existent nulle part ailleurs — le code et les fiches
+# de reference vivent dans le depot git. Cf. l'en-tete de
+# environments/prod/scripts/backup-arbtvlan.sh.
+- name: ARBTVLAN | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/arbtvlan"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: ARBTVLAN | Copy backup-arbtvlan.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-arbtvlan.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-arbtvlan.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: ARBTVLAN | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-arbtvlan
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      ARBTVLAN_BACKUP_DIR={{ sportal_backup_root_dir }}/arbtvlan
+      ARBTVLAN_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-arbtvlan.sh
+      >> {{ sportal_backup_log_dir }}/arbtvlan.log 2>&1
+    minute: "{{ sportal_backup_arbtvlan_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_arbtvlan_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_arbtvlan_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_arbtvlan_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_arbtvlan_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_arbtvlan_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: ARBTVLAN | Run backup now — tags run_backup
+  ansible.builtin.command:
+    argv:
+      - "{{ sportal_backup_scripts_dest }}/backup-arbtvlan.sh"
+  environment:
+    ARBTVLAN_BACKUP_DIR: "{{ sportal_backup_root_dir }}/arbtvlan"
+    ARBTVLAN_RETENTION_DAYS: "{{ sportal_backup_retention }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  register: _sportal_backup_arbtvlan_result
+  changed_when: _sportal_backup_arbtvlan_result.rc == 0
+  tags:
+    - run_backup
+    - never

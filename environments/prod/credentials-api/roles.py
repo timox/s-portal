@@ -2,7 +2,7 @@
 """Rôles de portail à périmètre : capacités et visibilité des cibles.
 
 Source unique : PORTAL_ROLES (JSON rendu par Ansible depuis
-pomeguac_portal_roles). Aucun nom de rôle ni de groupe n'est écrit ici : un
+sportal_portal_roles). Aucun nom de rôle ni de groupe n'est écrit ici : un
 endpoint teste une CAPACITÉ (has_capability) ou la VISIBILITÉ d'une cible
 (target_visible, group_visible, in_scope), jamais l'identifiant d'un rôle.
 
@@ -28,7 +28,7 @@ from auth import ADMIN_GROUPS
 
 logger = logging.getLogger(__name__)
 
-# Catalogue fermé : le même que pomeguac_portal_capabilities (inventaire) et que
+# Catalogue fermé : le même que sportal_portal_capabilities (inventaire) et que
 # l'énumération du contrat openapi.yaml. Ansible refuse au rendu un rôle qui en
 # cite une autre ; ici, une capacité inconnue est une erreur de programmation.
 CAPABILITIES = frozenset({
@@ -42,7 +42,7 @@ def _load_roles(raw):
     """Lit et vérifie PORTAL_ROLES. Absent ou invalide = échec au démarrage :
     sans rôles, aucun filtrage ne serait possible."""
     if not raw:
-        raise RuntimeError('PORTAL_ROLES absent : rendu par pomeguac_config (dot_env.j2)')
+        raise RuntimeError('PORTAL_ROLES absent : rendu par sportal_config (dot_env.j2)')
     roles = json.loads(raw)
     if not isinstance(roles, list):
         raise RuntimeError('PORTAL_ROLES : liste attendue')
@@ -308,7 +308,7 @@ def role_by_id(role_id):
 
 def portal_access_groups():
     """Groupes qui donnent accès au portail : même dérivation que
-    pomeguac_access_matrix.portal.user_groups dans l'inventaire (groupe des
+    sportal_access_matrix.portal.user_groups dans l'inventaire (groupe des
     utilisateurs, groupe de chaque rôle, groupes de périmètre)."""
     from config import PORTAL_USER_GROUP
     out = {PORTAL_USER_GROUP} if PORTAL_USER_GROUP else set()

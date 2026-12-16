@@ -30,7 +30,7 @@ log_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
 # --- Configuration (overridable via env) ---
 BACKUP_DIR="${CONFIG_BACKUP_DIR:-/data/backups/configs}"
-PROJECT_DIR="${PROJECT_DIR:-/data/pomeguac}"
+PROJECT_DIR="${PROJECT_DIR:-/data/sportal}"
 DATA_DIR="${DATA_DIR:-/data}"
 RETENTION_DAYS="${CONFIG_RETENTION_DAYS:-30}"
 

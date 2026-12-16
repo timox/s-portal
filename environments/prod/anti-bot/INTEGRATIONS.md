@@ -40,7 +40,7 @@ Queries Fortinet firewall logs to enrich attack detection:
 #### Step 2: Configure Environment Variables
 
 ```bash
-# Inventaire (pomeguac_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
+# Inventaire (sportal_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
 FORTINET_ENABLED=true
 FORTINET_API_HOST=https://10.10.1.10:8443
 FORTINET_API_TOKEN=<bearer-token-from-api-admin>
@@ -140,7 +140,7 @@ Analyzes reverse proxy traffic from Kemp to detect infrastructure-level anomalie
 #### Step 2: Configure Environment Variables
 
 ```bash
-# Inventaire (pomeguac_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
+# Inventaire (sportal_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
 KEMP_ENABLED=true
 KEMP_API_HOST=https://10.10.1.20:8443
 KEMP_API_USER=antibot-monitor
@@ -251,7 +251,7 @@ curl -H "Authorization: Bearer <token>" \
 #### Step 3: Configure Environment Variables
 
 ```bash
-# Inventaire (pomeguac_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
+# Inventaire (sportal_antibot_*) + OpenBao apps/antibot — rendu par Ansible, pas de .env
 GRAFANA_ENABLED=true
 GRAFANA_API_URL=https://monitoring.internal:3000
 GRAFANA_API_TOKEN=<service-account-token>
@@ -391,16 +391,16 @@ GET /api/applications/antibot/api/stats   # API unifiée (en dev : curl http://l
 
 ## Deployment (production : Ansible + OpenBao)
 
-The compose file is **rendered by Ansible** (`roles/pomeguac_antibot/templates/
+The compose file is **rendered by Ansible** (`roles/sportal_antibot/templates/
 docker-compose.yml.j2`); nothing is edited by hand and no `.env` is involved.
 An integration is enabled when its host is set in the inventory; its token
 lives in the OpenBao document `apps/antibot` (set by hand, never generated).
 
 | Integration | Inventory (`group_vars/all/main.yml`) | OpenBao `apps/antibot` key |
 |---|---|---|
-| Fortinet | `pomeguac_antibot_fortinet_host` | `fortinet_token` |
-| Kemp (upstream OWASP WAF) | `pomeguac_antibot_kemp_host`, `pomeguac_antibot_kemp_user` | `kemp_password` |
-| Grafana | `pomeguac_antibot_grafana_url`, `pomeguac_antibot_grafana_datasource_id` | `grafana_token` |
+| Fortinet | `sportal_antibot_fortinet_host` | `fortinet_token` |
+| Kemp (upstream OWASP WAF) | `sportal_antibot_kemp_host`, `sportal_antibot_kemp_user` | `kemp_password` |
+| Grafana | `sportal_antibot_grafana_url`, `sportal_antibot_grafana_datasource_id` | `grafana_token` |
 
 ```bash
 ansible-playbook ansible/deploy-antibot.yml

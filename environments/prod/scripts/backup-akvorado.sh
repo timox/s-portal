@@ -42,7 +42,7 @@ log_warn()    { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
 BACKUP_DIR="${AKVORADO_BACKUP_DIR:-/data/backups/akvorado}"
-PROJECT_DIR="${PROJECT_DIR:-/data/pomeguac}"
+PROJECT_DIR="${PROJECT_DIR:-/data/sportal}"
 AKVORADO_DIR="${AKVORADO_DIR:-/data/akvorado}"
 CONFIG_DIR="${PROJECT_DIR}/environments/prod/akvorado"
 CONSOLE_DB="${AKVORADO_CONSOLE_DB:-${AKVORADO_DIR}/console-db/console.sqlite}"

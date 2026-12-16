@@ -1,0 +1,7 @@
+---
+# Base PORTAIL dediee — instance PostgreSQL autonome pour les donnees propres du
+# portail (settings, credentials v3, ownership, scan-log). Voir compose
+# environments/prod/portal-db/docker-compose.yml.
+sportal_portal_db_compose_dir: "{{ prod_dir }}/portal-db"
+sportal_portal_db_project_name: sportal-portal-db
+sportal_portal_db_data_dir: /data/sportal-postgres

@@ -1,0 +1,25 @@
+---
+# =============================================================================
+# sportal_guacamole_drive_scan — task router
+#
+# No-op si sportal_deploy_guacamole_drive_scan est false.
+# =============================================================================
+
+- name: Skip drive-scan deployment (sportal_deploy_guacamole_drive_scan is false)
+  ansible.builtin.debug:
+    msg: "drive-scan désactivé — sportal_deploy_guacamole_drive_scan: true pour activer"
+  when: not sportal_deploy_guacamole_drive_scan | bool
+  tags:
+    - drive-scan
+
+- name: Create drive-scan directories
+  ansible.builtin.include_tasks: directories.yml
+  when: sportal_deploy_guacamole_drive_scan | bool
+  tags:
+    - drive-scan
+
+- name: Deploy drive-scan (clamav + scanner)
+  ansible.builtin.include_tasks: deploy.yml
+  when: sportal_deploy_guacamole_drive_scan | bool
+  tags:
+    - drive-scan

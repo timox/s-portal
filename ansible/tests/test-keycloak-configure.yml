@@ -108,15 +108,15 @@
     # --- Creation (include_tasks directement pour eviter les dependances meta) ---
     - name: "TEST | Charger les defaults du role"
       ansible.builtin.include_vars:
-        file: roles/pomeguac_keycloak/defaults/configure.yml
+        file: roles/sportal_keycloak/defaults/configure.yml
 
     - name: "TEST | Creer le realm"
       ansible.builtin.include_tasks:
-        file: roles/pomeguac_keycloak/tasks/realm.yml
+        file: roles/sportal_keycloak/tasks/realm.yml
 
     - name: "TEST | Creer les clients"
       ansible.builtin.include_tasks:
-        file: roles/pomeguac_keycloak/tasks/clients.yml
+        file: roles/sportal_keycloak/tasks/clients.yml
 
     - name: "TEST | Obtenir token admin pour verification"
       ansible.builtin.uri:

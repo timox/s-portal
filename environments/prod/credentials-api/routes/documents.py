@@ -82,7 +82,7 @@ def list_documents():
     try:
         cur = conn.cursor()
         cur.execute("SELECT id, filename, size_bytes, role, uploaded_by, uploaded_at "
-                    "FROM pomeguac_document ORDER BY lower(filename), id")
+                    "FROM sportal_document ORDER BY lower(filename), id")
         rows = [r for r in cur.fetchall()
                 if _readable(r['role']) and (not demande or r['role'] == demande)]
         return jsonify({'documents': [_meta(r) for r in rows],
@@ -100,7 +100,7 @@ def download_document(doc_id):
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT filename, role, data FROM pomeguac_document WHERE id = %s", (doc_id,))
+        cur.execute("SELECT filename, role, data FROM sportal_document WHERE id = %s", (doc_id,))
         row = cur.fetchone()
     finally:
         conn.close()
@@ -123,13 +123,13 @@ def delete_document(doc_id):
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT filename, role, data FROM pomeguac_document WHERE id = %s", (doc_id,))
+        cur.execute("SELECT filename, role, data FROM sportal_document WHERE id = %s", (doc_id,))
         row = cur.fetchone()
         if not row:
             return roles.target_not_found()
         if not _own_role(row['role']):
             return roles.out_of_scope()
-        cur.execute("DELETE FROM pomeguac_document WHERE id = %s AND role = %s RETURNING filename",
+        cur.execute("DELETE FROM sportal_document WHERE id = %s AND role = %s RETURNING filename",
                     (doc_id, row['role']))
         row = cur.fetchone()
         conn.commit()
@@ -180,11 +180,11 @@ def add_document():
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT count(*) AS n FROM pomeguac_document WHERE role = %s", (role['id'],))
+        cur.execute("SELECT count(*) AS n FROM sportal_document WHERE role = %s", (role['id'],))
         if cur.fetchone()['n'] >= MAX_DOCUMENTS:
             return jsonify({'error': 'Nombre maximal de documents atteint pour ce rôle (%d)'
                                      % MAX_DOCUMENTS}), 409
-        cur.execute("INSERT INTO pomeguac_document (filename, size_bytes, data, uploaded_by, role) "
+        cur.execute("INSERT INTO sportal_document (filename, size_bytes, data, uploaded_by, role) "
                     "VALUES (%s, %s, %s, %s, %s) "
                     "RETURNING id, filename, size_bytes, role, uploaded_by, uploaded_at",
                     (name, len(data), data, request.username, role['id']))

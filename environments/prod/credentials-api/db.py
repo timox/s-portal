@@ -161,14 +161,14 @@ def get_local_db_info():
 
 
 def _ensure_settings_table(cur):
-    """Migration idempotente : table pomeguac_settings (key/value globale).
+    """Migration idempotente : table sportal_settings (key/value globale).
 
     Cree dans la DB locale Guacamole uniquement (pas les DB satellites).
     Stocke la politique TTL editable par l'admin. Une valeur absente est
     silencieusement remplacee par CREDENTIALS_EXPIRY_HOURS (env fallback).
     """
     cur.execute("""
-        CREATE TABLE IF NOT EXISTS pomeguac_settings (
+        CREATE TABLE IF NOT EXISTS sportal_settings (
             key VARCHAR(64) PRIMARY KEY,
             value TEXT NOT NULL,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -176,14 +176,14 @@ def _ensure_settings_table(cur):
         )
     """)
     cur.execute("""
-        INSERT INTO pomeguac_settings (key, value, updated_by)
+        INSERT INTO sportal_settings (key, value, updated_by)
         VALUES ('credential_ttl_hours', %s, 'bootstrap')
         ON CONFLICT (key) DO NOTHING
     """, (str(CREDENTIALS_EXPIRY_HOURS),))
 
 
 def get_effective_ttl_hours():
-    """TTL effectif (heures) : lit pomeguac_settings.credential_ttl_hours,
+    """TTL effectif (heures) : lit sportal_settings.credential_ttl_hours,
     fallback CREDENTIALS_EXPIRY_HOURS (env) si table/clé absente.
 
     Pas de cache : appele rarement (a chaque save credential ou launch),
@@ -195,7 +195,7 @@ def get_effective_ttl_hours():
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute(
-            "SELECT value FROM pomeguac_settings WHERE key = 'credential_ttl_hours'"
+            "SELECT value FROM sportal_settings WHERE key = 'credential_ttl_hours'"
         )
         row = cur.fetchone()
         if row and row.get('value'):
@@ -291,7 +291,7 @@ def ensure_schema(cur, is_local=False):
     En creant la forme canonique COMPLETE des le demarrage, les `_ensure_*`
     par-requete deviennent des no-ops et la divergence de schema disparait.
     Idempotent (IF NOT EXISTS / ADD COLUMN IF NOT EXISTS).
-    `is_local` : seule la base locale recoit la table pomeguac_settings (TTL
+    `is_local` : seule la base locale recoit la table sportal_settings (TTL
     admin), lue uniquement via la connexion locale.
     """
     cur.execute("""
@@ -322,7 +322,7 @@ def ensure_schema(cur, is_local=False):
     """)
     if is_local:
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_settings (
+            CREATE TABLE IF NOT EXISTS sportal_settings (
                 key VARCHAR(64) PRIMARY KEY,
                 value TEXT NOT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -330,7 +330,7 @@ def ensure_schema(cur, is_local=False):
             )
         """)
         cur.execute("""
-            INSERT INTO pomeguac_settings (key, value, updated_by)
+            INSERT INTO sportal_settings (key, value, updated_by)
             VALUES ('credential_ttl_hours', %s, 'bootstrap')
             ON CONFLICT (key) DO NOTHING
         """, (str(CREDENTIALS_EXPIRY_HOURS),))
@@ -340,7 +340,7 @@ def ensure_schema(cur, is_local=False):
         # pour les deploiements neufs. Le stockage credential (credential_store)
         # en depend. Local uniquement (les credentials vivent dans la base locale).
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_credential_account (
+            CREATE TABLE IF NOT EXISTS sportal_credential_account (
                 id SERIAL PRIMARY KEY,
                 owner_username VARCHAR(255) NOT NULL,
                 label VARCHAR(100) NOT NULL,
@@ -354,34 +354,34 @@ def ensure_schema(cur, is_local=False):
                 CONSTRAINT unique_owner_label UNIQUE (owner_username, label)
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pca_owner_active ON pomeguac_credential_account(owner_username, is_active)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pca_owner_active ON sportal_credential_account(owner_username, is_active)")
         # cred_type : ancien champ mono-valeur (conserve pour migration-au-read).
-        cur.execute("ALTER TABLE pomeguac_credential_account ADD COLUMN IF NOT EXISTS cred_type VARCHAR(32)")
+        cur.execute("ALTER TABLE sportal_credential_account ADD COLUMN IF NOT EXISTS cred_type VARCHAR(32)")
         # tags : libelles libres multi-valeurs avec couleur, JSON [{"label","color"}].
         # Remplace cred_type. Migration idempotente : NULL/absent = aucun tag.
-        cur.execute("ALTER TABLE pomeguac_credential_account ADD COLUMN IF NOT EXISTS tags TEXT")
+        cur.execute("ALTER TABLE sportal_credential_account ADD COLUMN IF NOT EXISTS tags TEXT")
         # auth_method : 'password' (defaut, tous les comptes existants) ou
         # 'ssh_key' - mutuellement exclusif avec le mot de passe. Le secret
         # lui-meme (password OU private_key/passphrase) vit dans OpenBao,
         # jamais ici (cf. openbao_store.py).
-        cur.execute("ALTER TABLE pomeguac_credential_account ADD COLUMN IF NOT EXISTS auth_method VARCHAR(16) NOT NULL DEFAULT 'password'")
+        cur.execute("ALTER TABLE sportal_credential_account ADD COLUMN IF NOT EXISTS auth_method VARCHAR(16) NOT NULL DEFAULT 'password'")
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_credential_binding (
+            CREATE TABLE IF NOT EXISTS sportal_credential_binding (
                 id SERIAL PRIMARY KEY,
                 owner_username VARCHAR(255) NOT NULL,
                 source VARCHAR(100) NOT NULL,
                 connection_id INTEGER NOT NULL,
                 credential_account_id INTEGER NOT NULL
-                    REFERENCES pomeguac_credential_account(id) ON DELETE CASCADE,
+                    REFERENCES sportal_credential_account(id) ON DELETE CASCADE,
                 binding_type VARCHAR(32) NOT NULL DEFAULT 'explicit',
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT unique_user_source_connection UNIQUE (owner_username, source, connection_id)
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcb_source_connection ON pomeguac_credential_binding(source, connection_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcb_source_connection ON sportal_credential_binding(source, connection_id)")
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_connection_ownership (
+            CREATE TABLE IF NOT EXISTS sportal_connection_ownership (
                 id SERIAL PRIMARY KEY,
                 source VARCHAR(100) NOT NULL,
                 connection_id INTEGER NOT NULL,
@@ -394,7 +394,7 @@ def ensure_schema(cur, is_local=False):
                 CONSTRAINT unique_source_connection UNIQUE (source, connection_id)
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_source_connection ON pomeguac_connection_ownership(source, connection_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_source_connection ON sportal_connection_ownership(source, connection_id)")
 
         # --- Modele v4 (packs de connexions) ---
         # Un pack N'EST PAS un objet portail : c'est un sous-groupe de connexions
@@ -406,7 +406,7 @@ def ensure_schema(cur, is_local=False):
         # Voir docs/03-architecture/CONNECTION-PACKS-CONTRAT.md.
         # Base portail uniquement (comme credential_account/binding/ownership).
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_connection_pack_assignment (
+            CREATE TABLE IF NOT EXISTS sportal_connection_pack_assignment (
                 id SERIAL PRIMARY KEY,
                 pack_source VARCHAR(100) NOT NULL,
                 pack_name VARCHAR(150) NOT NULL,
@@ -421,10 +421,10 @@ def ensure_schema(cur, is_local=False):
                 CONSTRAINT chk_pack_mode CHECK (mode IN ('mandatory','optional'))
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcpa_subject ON pomeguac_connection_pack_assignment(subject_type, subject_id)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcpa_pack ON pomeguac_connection_pack_assignment(pack_source, pack_name)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcpa_subject ON sportal_connection_pack_assignment(subject_type, subject_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcpa_pack ON sportal_connection_pack_assignment(pack_source, pack_name)")
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_connection_pack_selection (
+            CREATE TABLE IF NOT EXISTS sportal_connection_pack_selection (
                 id SERIAL PRIMARY KEY,
                 owner_username VARCHAR(255) NOT NULL,
                 pack_source VARCHAR(100) NOT NULL,
@@ -435,13 +435,13 @@ def ensure_schema(cur, is_local=False):
                 CONSTRAINT unique_owner_pack UNIQUE (owner_username, pack_source, pack_name)
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcps_owner ON pomeguac_connection_pack_selection(owner_username)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pcps_owner ON sportal_connection_pack_selection(owner_username)")
 
         # Metadonnees PORTAIL d'un pack (le pack lui-meme = sous-groupe Guacamole,
         # sans place pour ca) : description libre + icone optionnelle (emoji court).
         # Purement descriptif : ne change ni composition, ni distribution, ni acces.
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_connection_pack_meta (
+            CREATE TABLE IF NOT EXISTS sportal_connection_pack_meta (
                 pack_source VARCHAR(100) NOT NULL,
                 pack_name VARCHAR(150) NOT NULL,
                 description TEXT,
@@ -456,9 +456,9 @@ def ensure_schema(cur, is_local=False):
         # Pas de table d'instances concurrente : ownership reste la source de
         # verite du grain (source, connection_id). Le reconciliateur (P1.4) ne
         # retire que des lignes pack_managed non personnalisees.
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS pack_source VARCHAR(100)")
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS pack_name VARCHAR(150)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_pack ON pomeguac_connection_ownership(pack_source, pack_name)")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS pack_source VARCHAR(100)")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS pack_name VARCHAR(150)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_pack ON sportal_connection_ownership(pack_source, pack_name)")
 
         # Etat de gestion d'une copie (lot F). `managed` = suivie, reparable
         # depuis son modele ; `detached` = autonome, conservee telle quelle et
@@ -466,13 +466,13 @@ def ensure_schema(cur, is_local=False):
         # est une decision, donc il est audite. `origin_fingerprint` = empreinte
         # de la COUCHE MODELE lors de la derniere reparation : elle dit ce que la
         # copie etait censee refleter, pas ce qu'elle contient.
-        cur.execute("ALTER TABLE pomeguac_connection_ownership "
+        cur.execute("ALTER TABLE sportal_connection_ownership "
                     "ADD COLUMN IF NOT EXISTS management_state VARCHAR(16) NOT NULL DEFAULT 'managed'")
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS origin_fingerprint VARCHAR(64)")
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS detached_at TIMESTAMP")
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS detached_by VARCHAR(255)")
-        cur.execute("ALTER TABLE pomeguac_connection_ownership ADD COLUMN IF NOT EXISTS detach_reason TEXT")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_state ON pomeguac_connection_ownership(management_state)")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS origin_fingerprint VARCHAR(64)")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS detached_at TIMESTAMP")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS detached_by VARCHAR(255)")
+        cur.execute("ALTER TABLE sportal_connection_ownership ADD COLUMN IF NOT EXISTS detach_reason TEXT")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pco_state ON sportal_connection_ownership(management_state)")
 
         # --- Carnet d'affectations du bastion ephemere (navigateur jetable) ---
         # Le Guacamole bastion (.90) est json-auth-only : il n'a PAS de base JDBC.
@@ -481,7 +481,7 @@ def ensure_schema(cur, is_local=False):
         # connexion INLINE dans le token json-auth (aucune connexion en base .90).
         # cname UNIQUE = un conteneur = une affectation (upsert sur cname).
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_bastion_assignment (
+            CREATE TABLE IF NOT EXISTS sportal_bastion_assignment (
                 id SERIAL PRIMARY KEY,
                 username TEXT NOT NULL,
                 cname TEXT NOT NULL UNIQUE,
@@ -494,11 +494,11 @@ def ensure_schema(cur, is_local=False):
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_pba_username ON pomeguac_bastion_assignment(username)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_pba_username ON sportal_bastion_assignment(username)")
         # mode : 'admin' (affecte par un admin, cycle de vie manuel — INCHANGE) ou
         # 'self' (self-service, un par user, soumis au menage TTL). ADD COLUMN
         # idempotent pour les bases anterieures a cette colonne.
-        cur.execute("ALTER TABLE pomeguac_bastion_assignment ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'admin'")
+        cur.execute("ALTER TABLE sportal_bastion_assignment ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'admin'")
 
         # Declaration d'anomalie par un correspondant (routes/anomalies.py).
         # window_from/window_to en TIMESTAMP naif (pas TIMESTAMPTZ) : coherent avec
@@ -507,7 +507,7 @@ def ensure_schema(cur, is_local=False):
         # Pas de colonne de lien vers le changelog : la conversion SUPPRIME la ligne
         # (DELETE), l'historique de la conversion/rejet vit dans session_trace.
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_anomaly_report (
+            CREATE TABLE IF NOT EXISTS sportal_anomaly_report (
                 id SERIAL PRIMARY KEY,
                 reported_by TEXT NOT NULL,
                 title TEXT NOT NULL,
@@ -521,13 +521,13 @@ def ensure_schema(cur, is_local=False):
                 CONSTRAINT chk_anomaly_status CHECK (status IN ('open', 'resolved'))
             )
         """)
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_reported_by ON pomeguac_anomaly_report(reported_by)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_status ON pomeguac_anomaly_report(status)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_created_at ON pomeguac_anomaly_report(created_at DESC)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_reported_by ON sportal_anomaly_report(reported_by)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_status ON sportal_anomaly_report(status)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_par_created_at ON sportal_anomaly_report(created_at DESC)")
 
         # Documents utiles (routes/documents.py) : petits fichiers des correspondants.
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS pomeguac_document (
+            CREATE TABLE IF NOT EXISTS sportal_document (
                 id SERIAL PRIMARY KEY,
                 filename TEXT NOT NULL,
                 size_bytes INTEGER NOT NULL,
@@ -540,19 +540,19 @@ def ensure_schema(cur, is_local=False):
         # Roles a perimetre : chaque document porte son ROLE EMETTEUR, qui fixe sa
         # population. Les documents anterieurs sont rattaches au role
         # `correspondants` (decision du 06/11/2026). Idempotent, rien n'est perdu.
-        cur.execute("ALTER TABLE pomeguac_document ADD COLUMN IF NOT EXISTS role TEXT")
-        cur.execute("UPDATE pomeguac_document SET role = %s WHERE role IS NULL",
+        cur.execute("ALTER TABLE sportal_document ADD COLUMN IF NOT EXISTS role TEXT")
+        cur.execute("UPDATE sportal_document SET role = %s WHERE role IS NULL",
                     (LEGACY_ISSUING_ROLE,))
-        cur.execute("ALTER TABLE pomeguac_document ALTER COLUMN role SET NOT NULL")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_document_role ON pomeguac_document(role)")
+        cur.execute("ALTER TABLE sportal_document ALTER COLUMN role SET NOT NULL")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_document_role ON sportal_document(role)")
 
         # Annonce : une par role emetteur (cle 'announcement:<role>'). L'annonce
         # unique anterieure ('announcement') est RENOMMEE vers le role
         # `correspondants` (meme decision), sans ecraser une annonce deja migree.
         cur.execute("""
-            UPDATE pomeguac_settings SET key = %s
+            UPDATE sportal_settings SET key = %s
             WHERE key = 'announcement'
-              AND NOT EXISTS (SELECT 1 FROM pomeguac_settings WHERE key = %s)
+              AND NOT EXISTS (SELECT 1 FROM sportal_settings WHERE key = %s)
         """, (ANNOUNCEMENT_KEY_PREFIX + LEGACY_ISSUING_ROLE,
               ANNOUNCEMENT_KEY_PREFIX + LEGACY_ISSUING_ROLE))
 
@@ -560,9 +560,9 @@ def ensure_schema(cur, is_local=False):
         # Le reglage unique des correspondants ('console:corr_tabs') est RENOMME
         # vers le role `correspondants`, sans ecraser un reglage deja migre.
         cur.execute("""
-            UPDATE pomeguac_settings SET key = %s
+            UPDATE sportal_settings SET key = %s
             WHERE key = 'console:corr_tabs'
-              AND NOT EXISTS (SELECT 1 FROM pomeguac_settings WHERE key = %s)
+              AND NOT EXISTS (SELECT 1 FROM sportal_settings WHERE key = %s)
         """, ('console:role_tabs:' + LEGACY_ISSUING_ROLE,
               'console:role_tabs:' + LEGACY_ISSUING_ROLE))
 
@@ -685,14 +685,14 @@ def connection_read_groups(cur, connection_ids):
 
 
 def read_settings(keys):
-    """Valeurs JSON de pomeguac_settings pour ces cles : {cle: valeur}. LEVE si la
+    """Valeurs JSON de sportal_settings pour ces cles : {cle: valeur}. LEVE si la
     base est injoignable : un diagnostic ne remplace pas une valeur illisible par
     une valeur vide."""
     import json
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT key, value FROM pomeguac_settings WHERE key = ANY(%s)",
+        cur.execute("SELECT key, value FROM sportal_settings WHERE key = ANY(%s)",
                     (list(keys),))
         return {r['key']: json.loads(r['value']) for r in cur.fetchall() if r['value']}
     finally:
@@ -796,7 +796,7 @@ def bootstrap_schema():
         cur = conn.cursor()
         ensure_schema(cur, is_local=True)
         conn.commit()
-        logger.info("Schema portail verifie (base pomeguac_portal)")
+        logger.info("Schema portail verifie (base sportal_portal)")
     except Exception as e:
         logger.error(f"bootstrap_schema: echec sur la base portail ({e})")
     finally:
@@ -826,7 +826,7 @@ def bastion_assignment_upsert(username, cname, port, host, url, name, variant, m
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("""
-            INSERT INTO pomeguac_bastion_assignment
+            INSERT INTO sportal_bastion_assignment
                 (username, cname, port, host, url, name, variant, mode)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (cname) DO UPDATE SET
@@ -860,7 +860,7 @@ def bastion_assignment_for_user(username):
         cur = conn.cursor()
         cur.execute("""
             SELECT id, username, cname, port, host, url, name, variant, mode, created_at
-            FROM pomeguac_bastion_assignment
+            FROM sportal_bastion_assignment
             WHERE username = %s
             ORDER BY created_at DESC, id DESC
             LIMIT 1
@@ -882,7 +882,7 @@ def bastion_assignment_get(cname):
         cur = conn.cursor()
         cur.execute("""
             SELECT id, username, cname, port, host, url, name, variant, mode, created_at
-            FROM pomeguac_bastion_assignment
+            FROM sportal_bastion_assignment
             WHERE cname = %s
         """, (cname,))
         return cur.fetchone()
@@ -900,7 +900,7 @@ def bastion_assignment_delete(cname):
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute("DELETE FROM pomeguac_bastion_assignment WHERE cname = %s", (cname,))
+        cur.execute("DELETE FROM sportal_bastion_assignment WHERE cname = %s", (cname,))
         deleted = cur.rowcount > 0
         conn.commit()
         return deleted
@@ -924,7 +924,7 @@ def bastion_assignments_all():
         cur = conn.cursor()
         cur.execute("""
             SELECT id, username, cname, port, host, url, name, variant, mode, created_at
-            FROM pomeguac_bastion_assignment
+            FROM sportal_bastion_assignment
             ORDER BY created_at DESC, id DESC
         """)
         return cur.fetchall()
@@ -945,7 +945,7 @@ def bastion_selfservice_rows():
         cur = conn.cursor()
         cur.execute("""
             SELECT id, username, cname, port, host, url, name, variant, mode, created_at
-            FROM pomeguac_bastion_assignment
+            FROM sportal_bastion_assignment
             WHERE mode = 'self'
             ORDER BY created_at ASC, id ASC
         """)
@@ -973,11 +973,11 @@ def bastion_selfservice_count(username=None):
         cur = conn.cursor()
         if username:
             cur.execute("""
-                SELECT COUNT(*) AS n FROM pomeguac_bastion_assignment
+                SELECT COUNT(*) AS n FROM sportal_bastion_assignment
                 WHERE mode = 'self' AND LOWER(username) = LOWER(%s)
             """, (username,))
         else:
-            cur.execute("SELECT COUNT(*) AS n FROM pomeguac_bastion_assignment WHERE mode = 'self'")
+            cur.execute("SELECT COUNT(*) AS n FROM sportal_bastion_assignment WHERE mode = 'self'")
         row = cur.fetchone()
         return int(row['n']) if row else 0
     finally:

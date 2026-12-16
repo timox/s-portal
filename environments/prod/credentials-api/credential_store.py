@@ -3,9 +3,9 @@
 
 Toutes les operations de credential (defaut, par-connexion, nommes, resolution
 au lancement) sont servies par les 3 tables v3 :
-  - pomeguac_credential_account  : identite chiffree (login + password GCM)
-  - pomeguac_credential_binding  : preference utilisateur (compte <-> connexion)
-  - pomeguac_connection_ownership : preuve de clone personnel modifiable
+  - sportal_credential_account  : identite chiffree (login + password GCM)
+  - sportal_credential_binding  : preference utilisateur (compte <-> connexion)
+  - sportal_connection_ownership : preuve de clone personnel modifiable
 
 Les routes (connections.py, credentials.py, launch.py) gardent TOUTE leur
 logique Guacamole (etats UI, dossiers, clone, anti-IDOR, requires_clone) ; seul
@@ -79,7 +79,7 @@ _ACCOUNT_COLS = """
 
 def _fetch_account_by_id(cur, account_id):
     cur.execute(
-        f"SELECT {_ACCOUNT_COLS} FROM pomeguac_credential_account WHERE id = %s",
+        f"SELECT {_ACCOUNT_COLS} FROM sportal_credential_account WHERE id = %s",
         (account_id,),
     )
     return cur.fetchone()
@@ -87,7 +87,7 @@ def _fetch_account_by_id(cur, account_id):
 
 def _fetch_account_by_label(cur, username, label):
     cur.execute(
-        f"""SELECT {_ACCOUNT_COLS} FROM pomeguac_credential_account
+        f"""SELECT {_ACCOUNT_COLS} FROM sportal_credential_account
             WHERE owner_username = %s AND label = %s AND is_active = TRUE""",
         (username, label),
     )
@@ -138,7 +138,7 @@ def _upsert_account(cur, username, label, login, password, ttl_hours):
         ttl_hours = _max
     cur.execute(
         """
-        INSERT INTO pomeguac_credential_account
+        INSERT INTO sportal_credential_account
             (owner_username, label, login, encrypted_password, encryption_nonce,
              expires_in_hours, is_active)
         VALUES (%s, %s, %s, '', '', %s, TRUE)
@@ -160,7 +160,7 @@ def _upsert_account(cur, username, label, login, password, ttl_hours):
 def _update_account_secret(cur, username, account_id, login, password):
     cur.execute(
         """
-        UPDATE pomeguac_credential_account
+        UPDATE sportal_credential_account
         SET login = %s, is_active = TRUE, updated_at = CURRENT_TIMESTAMP
         WHERE id = %s
         """,
@@ -173,7 +173,7 @@ def _update_account_secret(cur, username, account_id, login, password):
 
 def _get_binding(cur, username, source, connection_id):
     cur.execute(
-        """SELECT id, credential_account_id FROM pomeguac_credential_binding
+        """SELECT id, credential_account_id FROM sportal_credential_binding
            WHERE owner_username = %s AND source = %s AND connection_id = %s""",
         (username, source, connection_id),
     )
@@ -183,7 +183,7 @@ def _get_binding(cur, username, source, connection_id):
 def _upsert_binding(cur, username, source, connection_id, account_id, binding_type='explicit'):
     cur.execute(
         """
-        INSERT INTO pomeguac_credential_binding
+        INSERT INTO sportal_credential_binding
             (owner_username, source, connection_id, credential_account_id, binding_type)
         VALUES (%s, %s, %s, %s, %s)
         ON CONFLICT (owner_username, source, connection_id) DO UPDATE SET
@@ -241,11 +241,11 @@ def delete_default(username):
             if not acc:
                 return False
             cur.execute(
-                "DELETE FROM pomeguac_credential_binding WHERE credential_account_id = %s",
+                "DELETE FROM sportal_credential_binding WHERE credential_account_id = %s",
                 (acc['id'],),
             )
             cur.execute(
-                "UPDATE pomeguac_credential_account SET is_active = FALSE WHERE id = %s",
+                "UPDATE sportal_credential_account SET is_active = FALSE WHERE id = %s",
                 (acc['id'],),
             )
             openbao_store.delete_cred(username, str(acc['id']))
@@ -346,7 +346,7 @@ def delete_connection_credential(username, source, connection_id):
                 return False
             account_id = binding['credential_account_id']
             cur.execute(
-                """DELETE FROM pomeguac_credential_binding
+                """DELETE FROM sportal_credential_binding
                    WHERE owner_username = %s AND source = %s AND connection_id = %s""",
                 (username, source, connection_id),
             )
@@ -355,12 +355,12 @@ def delete_connection_credential(username, source, connection_id):
             acc = _fetch_account_by_id(cur, account_id)
             if acc and acc['label'].startswith('connection-'):
                 cur.execute(
-                    "SELECT 1 FROM pomeguac_credential_binding WHERE credential_account_id = %s LIMIT 1",
+                    "SELECT 1 FROM sportal_credential_binding WHERE credential_account_id = %s LIMIT 1",
                     (account_id,),
                 )
                 if not cur.fetchone():
                     cur.execute(
-                        "UPDATE pomeguac_credential_account SET is_active = FALSE WHERE id = %s",
+                        "UPDATE sportal_credential_account SET is_active = FALSE WHERE id = %s",
                         (account_id,),
                     )
                     openbao_store.delete_cred(username, str(account_id))
@@ -377,11 +377,11 @@ def purge_connection(source, connection_id):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "DELETE FROM pomeguac_credential_binding WHERE source = %s AND connection_id = %s",
+                "DELETE FROM sportal_credential_binding WHERE source = %s AND connection_id = %s",
                 (source, connection_id),
             )
             cur.execute(
-                "DELETE FROM pomeguac_connection_ownership WHERE source = %s AND connection_id = %s",
+                "DELETE FROM sportal_connection_ownership WHERE source = %s AND connection_id = %s",
                 (source, connection_id),
             )
         conn.commit()
@@ -398,8 +398,8 @@ def connection_ids_with_credential(username):
             cur.execute(
                 """
                 SELECT b.connection_id
-                FROM pomeguac_credential_binding b
-                JOIN pomeguac_credential_account a ON a.id = b.credential_account_id
+                FROM sportal_credential_binding b
+                JOIN sportal_credential_account a ON a.id = b.credential_account_id
                 WHERE b.owner_username = %s AND a.is_active = TRUE
                 """,
                 (username,),
@@ -464,8 +464,8 @@ def list_connection_credentials(username):
                             ELSE (a.updated_at + (a.expires_in_hours || ' hours')::INTERVAL) END AS expires_at,
                        CASE WHEN a.expires_in_hours = 0 THEN TRUE
                             ELSE (a.updated_at + (a.expires_in_hours || ' hours')::INTERVAL) > CURRENT_TIMESTAMP END AS is_valid
-                FROM pomeguac_credential_binding b
-                JOIN pomeguac_credential_account a ON a.id = b.credential_account_id
+                FROM sportal_credential_binding b
+                JOIN sportal_credential_account a ON a.id = b.credential_account_id
                 WHERE b.owner_username = %s AND a.is_active = TRUE
                 """,
                 (username,),
@@ -540,7 +540,7 @@ def list_named(username):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """SELECT id, label, login, updated_at
-                   FROM pomeguac_credential_account
+                   FROM sportal_credential_account
                    WHERE owner_username = %s AND is_active = TRUE
                    ORDER BY label""",
                 (username,),
@@ -581,7 +581,7 @@ def get_named_decrypted(username, cred_id):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """SELECT id, label, login
-                   FROM pomeguac_credential_account
+                   FROM sportal_credential_account
                    WHERE id = %s AND owner_username = %s AND is_active = TRUE""",
                 (cred_id, username),
             )
@@ -600,7 +600,7 @@ def delete_named(username, cred_id):
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                """SELECT label FROM pomeguac_credential_account
+                """SELECT label FROM sportal_credential_account
                    WHERE id = %s AND owner_username = %s AND is_active = TRUE""",
                 (cred_id, username),
             )
@@ -608,11 +608,11 @@ def delete_named(username, cred_id):
             if not row or not _is_named_label(row['label']):
                 return None
             cur.execute(
-                "UPDATE pomeguac_credential_account SET is_active = FALSE WHERE id = %s",
+                "UPDATE sportal_credential_account SET is_active = FALSE WHERE id = %s",
                 (cred_id,),
             )
             cur.execute(
-                "DELETE FROM pomeguac_credential_binding WHERE credential_account_id = %s",
+                "DELETE FROM sportal_credential_binding WHERE credential_account_id = %s",
                 (cred_id,),
             )
             openbao_store.delete_cred(username, str(cred_id))
@@ -667,7 +667,7 @@ def list_accounts(username):
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                f"""SELECT {_ACCOUNT_COLS} FROM pomeguac_credential_account
+                f"""SELECT {_ACCOUNT_COLS} FROM sportal_credential_account
                     WHERE owner_username = %s AND is_active = TRUE
                     ORDER BY (label = %s) DESC, label""",
                 (username, DEFAULT_LABEL),
@@ -684,7 +684,7 @@ def get_account(username, account_id):
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                f"""SELECT {_ACCOUNT_COLS} FROM pomeguac_credential_account
+                f"""SELECT {_ACCOUNT_COLS} FROM sportal_credential_account
                     WHERE id = %s AND owner_username = %s AND is_active = TRUE""",
                 (account_id, username),
             )
@@ -720,7 +720,7 @@ def create_account(username, label, login, password, expires_in_hours, tags=None
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                f"""INSERT INTO pomeguac_credential_account
+                f"""INSERT INTO sportal_credential_account
                     (owner_username, label, login, encrypted_password, encryption_nonce,
                      expires_in_hours, tags, auth_method, is_active)
                     VALUES (%s, %s, %s, '', '', %s, %s, %s, TRUE)
@@ -731,7 +731,7 @@ def create_account(username, label, login, password, expires_in_hours, tags=None
                         auth_method = EXCLUDED.auth_method,
                         is_active = TRUE,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE pomeguac_credential_account.is_active = FALSE
+                    WHERE sportal_credential_account.is_active = FALSE
                     RETURNING {_ACCOUNT_COLS}""",
                 (username, label, login, expires_in_hours, tags_json, auth_method),
             )
@@ -775,7 +775,7 @@ def update_account(username, account_id, label=None, login=None, password=None,
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                f"""UPDATE pomeguac_credential_account SET {', '.join(sets)}
+                f"""UPDATE sportal_credential_account SET {', '.join(sets)}
                     WHERE id = %s AND owner_username = %s AND is_active = TRUE
                     RETURNING {_ACCOUNT_COLS}""",
                 params + [account_id, username],
@@ -804,14 +804,14 @@ def delete_account(username, account_id):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """UPDATE pomeguac_credential_account SET is_active = FALSE
+                """UPDATE sportal_credential_account SET is_active = FALSE
                    WHERE id = %s AND owner_username = %s AND is_active = TRUE""",
                 (account_id, username),
             )
             touched = cur.rowcount
             if touched:
                 cur.execute(
-                    "DELETE FROM pomeguac_credential_binding WHERE credential_account_id = %s",
+                    "DELETE FROM sportal_credential_binding WHERE credential_account_id = %s",
                     (account_id,),
                 )
                 openbao_store.delete_cred(username, str(account_id))
@@ -840,8 +840,8 @@ def get_bound_credentials(username, connection_ids, source='local'):
                        CASE WHEN a.expires_in_hours = 0 THEN TRUE
                             ELSE (a.updated_at + (a.expires_in_hours || ' hours')::INTERVAL) > CURRENT_TIMESTAMP
                        END AS is_valid
-                FROM pomeguac_credential_binding b
-                JOIN pomeguac_credential_account a ON a.id = b.credential_account_id
+                FROM sportal_credential_binding b
+                JOIN sportal_credential_account a ON a.id = b.credential_account_id
                 WHERE b.owner_username = %s AND b.source = %s
                   AND b.connection_id = ANY(%s) AND a.is_active = TRUE
                 """,
@@ -862,7 +862,7 @@ def set_binding(username, source, connection_id, account_id):
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                """SELECT 1 FROM pomeguac_credential_account
+                """SELECT 1 FROM sportal_credential_account
                    WHERE id = %s AND owner_username = %s AND is_active = TRUE""",
                 (account_id, username),
             )
@@ -881,7 +881,7 @@ def clear_binding(username, source, connection_id):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """DELETE FROM pomeguac_credential_binding
+                """DELETE FROM sportal_credential_binding
                    WHERE owner_username = %s AND source = %s AND connection_id = %s""",
                 (username, source, connection_id),
             )
@@ -903,7 +903,7 @@ def create_ownership(source, connection_id, owner_username, origin_source=None,
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO pomeguac_connection_ownership
+                INSERT INTO sportal_connection_ownership
                     (source, connection_id, owner_username, origin_source,
                      origin_template_id, ownership_type, created_by)
                 VALUES (%s, %s, %s, %s, %s, 'personal_clone', %s)
@@ -924,7 +924,7 @@ def is_owner(owner_username, source, connection_id):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """SELECT 1 FROM pomeguac_connection_ownership
+                """SELECT 1 FROM sportal_connection_ownership
                    WHERE source = %s AND connection_id = %s AND owner_username = %s
                    LIMIT 1""",
                 (source, connection_id, owner_username),
@@ -1027,7 +1027,7 @@ def purge_expired_secrets(apply=False):
             cur.execute("""
                 SELECT id, owner_username, label,
                        updated_at + (expires_in_hours || ' hours')::INTERVAL AS expires_at
-                FROM pomeguac_credential_account
+                FROM sportal_credential_account
                 WHERE is_active = TRUE
                   AND expires_in_hours > 0
                   AND updated_at + (expires_in_hours || ' hours')::INTERVAL <= CURRENT_TIMESTAMP

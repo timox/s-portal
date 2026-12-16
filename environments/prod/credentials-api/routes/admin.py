@@ -459,7 +459,7 @@ def admin_get_recording(connection_id):
 # Drives Guacamole — proxy vers l'agent hote-Guacamole (operations cote disque).
 # Les fichiers drive vivent sur l'hote Guacamole, pas sur le coeur : credentials-api
 # ne touche jamais ce FS distant, il delegue list/purge a l'agent token-authentifie
-# (role pomeguac_guac_agent). 503 si l'agent n'est pas configure/joignable.
+# (role sportal_guac_agent). 503 si l'agent n'est pas configure/joignable.
 # ---------------------------------------------------------------------------
 
 def _guac_agent(method, path, **kw):
@@ -665,7 +665,7 @@ def guac_sessions_detail():
     (routes/session_lifecycle.py). Retourne un dict :
       {active, total, byProtocol, activeSessions[], recent[]}  ou  {error}.
     « active » = sessions avec end_date IS NULL dans l'historique JDBC, FIABILISE
-    par la fermeture des orphelins au deploy (pomeguac_guacamole ferme les end_date
+    par la fermeture des orphelins au deploy (sportal_guacamole ferme les end_date
     NULL demarres avant le boot de guacd). On N'utilise PLUS activeConnections
     (in-memory) : elle rate les tunnels lances par le portail (JSON-auth) et renvoie
     {} meme avec un tunnel guacd LIVE. `total` et `recent` restent lus dans l'historique."""
@@ -707,7 +707,7 @@ def guac_sessions_detail():
         # lances via le portail (token JSON-auth) et renvoie {} meme avec un tunnel
         # guacd LIVE (verifie : ss montre guacd->RDP:3389 etabli, activeConnections
         # vide). Les orphelins (tunnels morts au restart guacd, qui surcomptaient
-        # l'historique) sont fermes au deploy (pomeguac_guacamole ferme les end_date
+        # l'historique) sont fermes au deploy (sportal_guacamole ferme les end_date
         # NULL demarres avant le boot de guacd) -> end_date IS NULL = tunnels vivants.
         active_sessions = []
         byproto = {}
@@ -1011,7 +1011,7 @@ def admin_purge_expired_credentials():
     lancement (409 credential_no_password).
 
     Query : apply=true pour executer. Sans apply, simulation (liste seule).
-    Appelee par le cron d'hote (role pomeguac_credentials_api).
+    Appelee par le cron d'hote (role sportal_credentials_api).
     """
     admin_err = _require_admin()
     if admin_err:

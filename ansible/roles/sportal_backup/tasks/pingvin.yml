@@ -1,0 +1,65 @@
+---
+# Backup Pingvin Share — execute LOCALEMENT sur 1.87.
+#
+# Scope "pingvin" de la VM 1.87 (backup.yml) : ce fichier est inclus par son
+# nom depuis tasks/main.yml.
+#
+# Ce qui est sauvegarde et ce qui ne l'est PAS : cf. l'en-tete de
+# environments/prod/scripts/backup-pingvin.sh. En resume, les ~168 Mio de
+# signatures ClamAV sont exclus — retelechargeables, sans valeur de restauration.
+
+- name: PINGVIN | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/pingvin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: PINGVIN | Copy backup-pingvin.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-pingvin.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-pingvin.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: PINGVIN | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-pingvin
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      PINGVIN_BACKUP_DIR={{ sportal_backup_root_dir }}/pingvin
+      PINGVIN_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-pingvin.sh
+      >> {{ sportal_backup_log_dir }}/pingvin.log 2>&1
+    minute: "{{ sportal_backup_pingvin_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_pingvin_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_pingvin_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_pingvin_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_pingvin_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_pingvin_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: PINGVIN | Run backup now — tags run_backup
+  ansible.builtin.command:
+    argv:
+      - "{{ sportal_backup_scripts_dest }}/backup-pingvin.sh"
+  environment:
+    PINGVIN_BACKUP_DIR: "{{ sportal_backup_root_dir }}/pingvin"
+    PINGVIN_RETENTION_DAYS: "{{ sportal_backup_retention }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  register: _sportal_backup_pingvin_result
+  changed_when: _sportal_backup_pingvin_result.rc == 0
+  tags:
+    - run_backup
+    - never

@@ -12,7 +12,7 @@ credentials-api ne touche jamais Docker : il delegue a l'AGENT de la VM bastion
 Le Guacamole bastion (.90) est json-auth-only (contexte web /ephnav, PAS de base
 JDBC/postgres) : credentials-api ne lit/ecrit donc PLUS la base Guacamole pour le
 bastion. Il tient un CARNET d'affectations dans SON PROPRE store
-(pomeguac_bastion_assignment) et le launch construit la connexion INLINE dans le
+(sportal_bastion_assignment) et le launch construit la connexion INLINE dans le
 token json-auth (le Guac .90 ne connait aucune connexion en base).
 
 Endpoints :
@@ -314,7 +314,7 @@ def bastion_assign():
 @bastion_bp.route('/api/applications/bastion/sessions', methods=['GET'])
 @verify_user_header
 def bastion_sessions():
-    """Sessions actives — ADMIN uniquement. Emplacements = pomeguac_bastion_max_sessions
+    """Sessions actives — ADMIN uniquement. Emplacements = sportal_bastion_max_sessions
     (releve dynamiquement aupres de l'agent, jamais fige cote UI).
 
     Enrichit chaque session avec le carnet local (host, user, url) indexe par cname.

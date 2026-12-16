@@ -1,0 +1,17 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Défi DNS-01 de lego (fournisseur exec) : $1 = present | cleanup, $2 = nom du TXT
+# APRÈS résolution du CNAME _acme-challenge.<nom> -> <nom>.{{ sportal_acme_dns_zone }},
+# $3 = valeur. Écrit avec svc-acme-dns, qui n'a de droits que sur {{ sportal_acme_dns_zone }} ;
+# sportal-dns-update refuse aussi tout nom hors de cette zone (CNAME absent = échec).
+set -euo pipefail
+case "${1:-}" in
+  present) op=add ;;
+  cleanup) op=remove ;;
+  *) echo "sportal-acme-dns-hook : action inconnue « ${1:-} »" >&2; exit 2 ;;
+esac
+export DNS_UPDATE_SERVER={{ sportal_dns_update_server | quote }}
+export DNS_UPDATE_PRINCIPAL={{ _acme_dns_principal | quote }}
+export DNS_UPDATE_KEYTAB={{ (sportal_acme_client_dir ~ '/.dns/keytab') | quote }}
+export KRB5_CONFIG={{ (sportal_acme_client_dir ~ '/.dns/krb5.conf') | quote }}
+exec /usr/local/sbin/sportal-dns-update "$op" {{ sportal_acme_dns_zone | quote }} "$2" TXT "$3" 60

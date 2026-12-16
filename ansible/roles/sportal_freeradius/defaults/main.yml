@@ -1,0 +1,76 @@
+---
+# =============================================================================
+# sportal_freeradius — point RADIUS pour privacyIDEA (PoC MFA hors du web)
+# =============================================================================
+# FreeRADIUS + plugin privacyidea_radius (rlm_perl) : NPS (RDS) et le Kemp ESP
+# parlent RADIUS, ce module traduit vers /validate/check de privacyIDEA.
+# Colocalise avec privacyIDEA sur .84 — meme groupe d'inventaire
+# (sportal_privacyidea), meme pattern que pingvin/sportal_linshare et
+# akvorado/sportal_headscale (service colocalise = groupe du voisin, pas de
+# groupe dedie). Conception : docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md
+#
+# Activation : sportal_deploy_freeradius (false par defaut, pose a true dans
+# deploy-freeradius.yml — meme mecanique que sportal_deploy_akvorado/pingvin).
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Image — construite par la CI (Dockerfile epingle, commit amont fige)
+# -----------------------------------------------------------------------------
+sportal_freeradius_image: "ghcr.io/{{ sportal_github_owner }}/sportal/freeradius-privacyidea:{{ sportal_release_version }}"
+
+# -----------------------------------------------------------------------------
+# Stockage — convention sportal : /data/<application>/<image>
+# -----------------------------------------------------------------------------
+sportal_freeradius_data_dir: /data/freeradius/freeradius-privacyidea
+sportal_freeradius_config_dir: "{{ sportal_freeradius_data_dir }}/config"
+
+# -----------------------------------------------------------------------------
+# Reseau
+# -----------------------------------------------------------------------------
+# Bridge sportal-net + ports publies, PAS network_mode: host (reserve a
+# guacd, qui doit scanner tout le LAN). NPS/Kemp joignent .84 en IP+port,
+# comme les autres services satellites.
+sportal_freeradius_auth_port: 1812
+sportal_freeradius_acct_port: 1813
+
+# privacyIDEA est sur le MEME reseau Docker (sportal-net) : on l'appelle par
+# son nom de conteneur, pas par le port publie sur l'hote (evite un aller-
+# retour par le stack IP de l'hote pour un trafic purement inter-conteneurs).
+sportal_freeradius_privacyidea_url: "http://privacyidea:8080/validate/check"
+
+# Realm privacyIDEA a interroger — PAS le realm "portal" (Keycloak/KCResolv),
+# mais le realm dedie au resolveur LDAP direct (sportal_privacyidea role,
+# sportal_privacyidea_radius_realm — meme valeur, deux roles distincts).
+# Sans ce realm, /validate/check cherche l'utilisateur dans le realm par
+# defaut de privacyIDEA, jamais dans celui construit pour RADIUS.
+# REGRESSION CONSTATEE LE 29/09/2026 (logs Kemp ESP, user pbernard) : REALM=owa
+# fait passer RADIUS de "Auth OK" a "Rejected". Le jeton TOTP existant est
+# enrole sous le realm "portal" (seul enrolement a ce jour, cf.
+# MFA-RADIUS-NPS-CONCEPTION.md) — meme resolveur (ADldapuser) que "owa", mais
+# l'assignation de jeton est scopee par realm dans privacyIDEA : /validate/check
+# avec realm=owa trouve l'utilisateur mais pas son jeton. Retour a vide
+# (comportement d'avant, verifie "Auth OK") en attendant de traiter le fond :
+# soit interroger "portal" depuis RADIUS, soit reassigner/dupliquer le jeton
+# sous "owa".
+sportal_freeradius_privacyidea_realm: ""
+
+# -----------------------------------------------------------------------------
+# Coffre — source unique du secret RADIUS partage
+# -----------------------------------------------------------------------------
+sportal_freeradius_openbao_addr: "{{ sportal_openbao_api_addr }}"
+sportal_freeradius_openbao_path: apps/freeradius
+
+# -----------------------------------------------------------------------------
+# Clients RADIUS — un secret partage par entree, engendre dans OpenBao a la
+# cle `secret_var` si absent. NPS et le Kemp ESP s'ajouteront ici plus tard,
+# chacun avec son propre secret_var : rien d'autre a toucher dans le role.
+# -----------------------------------------------------------------------------
+sportal_freeradius_clients:
+  - name: controleur
+    ipaddr: 10.0.1.80
+    secret_var: radius_secret_test
+
+# -----------------------------------------------------------------------------
+# Recreation des conteneurs (auto | always)
+# -----------------------------------------------------------------------------
+sportal_freeradius_recreate: auto

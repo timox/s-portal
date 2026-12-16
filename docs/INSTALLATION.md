@@ -11,7 +11,7 @@ l'inventaire).
 | VM cibles | Debian (ou Ubuntu), accès SSH root ou sudoer, un volume monté sur `/data` (tout le stockage persistant y vit) |
 | Contrôleur Ansible | `ansible-core` récent, Python 3, `git` ; accès SSH aux cibles et HTTPS vers OpenBao |
 | Keycloak | Un serveur existant et un realm dédié ; un compte admin pour `configure-keycloak.yml` |
-| DNS et TLS | Un domaine (`pomeguac_domain`), des noms publics pointant vers HAProxy, un certificat wildcard ou des certificats par nom |
+| DNS et TLS | Un domaine (`sportal_domain`), des noms publics pointant vers HAProxy, un certificat wildcard ou des certificats par nom |
 | Registre d'images | Les images construites par la CI de **votre** dépôt (§ 3) |
 
 Sur le contrôleur :
@@ -24,8 +24,8 @@ ansible-galaxy collection install -r ansible/requirements.yml
 ## 2. Copier le dépôt
 
 Forker ou copier s-portal dans votre organisation. Le code est déployé sur les
-cibles à partir de ce dépôt (`pomeguac_github_repository`), et les images sont
-tirées de `ghcr.io/<pomeguac_github_owner>/pomeguac/*`.
+cibles à partir de ce dépôt (`sportal_github_repository`), et les images sont
+tirées de `ghcr.io/<sportal_github_owner>/sportal/*`.
 
 ## 3. Construire les images
 
@@ -37,14 +37,14 @@ git tag v1.0.0 && git push origin v1.0.0
 ```
 
 La version déployée est le **dernier tag** du checkout du contrôleur
-(`pomeguac_release_version`, calculée par `git describe`) : un clone sans tag ne
+(`sportal_release_version`, calculée par `git describe`) : un clone sans tag ne
 peut pas déployer. Pour figer une version, surcharger cette variable dans
 l'inventaire.
 
 Si les paquets ghcr.io restent privés, les cibles doivent s'authentifier : jeton
 GitHub `read:packages` rangé dans OpenBao (`secret/apps/github-ghcr`, champ
-`token`), lu par `pomeguac_github_token`. Avec des paquets publics, mettre
-`pomeguac_github_token: ""` dans l'inventaire.
+`token`), lu par `sportal_github_token`. Avec des paquets publics, mettre
+`sportal_github_token: ""` dans l'inventaire.
 
 ## 4. Adapter l'inventaire
 
@@ -70,7 +70,7 @@ montrent ce qui sera déployé.
 
 OpenBao fournit des secrets au rendu de la configuration du cœur, et les satellites
 lisent les secrets générés sur le cœur : à la première installation, chacun attend
-l'autre. Le drapeau `pomeguac_openbao_bootstrap` rompt ce cycle : passé en
+l'autre. Le drapeau `sportal_openbao_bootstrap` rompt ce cycle : passé en
 extra-var, il saute **explicitement** les lectures d'OpenBao (mot de passe du compte
 de service Guacamole, secrets d'OIDCWarden, login ghcr.io). Il ne sert qu'aux
 étapes 2 et 3, et ne s'écrit jamais dans l'inventaire.
@@ -78,11 +78,11 @@ de service Guacamole, secrets d'OIDCWarden, login ghcr.io). Il ne sert qu'aux
 | Étape | Commande (depuis `ansible/`) | Effet |
 |---|---|---|
 | 1 | `ansible-playbook provision.yml` | OS, Docker, `/data` sur le cœur et les satellites |
-| 2 | `ansible-playbook deploy-core.yml -e pomeguac_openbao_bootstrap=true` | génère les secrets du cœur (`.generated_secrets`), rend son `.env`, démarre le cœur |
-| 3 | `ansible-playbook satellite.yml --limit pomeguac_openbao -e pomeguac_openbao_bootstrap=true` | rend le `.env` de la VM OpenBao et démarre OpenBao, descellé par `pomeguac_openbao_unseal_key` |
-| 4 | sur la VM OpenBao : `/data/pomeguac/environments/prod/openbao/bootstrap-openbao.sh` | initialise OpenBao (KV, Transit, PKI, AppRoles). Reporter les `role_id`/`secret_id` affichés dans `secrets.yml`, garder les clés de récupération hors des VM |
+| 2 | `ansible-playbook deploy-core.yml -e sportal_openbao_bootstrap=true` | génère les secrets du cœur (`.generated_secrets`), rend son `.env`, démarre le cœur |
+| 3 | `ansible-playbook satellite.yml --limit sportal_openbao -e sportal_openbao_bootstrap=true` | rend le `.env` de la VM OpenBao et démarre OpenBao, descellé par `sportal_openbao_unseal_key` |
+| 4 | sur la VM OpenBao : `/data/sportal/environments/prod/openbao/bootstrap-openbao.sh` | initialise OpenBao (KV, Transit, PKI, AppRoles). Reporter les `role_id`/`secret_id` affichés dans `secrets.yml`, garder les clés de récupération hors des VM |
 | 5 | écrire dans OpenBao les secrets de service ([`CONFIGURATION.md`](CONFIGURATION.md) § 4) | |
-| 6 | `ansible-playbook configure-keycloak.yml -e pomeguac_keycloak_admin_password=…` | clients OIDC, scopes, mappers ; secrets clients écrits dans `secrets.yml` |
+| 6 | `ansible-playbook configure-keycloak.yml -e sportal_keycloak_admin_password=…` | clients OIDC, scopes, mappers ; secrets clients écrits dans `secrets.yml` |
 | 7 | `ansible-playbook site.yml` | cœur complet, sans le drapeau : les lectures d'OpenBao reprennent |
 | 8 | `ansible-playbook satellite.yml --limit <groupe>` ou `deploy-<service>.yml` | Guacamole, navigateur confiné, privacyIDEA, services optionnels |
 
@@ -111,5 +111,5 @@ ansible-playbook manage.yml --tags status        # conteneurs du cœur
 ansible-playbook deploy-core.yml --check --diff  # écart entre le dépôt et la cible
 ```
 
-Puis ouvrir `https://<pomeguac_portal_hostname>/` : redirection vers Keycloak,
+Puis ouvrir `https://<sportal_portal_hostname>/` : redirection vers Keycloak,
 retour sur le portail, tuiles filtrées selon les groupes de l'utilisateur.

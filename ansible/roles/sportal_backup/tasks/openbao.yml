@@ -1,0 +1,95 @@
+---
+# Backup OpenBao — exécuté LOCALEMENT sur la VM OpenBao (.84).
+# Snapshot raft consistant vers /save + rétention. Auth via AppRole dédié
+# `openbao-backup` (creds dans un env-file 0600, pas dans le crontab).
+
+- name: OPENBAO | Backup subdir
+  ansible.builtin.file:
+    path: "{{ sportal_backup_root_dir }}/openbao"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Dossier /etc/sportal
+  ansible.builtin.file:
+    path: /etc/sportal
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Env-file des creds AppRole backup (0600)
+  ansible.builtin.copy:
+    dest: /etc/sportal/openbao-backup.env
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Creds AppRole 'openbao-backup' (policy: read sys/storage/raft/snapshot).
+      # Rendu par sportal_backup depuis secrets.yml. Ne pas commiter.
+      OPENBAO_ROLE_ID={{ sportal_openbao_backup_approle_role_id | default('') }}
+      OPENBAO_SECRET_ID={{ sportal_openbao_backup_approle_secret_id | default('') }}
+      OPENBAO_CONTAINER={{ sportal_openbao_container | default('openbao') }}
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  no_log: true
+  tags:
+    - backup
+
+- name: OPENBAO | Copy backup-openbao.sh
+  ansible.builtin.copy:
+    src: "{{ sportal_backup_scripts_src }}/backup-openbao.sh"
+    dest: "{{ sportal_backup_scripts_dest }}/backup-openbao.sh"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Configure backup cron
+  ansible.builtin.cron:
+    name: sportal-backup-openbao
+    user: "{{ sportal_backup_cron_user }}"
+    job: >-
+      OPENBAO_BACKUP_DIR={{ sportal_backup_root_dir }}/openbao
+      OPENBAO_RETENTION_DAYS={{ sportal_backup_retention }}
+      {{ sportal_backup_scripts_dest }}/backup-openbao.sh
+      >> {{ sportal_backup_log_dir }}/openbao.log 2>&1
+    minute: "{{ sportal_backup_openbao_schedule.split(' ')[0] }}"
+    hour: "{{ sportal_backup_openbao_schedule.split(' ')[1] }}"
+    day: "{{ sportal_backup_openbao_schedule.split(' ')[2] }}"
+    month: "{{ sportal_backup_openbao_schedule.split(' ')[3] }}"
+    weekday: "{{ sportal_backup_openbao_schedule.split(' ')[4] }}"
+    state: "{{ 'present' if sportal_backup_openbao_enabled | bool else 'absent' }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  tags:
+    - backup
+
+- name: OPENBAO | Nettoyer le cron orphelin 'guacamole-standalone-backup'
+  ansible.builtin.cron:
+    name: guacamole-standalone-backup
+    state: absent
+  tags:
+    - backup
+
+- name: OPENBAO | Run backup now — tags run_backup
+  ansible.builtin.command:
+    argv:
+      - "{{ sportal_backup_scripts_dest }}/backup-openbao.sh"
+  environment:
+    OPENBAO_BACKUP_DIR: "{{ sportal_backup_root_dir }}/openbao"
+    OPENBAO_RETENTION_DAYS: "{{ sportal_backup_retention }}"
+  when: _sportal_save_stat.stat.exists and _sportal_save_stat.stat.isdir
+  register: _sportal_backup_openbao_result
+  changed_when: _sportal_backup_openbao_result.rc == 0
+  tags:
+    - run_backup
+    - never

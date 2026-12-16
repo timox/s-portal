@@ -1,4 +1,4 @@
-/* pomeguac — activity-beacon.js  (TEMPLATE réutilisable)
+/* sportal — activity-beacon.js  (TEMPLATE réutilisable)
  *
  * BUT : faire compter l'activité d'une app SANS client OIDC (akvorado,
  * GLPI, Zabbix… — tout ce qui passe par l'auth-request oauth2-proxy) dans la
@@ -20,19 +20,19 @@
  *       <script src="https://portail.<domaine>/activity-beacon.js" defer></script>
  *
  * CONFIG (optionnelle, à définir AVANT le script) :
- *   window.POMEGUAC_ACTIVITY_DOMAIN = ".example.com"; // sinon auto (2 derniers labels)
+ *   window.SPORTAL_ACTIVITY_DOMAIN = ".example.com"; // sinon auto (2 derniers labels)
  *
  * NB : cookie non-httponly (posé/lu par JS), SameSite=Lax, Secure en https. Il ne
  * contient qu'un horodatage (aucune donnée sensible). Doit valoir le MÊME nom que
- * celui lu par IdleWarning.jsx (pomeguac_activity).
+ * celui lu par IdleWarning.jsx (sportal_activity).
  */
 (function () {
-  var COOKIE = 'pomeguac_activity';
+  var COOKIE = 'sportal_activity';
   var WRITE_THROTTLE_MS = 10000;   // au plus une écriture toutes les 10 s
   var COOKIE_MAX_AGE = 120;        // s : périme vite si l'activité cesse
 
   function parentDomain() {
-    if (window.POMEGUAC_ACTIVITY_DOMAIN) return window.POMEGUAC_ACTIVITY_DOMAIN;
+    if (window.SPORTAL_ACTIVITY_DOMAIN) return window.SPORTAL_ACTIVITY_DOMAIN;
     var h = location.hostname;
     if (/^[0-9.]+$/.test(h) || h.indexOf('.') < 0) return h;   // IP ou hôte nu : pas de domaine parent
     return '.' + h.split('.').slice(-2).join('.');             // ex. .example.com

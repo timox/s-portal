@@ -20,7 +20,7 @@
 #
 # Usage :
 #   ssh root@10.0.1.84
-#   /data/pomeguac/environments/prod/openbao/reinit-openbao.sh
+#   /data/sportal/environments/prod/openbao/reinit-openbao.sh
 # =============================================================================
 set -euo pipefail
 

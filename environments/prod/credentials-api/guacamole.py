@@ -362,7 +362,7 @@ def count_user_tunnels(username):
     tout le monde. D'ou ce commentaire, plus long que la fonction.
 
     Les orphelins (tunnels morts apres un restart guacd) sont fermes au deploy
-    (`pomeguac_guacamole` ferme les `end_date` NULL anterieurs au boot de guacd) :
+    (`sportal_guacamole` ferme les `end_date` NULL anterieurs au boot de guacd) :
     `end_date IS NULL` designe donc des tunnels REELLEMENT vivants.
 
     Retourne un int, ou None si la base est injoignable (l'appelant NE penalise PAS

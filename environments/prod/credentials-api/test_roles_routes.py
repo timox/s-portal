@@ -1047,10 +1047,10 @@ def test_ensure_schema_migrates_documents_and_announcement():
     cur = RecordingCursor()
     db.ensure_schema(cur, is_local=True)
     stmts = [s for s, _ in cur.sql]
-    assert 'ALTER TABLE pomeguac_document ADD COLUMN IF NOT EXISTS role TEXT' in stmts
-    upd = [(s, p) for s, p in cur.sql if s.startswith('UPDATE pomeguac_document')]
+    assert 'ALTER TABLE sportal_document ADD COLUMN IF NOT EXISTS role TEXT' in stmts
+    upd = [(s, p) for s, p in cur.sql if s.startswith('UPDATE sportal_document')]
     assert upd and upd[0][1] == ('correspondants',)
-    ann = [(s, p) for s, p in cur.sql if s.startswith('UPDATE pomeguac_settings SET key')]
+    ann = [(s, p) for s, p in cur.sql if s.startswith('UPDATE sportal_settings SET key')]
     assert ann and ann[0][1] == ('announcement:correspondants', 'announcement:correspondants')
     assert "WHERE key = 'announcement'" in ann[0][0] and 'NOT EXISTS' in ann[0][0]
     assert not any(s.startswith(('DROP', 'DELETE', 'TRUNCATE')) for s in stmts)
@@ -1076,7 +1076,7 @@ def test_role_tabs_migration_renames_correspondants_setting():
     cur = RecordingCursor()
     db.ensure_schema(cur, is_local=True)
     tabs = [(s, p) for s, p in cur.sql if "'console:corr_tabs'" in s]
-    assert tabs and tabs[0][0].startswith('UPDATE pomeguac_settings SET key') and 'NOT EXISTS' in tabs[0][0]
+    assert tabs and tabs[0][0].startswith('UPDATE sportal_settings SET key') and 'NOT EXISTS' in tabs[0][0]
     assert tabs[0][1] == ('console:role_tabs:correspondants', 'console:role_tabs:correspondants')
 
 
