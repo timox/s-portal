@@ -3,4 +3,4 @@
 #         CREDAPI_SKIP_BOOTSTRAP=1 pytest -q
 -r requirements.txt
 pytest~=9.1
-pytest-env~=1.10
+pytest-env~=1.11
