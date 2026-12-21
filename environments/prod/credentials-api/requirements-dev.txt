@@ -2,5 +2,5 @@
 # Usage : pip install -r requirements.txt -r requirements-dev.txt
 #         CREDAPI_SKIP_BOOTSTRAP=1 pytest -q
 -r requirements.txt
-pytest~=9.1
+pytest~=9.2
 pytest-env~=1.10
