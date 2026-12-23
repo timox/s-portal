@@ -157,7 +157,7 @@ DNS_CFG = {
 }
 DNS_OPENBAO_CONTAINER = os.environ.get('DNS_OPENBAO_CONTAINER', 'openbao')
 DNS_OPENBAO_ADDR = os.environ.get('DNS_OPENBAO_ADDR', 'https://127.0.0.1:8200')
-DNS_SECRET_PATH = os.environ.get('DNS_SECRET_PATH', 'secret/apps/altinea-dns')
+DNS_SECRET_PATH = os.environ.get('DNS_SECRET_PATH', 'secret/apps/dns-provider')
 
 FQDN_RE = re.compile(r'^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$')
 BASTION_USER_RE = re.compile(r'^[A-Za-z0-9._@-]{1,64}$')

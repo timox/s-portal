@@ -24,7 +24,7 @@ template(name="SportalFmt" type="string"
 # --- Marquage d'origine vers Loki/Alloy ({{ sportal_syslog_remote_target }}) ---
 # Apres relais, Loki voit TOUT venir de l'IP du cœur : l'origine reelle est
 # portee par le champ HOSTNAME du message (préservé par omfwd). Les satellites
-# gardent leur HOSTNAME (LT-PORTAL-SAT2…). Les logs du cœur (host local +
+# gardent leur HOSTNAME (PORTAL-SAT2…). Les logs du cœur (host local +
 # conteneurs locaux) sont ré-étiquetés "{{ sportal_syslog_core_mark }}" pour
 # ressortir nettement dans Grafana (le tag = nom du conteneur reste visible).
 template(name="SportalFwdPortail" type="string"

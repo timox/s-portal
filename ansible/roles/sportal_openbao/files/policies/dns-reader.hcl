@@ -1,6 +1,6 @@
 # =============================================================================
 # Policy OpenBao : lecture de la clé d'API DNS du fournisseur
-# (secret/apps/altinea-dns : api_url, server_name, api_key).
+# (secret/apps/dns-provider : api_url, server_name, api_key).
 #
 # Consommée par l'AppRole 'dns-reader', utilisée UNIQUEMENT par la capability
 # `dns` de l'agent unifié sur portal-sat0 (environments/prod/agent/dns_check.py)
@@ -13,6 +13,6 @@
 # `bao policy write dns-reader <ce fichier>`.
 # =============================================================================
 
-path "secret/data/apps/altinea-dns" {
+path "secret/data/apps/dns-provider" {
   capabilities = ["read"]
 }

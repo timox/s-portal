@@ -19,8 +19,8 @@ import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402
 from routes import documents  # noqa: E402
 
-USER = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'GG-USER-PORTAIL'}
-CORR = {'X-Forwarded-User': 'marie.corr', 'X-Forwarded-Groups': 'GG-CORRESPONDANTS-PORTAIL'}
+USER = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'example-user-portail'}
+CORR = {'X-Forwarded-User': 'marie.corr', 'X-Forwarded-Groups': 'example-correspondants-portail'}
 
 
 class FakeDB:
@@ -123,7 +123,7 @@ def test_limits_and_errors(client):
 def test_announcement_roundtrip(client):
     from routes import content
     store = {}
-    ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
+    ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
     with patch.object(content, '_load', lambda k, d: store.get(k, d)), \
          patch.object(content, '_save', lambda k, v, by: store.__setitem__(k, v)):
         assert client.get('/api/announcement', headers=USER).get_json() == {'announcements': []}

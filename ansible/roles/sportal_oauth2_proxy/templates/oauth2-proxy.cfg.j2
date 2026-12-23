@@ -132,7 +132,7 @@ backend_logout_url = "{{ sportal_keycloak_issuer }}/protocol/openid-connect/logo
 
 ## Autorisation par groupes. Sans allowed_groups, oauth2-proxy valide tout
 ## compte Keycloak authentifie sur le realm portal, quel que soit son groupe :
-## seul GG-USER-PORTAIL / GG-CORRESPONDANTS-PORTAIL / GG-ADMIN-PORTAIL doivent
+## seul example-user-portail / example-correspondants-portail / example-admin-portail doivent
 ## atteindre le portail.
 allowed_groups = [{% for g in oauth2_proxy_allowed_groups %}"{{ g }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 

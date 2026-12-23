@@ -103,8 +103,8 @@ de temps il détient le secret**.
 ### Ajouté / Corrigé
 - **Comptes locaux `.\utilisateur`** : le `.` désigne la machine cible (compte
   local, pas un domaine AD). `build_launch_payload` résout `.` vers le NetBIOS
-  de la machine (1er label du `hostname`, ex. `wp-adm-dsi.example.lan` →
-  `wp-adm-dsi`) — comme mstsc remplace `.` par le nom de la machine. Hostname IP
+  de la machine (1er label du `hostname`, ex. `pc-admin-01.example.lan` →
+  `pc-admin-01`) — comme mstsc remplace `.` par le nom de la machine. Hostname IP
   → garde `.`.
 - **Logins UPN `user@domaine`** : le paramètre `domain` est vidé (le domaine est
   porté par le username) pour éviter un conflit avec un `domain` hérité.

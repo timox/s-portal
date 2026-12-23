@@ -7,21 +7,21 @@
   notify: restart intranet proxy
   when: sportal_deploy_intranet_proxy | bool
 
-- name: Render nginx-pharmsap.conf (vhost pharmsap) from Jinja2 template
+- name: Render nginx-app1.conf (vhost app1) from Jinja2 template
   ansible.builtin.template:
-    src: nginx-pharmsap.conf.j2
-    dest: "{{ sportal_intranet_proxy_compose_dir }}/nginx-pharmsap.conf"
+    src: nginx-app1.conf.j2
+    dest: "{{ sportal_intranet_proxy_compose_dir }}/nginx-app1.conf"
     mode: "0644"
   notify: restart intranet proxy
-  when: sportal_deploy_pharmsap | default(false) | bool
+  when: sportal_deploy_app1 | default(false) | bool
 
-- name: Render nginx-crplus.conf (vhost crplus, conteneur dedie) from Jinja2 template
+- name: Render nginx-app2.conf (vhost app2, conteneur dedie) from Jinja2 template
   ansible.builtin.template:
-    src: nginx-crplus.conf.j2
-    dest: "{{ sportal_intranet_proxy_compose_dir }}/nginx-crplus.conf"
+    src: nginx-app2.conf.j2
+    dest: "{{ sportal_intranet_proxy_compose_dir }}/nginx-app2.conf"
     mode: "0644"
   notify: restart intranet proxy
-  when: sportal_deploy_crplus | default(false) | bool
+  when: sportal_deploy_app2 | default(false) | bool
 
 - name: Render nginx-main.conf (global) from Jinja2 template
   ansible.builtin.template:

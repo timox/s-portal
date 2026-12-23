@@ -27,7 +27,7 @@ installé) ; ils se lancent depuis un checkout.
 
 | Fichier | Contenu | Nombre |
 |---|---|---|
-| `test_routes.py` | routes Flask via `app.test_client()`, en-têtes `X-Forwarded-User` (`jean.dupont`) et admin (`admin.sys`, `X-Forwarded-Groups: GG-ADMIN-PORTAIL`) | 119 fonctions de test, 21 classes |
+| `test_routes.py` | routes Flask via `app.test_client()`, en-têtes `X-Forwarded-User` (`jean.dupont`) et admin (`admin.sys`, `X-Forwarded-Groups: example-admin-portail`) | 119 fonctions de test, 21 classes |
 | `test_credentials_api.py` | fonctions pures : `crypto` (aller-retour AES-GCM, nonce unique, rejet d'un IV non GCM, détection d'altération), `log_filter` (scrubber de secrets, paramétré), `responses.error_response`, `rdweb.parse_rdp_content` | 10 fonctions de test |
 
 Classes de `test_routes.py` :

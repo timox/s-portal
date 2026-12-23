@@ -2,21 +2,21 @@
 # Deux proxysites INDEPENDANTS portés par ce rôle (même image, un conteneur
 # chacun, séparés le 2026-08-01) :
 #   - intranet-proxy  <- sportal_deploy_intranet_proxy  (profil compose "intranet")
-#   - pharmsap-proxy  <- sportal_deploy_pharmsap        (profil compose "pharmsap")
-#   - crplus-proxy    <- sportal_deploy_crplus          (profil compose "crplus")
+#   - app1-proxy  <- sportal_deploy_app1        (profil compose "app1")
+#   - app2-proxy    <- sportal_deploy_app2          (profil compose "app2")
 - name: Compute active proxysite profiles
   ansible.builtin.set_fact:
     sportal_intranet_proxy_profiles: >-
       {{ (['intranet'] if sportal_deploy_intranet_proxy | bool else [])
-       + (['pharmsap'] if sportal_deploy_pharmsap | default(false) | bool else [])
-       + (['crplus'] if sportal_deploy_crplus | default(false) | bool else []) }}
+       + (['app1'] if sportal_deploy_app1 | default(false) | bool else [])
+       + (['app2'] if sportal_deploy_app2 | default(false) | bool else []) }}
 
 - name: Skip proxysites deployment
   ansible.builtin.debug:
-    msg: "Proxysites disabled — set sportal_deploy_intranet_proxy, sportal_deploy_pharmsap ou sportal_deploy_crplus: true to enable"
+    msg: "Proxysites disabled — set sportal_deploy_intranet_proxy, sportal_deploy_app1 ou sportal_deploy_app2: true to enable"
   when: sportal_intranet_proxy_profiles | length == 0
 
-- name: Deploy proxysites (intranet / pharmsap / crplus)
+- name: Deploy proxysites (intranet / app1 / app2)
   ansible.builtin.include_tasks: "{{ item }}"
   loop:
     - config.yml

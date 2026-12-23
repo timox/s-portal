@@ -5,7 +5,7 @@ un site (domaine, adresses, groupes, applications publiées) se règle ici, jama
 dans les rôles ni sur les VM.
 
 Les fichiers livrés sont un **exemple cohérent** (`example.com`, `example.lan`,
-`10.0.x.x`, groupes `GG-*`) à adapter. Mode d'emploi complet :
+`10.0.x.x`, groupes `example-*`) à adapter. Mode d'emploi complet :
 [`docs/INSTALLATION.md`](../../docs/INSTALLATION.md) et
 [`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md).
 

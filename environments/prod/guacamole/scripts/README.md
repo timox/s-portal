@@ -111,7 +111,7 @@ la GUI).
 
 **Note** : le seed `environments/prod/guacamole/seed-admin-groups.sql`, appliqué par le rôle `sportal_guacamole` (`tasks/deploy.yml`), applique
 déjà les permissions admin à tous les membres du groupe Keycloak
-`GG-ADMIN-GUACAMOLE` / `GG-ADMIN-PORTAIL` via les user_groups Guacamole. Ce
+`example-admin-guacamole` / `example-admin-portail` via les user_groups Guacamole. Ce
 script reste utile pour les exceptions hors OIDC.
 
 ---

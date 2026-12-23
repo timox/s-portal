@@ -87,7 +87,7 @@ function AppsHome(props) {
     .sort((x, y) => rang(x) - rang(y));
   const filtered = apps.filter(a => (a.name + ' ' + (a.desc || '')).toLowerCase().includes(q.toLowerCase()));
 
-  // Groupement en catégories : les « sites proxifiés » (intranet, pharmsap…) dans
+  // Groupement en catégories : les « sites proxifiés » (intranet, app1…) dans
   // leur propre section. En-têtes affichés uniquement s'il y a plus d'une
   // catégorie (sinon liste plate, comme avant).
   const catOf = (t) => t === 'proxysite' ? 'Applications proxifiées' : 'Applications';
@@ -113,7 +113,7 @@ function AppsHome(props) {
       // Libre-service : je cree (ou relance) MON navigateur. Pas /launch, qui
       // n'ouvre qu'une affectation posee par un admin.
       // La tuile apporte SA cible : le portail porte plusieurs applications de ce
-      // type (l'intranet, Webfor v2...). Le serveur la valide contre les domaines
+      // type (l'intranet, App3...). Le serveur la valide contre les domaines
       // autorises — sans quoi l'endpoint deviendrait un ouvre-tout.
       call = window.PortalAPI.api('/api/applications/bastion/self-launch', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

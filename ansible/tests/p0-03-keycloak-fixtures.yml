@@ -9,7 +9,7 @@
 # portail" décrite dans
 # ../../environments/prod/docs/05-securite/PROTOCOLE-TESTS-AGENT.md.
 #
-# Le groupe GG-USER-GUACAMOLE vient de l'AD — ce playbook ne crée qu'un
+# Le groupe example-user-guacamole vient de l'AD — ce playbook ne crée qu'un
 # compte, pas de groupe.
 #
 # Usage :
@@ -33,7 +33,7 @@
     fixtures_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
     fixtures_admin_user: "{{ sportal_keycloak_admin_user | default('admin') }}"
 
-    fixtures_group: GG-USER-GUACAMOLE
+    fixtures_group: example-user-guacamole
     fixtures_username: test-slo-guac
     fixtures_password: "{{ lookup('env', 'P0_03_TEST_PASSWORD') | default('R7mKq2pLxN9wZaVb', true) }}"
 
@@ -90,7 +90,7 @@
       register: fixtures_user_lookup
       when: fixtures_state == 'present'
 
-    - name: "P0-03 fixtures | Resoudre l'id du groupe GG-USER-GUACAMOLE"
+    - name: "P0-03 fixtures | Resoudre l'id du groupe example-user-guacamole"
       ansible.builtin.uri:
         url: "{{ fixtures_auth_url }}/admin/realms/{{ fixtures_realm }}/groups?search={{ fixtures_group }}&exact=true"
         headers:

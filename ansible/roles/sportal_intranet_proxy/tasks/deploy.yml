@@ -8,8 +8,8 @@
     mode: "0755"
   loop:
     - intranet-proxy
-    - pharmsap-proxy
-    - crplus-proxy
+    - app1-proxy
+    - app2-proxy
   become: true
 
 - name: Ensure intranet proxy lua directory exists

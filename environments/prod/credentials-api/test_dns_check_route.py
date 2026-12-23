@@ -13,7 +13,7 @@ import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402
 from routes import dns_check as route  # noqa: E402
 
-ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
+ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
 USER = {'X-Forwarded-User': 'jean.dupont'}
 MANIFEST = {'arch': {'services': [{'host': 'portail.example.org', 'dns': 'externe'},
                                   {'host': 'interne.example.org', 'dns': 'interne'},

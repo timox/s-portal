@@ -6,7 +6,7 @@ It is **not** a marketing system. The reference vibe is a pro cloud console / in
 
 ## Source / context
 
-This system is modeled on the real **EXAMPLE "Portail" console d'administration** (a French fire-and-rescue service internal portal). The reference screens provided by the user:
+This system is modeled on the real **EXAMPLE "Portail" console d'administration** (an internal portal). The reference screens provided by the user:
 
 - **Accueil** — application grid (portal, Guacamole, LinShare, LinShare Admin, pingvin, Vaultwarden, Tailnet, Intranet, MSS/ANSSI).
 - **Connexions RDP** — AD account card + grouped manual/RDWeb connections with protocol & status badges and per-row credential selectors.
@@ -28,7 +28,7 @@ Real domains/services referenced: `*.example.com`, Keycloak SSO, oauth2-proxy, H
 - **Voice:** first person for the user's own scope — `Mon compte AD`, `Mes identifiants`, `Mes Services Sécurisés`. Neutral/impersonal for system actions and admin views — `Transfert sécurisé`, `Configuration système`, `Politique TTL`.
 - **Tone:** terse, operational, factual. Labels are short noun phrases (`Bastion ephemere`, `Gestion apps`, `Logs containers`). Buttons are imperative verbs (`Lancer`, `Synchroniser RDWeb`, `Ajouter`, `Configurer`, `Valider`, `Annuler`).
 - **Casing:** Sentence case for titles and buttons. UPPERCASE only for (a) tiny section labels in the sidebar and table headers (`NAVIGATION`, `MON COMPTE`, `ADMINISTRATION`, `DATE`, `VERDICT`) and (b) hard-status badges echoing the backend (`SAIN`, `INFECTÉ`, `ACTIF`, `INACTIF`, `RDP`, `SSH`). Verdicts/protocols stay in the backend's own casing.
-- **Technical literals are sacred and monospace:** hostnames, logins, file names, sizes, durations, config values (`WP-DSI-ADM.example.lan`, `admin_jdoe@example.lan`, `ocr_recueil.ocrf`, `19 Mo`, `4h (14400s)`, `_oauth2_proxy`). Never translate or prettify them.
+- **Technical literals are sacred and monospace:** hostnames, logins, file names, sizes, durations, config values (`PC-ADMIN-01.example.lan`, `admin_jdoe@example.lan`, `rapport.pdf`, `19 Mo`, `4h (14400s)`, `_oauth2_proxy`). Never translate or prettify them.
 - **Numbers/units stay French/metric:** `19 Mo`, `87 Ko`, `0 o`, `30min (1800s)`, dates `15/06/2026 20:22:38`.
 - **Helper text** is a short factual sentence under the field (`Le secret sera purgé automatiquement à l'expiration.`).
 - **No emoji. No exclamation. No marketing adjectives.** Severity is carried by color + a status word, not by punctuation.

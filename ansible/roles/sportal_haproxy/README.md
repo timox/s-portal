@@ -103,7 +103,7 @@ OIDC natif seul). Attributs facultatifs : `backend.timeout_server`, `paths`
 hors `access.admin_groups`, même authentifié : console `/admin` de Docs et Fichiers). Les attributs se limitent à ce qu'un
 service migré consomme. Migrés : Guacamole, OIDCWarden (`vaultwarden`), OpenBao,
 Docs, Fichiers. Restent en blocs dédiés : LinShare, Keycloak, Grafana, Sync-in,
-Headscale (tous désactivés), le portail, PharmSap, CRPlus, l'intranet ;
+Headscale (tous désactivés), le portail, App1, App2, l'intranet ;
 `haproxy_extra_backends` et `haproxy_path_backends` restent en place jusqu'à
 leur reprise dans ce format.
 

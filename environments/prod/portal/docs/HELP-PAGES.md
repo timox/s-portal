@@ -80,7 +80,7 @@ clés déclarées dans `content-keys.js`) et la **présentation** par groupe
 | Élément | Emplacement |
 |---|---|
 | Données | `environments/prod/portal/api-preparation/help-pages-seed.json` — un objet `{view_id: [{slug, title, content}]}` pour 7 vues (`applications` … `aide` ; pas de `changelog`) |
-| Script Python | `environments/prod/portal/scripts/seed-help-pages.py` — options `--dry-run`, `--view VIEW`, `--api-url URL` (défaut `http://localhost:5000`), `--user USER` (défaut `admin@example.com`) ; envoie `X-Forwarded-User` et `X-Forwarded-Groups: GG-ADMIN-PORTAIL` |
+| Script Python | `environments/prod/portal/scripts/seed-help-pages.py` — options `--dry-run`, `--view VIEW`, `--api-url URL` (défaut `http://localhost:5000`), `--user USER` (défaut `admin@example.com`) ; envoie `X-Forwarded-User` et `X-Forwarded-Groups: example-admin-portail` |
 | Enveloppes shell | `scripts/insert-help-pages.sh`, `scripts/seed-help-pages-prod.sh` (mêmes valeurs par défaut) |
 
 Deux réserves, tirées du code et **non corrigées ici** :

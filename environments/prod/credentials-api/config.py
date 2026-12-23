@@ -291,18 +291,18 @@ AGENT_PORT = int(os.environ.get('AGENT_PORT', '9099'))
 PORTAL_ADMIN_GROUP = os.environ.get('PORTAL_ADMIN_GROUP')
 if not PORTAL_ADMIN_GROUP:
     raise RuntimeError('PORTAL_ADMIN_GROUP absent : rendu par sportal_config (dot_env.j2)')
-PORTAL_USER_GROUP = os.environ.get('PORTAL_USER_GROUP', 'GG-USER-PORTAIL')
+PORTAL_USER_GROUP = os.environ.get('PORTAL_USER_GROUP', 'example-user-portail')
 # Groupe des correspondants. Il ne sert PLUS a autoriser : les droits viennent
 # des capacites des roles (PORTAL_ROLES, roles.py). Restent deux usages
 # d'affichage : le seed `groups.correspondants` de portail-ui/config (jusqu'a
 # l'etape 5, front) et l'audience par defaut d'une anomalie convertie en
 # changelog (routes/anomalies.py).
 PORTAL_CORRESPONDANTS_GROUP = os.environ.get('PORTAL_CORRESPONDANTS_GROUP',
-                                             'GG-CORRESPONDANTS-PORTAIL')
+                                             'example-correspondants-portail')
 # Groupe EXIGE pour voir ses connexions distantes. C'est un prerequis invisible :
-# quelqu'un peut etre dans GG-USER-PORTAIL et n'avoir aucune connexion, faute
+# quelqu'un peut etre dans example-user-portail et n'avoir aucune connexion, faute
 # d'appartenir a celui-ci. Il etait ecrit en dur dans routes/connections.py.
-GUACAMOLE_USER_GROUP = os.environ.get('GUACAMOLE_USER_GROUP', 'GG-USER-GUACAMOLE')
+GUACAMOLE_USER_GROUP = os.environ.get('GUACAMOLE_USER_GROUP', 'example-user-guacamole')
 # Domaine public du portail (rendu par l'inventaire, deja passe au conteneur).
 DOMAIN = os.environ.get('DOMAIN', '')
 

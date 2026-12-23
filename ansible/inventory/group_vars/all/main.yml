@@ -6,7 +6,7 @@
 # Keycloak (sportal_keycloak_issuer), groupes (sportal_groups), adresses des
 # VM (hosts.yml et sportal_<service>_backend_host), catalogue
 # (sportal_portal_apps), drapeaux sportal_deploy_<service>.
-# Les valeurs présentes (example.com, example.lan, 10.0.x.x, GG-*) sont des
+# Les valeurs présentes (example.com, example.lan, 10.0.x.x, example-*) sont des
 # exemples cohérents entre eux, à remplacer. Les commentaires datés gardent la
 # raison des choix faits sur le déploiement d'origine.
 # Secrets : group_vars/all/secrets.yml (cf. ../../secrets.yml.example).
@@ -735,7 +735,7 @@ sportal_headplane_backend_port: 3000
 #     backend_host: "10.1.2.3"
 #     backend_port: 8443
 #     ssl: true
-#     allowed_groups: ["GG-USER-GUACAMOLE"]
+#     allowed_groups: ["example-user-guacamole"]
 sportal_guacamole_extra_instances: []
 
 # -----------------------------------------------------------------------------
@@ -807,7 +807,7 @@ sportal_oidcwarden_orgs_token_path: "/groups"
 sportal_oidcwarden_orgs_all_collections: true
 sportal_oidcwarden_orgs_groups_enabled: true
 # Liste des groupes AD dedies vaultwarden (mapping + revocation scopes). Vide = tous les
-# ~300 groupes AD consideres. Ex quand mapping fin defini : "GG-INFRA,GG-APP,GG-SERVICE-A".
+# ~300 groupes AD consideres. Ex quand mapping fin defini : "example-infra,example-app,example-service-a".
 sportal_oidcwarden_groups_allowlist: ""
 
 # -----------------------------------------------------------------------------
@@ -896,14 +896,12 @@ sportal_headscale_exit_node_routes: []
 # docs/04-modules/keycloak/KEYCLOAK-FI-PROCONNECT.md — client Keycloak declare
 # dans sportal_keycloak/defaults/configure.yml.
 #
-# STATUT au 24/09/2026 : formulaire FI (demarches-simplifiees.fr,
-# demande-creation-fi-fca) PAS ENCORE SOUMIS. PROCONNECT_DOMAIN ci-dessous
-# obtenus par ProConnect (via leur espace partenaires) mais l'idp_id / la
-# verification DNS TXT (proconnect-identity-provider-<idp_id> sur example.com)
-# restent a faire cote EXAMPLE avant que ProConnect appelle reellement ce realm.
+# PREALABLE : deposer le formulaire FI (demarches-simplifiees.fr,
+# demande-creation-fi-fca), puis publier le TXT DNS
+# proconnect-identity-provider-<idp_id>. ProConnect n'appelle le realm qu'apres.
 sportal_siret: "00000000000000"  # SIRET Example Org
 
-# Domaines ProConnect (reseau Internet, EXAMPLE n'est pas sur le RIE) : deux
+# Domaines ProConnect (reseau Internet, hors RIE) : deux
 # environnements, un seul client Keycloak qui declare les deux redirect_uris.
 sportal_proconnect_domain_integration: "fca.integ01.dev-agentconnect.fr"
 sportal_proconnect_domain_production:  "auth.agentconnect.gouv.fr"
@@ -970,28 +968,28 @@ sportal_keycloak_realms: portal
 # CASSE SIGNIFICATIVE : HAProxy, oauth2-proxy et credentials-api comparent la
 # chaîne exacte ; une divergence avec l'AD retire les droits sans message.
 sportal_groups:
-  portal_admin: GG-ADMIN-PORTAIL              # administrateurs du portail, accès transverse
-  portal_admin_app: GG-ADMIN-PORTAIL-APP
-  portal_user: GG-USER-PORTAIL                # utilisateurs du portail
-  portal_correspondants: GG-CORRESPONDANTS-PORTAIL  # niveau 1, entre admins et utilisateurs
+  portal_admin: example-admin-portail  # administrateurs du portail, accès transverse
+  portal_admin_app: example-admin-portail-app
+  portal_user: example-user-portail  # utilisateurs du portail
+  portal_correspondants: example-correspondants-portail  # niveau 1, entre admins et utilisateurs
   # Roles a perimetre (sportal_portal_roles) : groupe du role et population geree.
-  portal_ssir: GG-SSIR-PORTAIL                # correspondants SSIR, gerent les prestataires (09/11/2026)
-  portal_presta: GG-PRESTA-PORTAIL            # prestataires (aussi membres de GG-USER-PORTAIL)
-  correspondants_sssm: GG-CORRESPONDANTS-SSSM-PORTAIL  # correspondants SSSM (09/11/2026)
-  user_sssm: GG-USER-SSSM-PORTAIL                      # utilisateurs SSSM, population du role
-  guacamole_admin: GG-ADMIN-GUACAMOLE
-  guacamole_user: GG-USER-GUACAMOLE
-  vaultwarden_admin: GG-ADMIN-VAULTWARDEN
-  vaultwarden_user: GG-USER-VAULTWARDEN
-  grafana_admin: GG-ADMIN-GRAFANA
-  grafana_user: GG-USER-GRAFANA
-  vpn_admin: GG-ADMIN-VPN
-  mss_admin: GG-ADMIN-MSS
-  mss_user: GG-USER-MSS
-  syncin_admin: GG-ADMIN-SYNCIN
-  syncin_user: GG-USER-SYNCIN
-  etherpad_admin: GG-ADMIN-ETHERPAD           # is_admin d'Etherpad (claim roles)
-  pharmsap_user: GG-USER-PORTAIL-PHARMSAP
+  correspondants_presta: example-correspondants-presta  # correspondants qui gerent les prestataires
+  portal_presta: example-presta-portail  # prestataires (aussi membres de example-user-portail)
+  correspondants_pop_a: example-correspondants-pop-a  # correspondants de la population A
+  user_pop_a: example-user-pop-a  # utilisateurs de la population A, population du role
+  guacamole_admin: example-admin-guacamole
+  guacamole_user: example-user-guacamole
+  vaultwarden_admin: example-admin-vaultwarden
+  vaultwarden_user: example-user-vaultwarden
+  grafana_admin: example-admin-grafana
+  grafana_user: example-user-grafana
+  vpn_admin: example-admin-vpn
+  mss_admin: example-admin-mss
+  mss_user: example-user-mss
+  syncin_admin: example-admin-syncin
+  syncin_user: example-user-syncin
+  etherpad_admin: example-admin-etherpad  # is_admin d'Etherpad (claim roles)
+  app1_user: example-user-app1
 
 sportal_admin_group: "{{ sportal_groups.portal_admin }}"
 sportal_admin_app_group: "{{ sportal_groups.portal_admin_app }}"
@@ -1034,7 +1032,7 @@ sportal_portal_correspondants_group: "{{ sportal_groups.portal_correspondants }}
 #     teste une capacite ou la visibilite d'une cible, jamais l'id du role ;
 #   - `scope.only_groups` limite le role a ces groupes (sa population). Un groupe
 #     cite dans un only_groups est RESERVE : invisible aux roles SANS perimetre
-#     qui ne le possedent pas, meme si la cible est aussi dans GG-USER-PORTAIL ;
+#     qui ne le possedent pas, meme si la cible est aussi dans example-user-portail ;
 #   - visibilite d'une cible (utilisateur ou groupe) pour un appelant :
 #       1. admin : visible ;
 #       2. role avec only_groups : visible si la cible est dans l'un de ces groupes ;
@@ -1073,18 +1071,18 @@ sportal_portal_roles:
     group: "{{ sportal_portal_correspondants_group }}"
     nav_section: Correspondants
     capabilities: "{{ sportal_portal_caps_correspondant }}"
-  - id: correspondants-sssm
-    group: "{{ sportal_groups.correspondants_sssm }}"
-    nav_section: Correspondants SSSM
+  - id: correspondants-pop-a
+    group: "{{ sportal_groups.correspondants_pop_a }}"
+    nav_section: Correspondants population A
     capabilities: "{{ sportal_portal_caps_scoped }}"
     scope:
-      only_groups: ["{{ sportal_groups.user_sssm }}", "{{ sportal_groups.correspondants_sssm }}"]
-  - id: ssir
-    group: "{{ sportal_groups.portal_ssir }}"
-    nav_section: Correspondants SSIR
+      only_groups: ["{{ sportal_groups.user_pop_a }}", "{{ sportal_groups.correspondants_pop_a }}"]
+  - id: correspondants-presta
+    group: "{{ sportal_groups.correspondants_presta }}"
+    nav_section: Correspondants prestataires
     capabilities: "{{ sportal_portal_caps_scoped }}"
     scope:
-      only_groups: ["{{ sportal_groups.portal_presta }}", "{{ sportal_groups.portal_ssir }}"]
+      only_groups: ["{{ sportal_groups.portal_presta }}", "{{ sportal_groups.correspondants_presta }}"]
 
 # Derives (jamais saisis a la main) : matrice d'acces `portal`, audiences
 # d'affichage, groupes Keycloak.
@@ -1096,7 +1094,7 @@ sportal_portal_scope_groups: >-
 # DERIVEE de sportal_portal_roles : admin, groupe de chaque role (ordre de la
 # liste), groupes de perimetre, puis groupe utilisateurs. Les groupes reserves
 # passent AVANT le groupe utilisateurs : un prestataire, aussi membre de
-# GG-USER-PORTAIL, arrive sur la vue de sa population.
+# example-user-portail, arrive sur la vue de sa population.
 sportal_portal_view_audiences: >-
   {{ ([sportal_portal_admin_group]
       + sportal_portal_role_groups
@@ -1128,7 +1126,7 @@ sportal_portal_view_audiences: >-
 #       false = OIDC-natif ou distant -> pas de gate proxy, l'app gere ;
 #       l'entree sert alors UNIQUEMENT a l'affichage/filtrage portail.
 #   - `user_groups` / `admin_groups` : listes de groupes AD. OU logique
-#       (appartenir a l'un suffit). GG-ADMIN-PORTAIL en admin = acces transverse.
+#       (appartenir a l'un suffit). example-admin-portail en admin = acces transverse.
 #       La distinction user/admin sert au portail (ex: vue admin Guacamole).
 #
 # REGLES :
@@ -1174,7 +1172,7 @@ sportal_access_matrix:
   # etherpad : OIDC-natif (ep_openid_connect), bypass auth-request HAProxy ->
   # enforced:false. Acces edition ouvert au groupe generique du portail ;
   # is_admin cote plugin (droits d'administration Etherpad, pas l'acces au
-  # portail) resserre sur GG-ADMIN-ETHERPAD (decision operateur du 19/09/2026).
+  # portail) resserre sur example-admin-etherpad (decision operateur du 19/09/2026).
   etherpad:    { enforced: false, user_groups: ["{{ sportal_groups.portal_user }}"],     admin_groups: ["{{ sportal_groups.etherpad_admin }}", "{{ sportal_groups.portal_admin }}"] }
   # Console d'administration Etherpad (/admin) : aucun groupe utilisateur,
   # admins seuls.
@@ -1231,9 +1229,9 @@ sportal_access_matrix:
 #  - { id: webmail,     name: "Webmail",      icon: "mail",       order: 120, url: "https://webmail.{{ sportal_domain }}", description: "Courrier électronique" }
 #  - { id: keycloak-account, name: "Compte Keycloak", icon: "key-round", order: 125, url: "{{ sportal_keycloak_issuer }}/account", description: "Mot de passe, MFA et sessions de votre compte" }
 #  # Sites proxifiés : sites internes exposés en sous-chemin du portail. Chemins
-#  # réels servis par HAProxy (haproxy.cfg.j2 : path_beg /intranet, /PharmSapWeb).
+#  # réels servis par HAProxy (haproxy.cfg.j2 : path_beg /intranet, /App1Web).
 #  - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/intranet/", description: "Site intranet interne", deployed: "{{ sportal_deploy_intranet_proxy | default(false) }}" }
-#  - { id: pharmsap,    name: "PharmSap",      icon: "globe",      order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/PharmSapWeb", description: "Gestion pharmacie (site interne proxifié)", deployed: "{{ sportal_deploy_pharmsap | default(false) }}" }
+#  - { id: app1,    name: "App1",      icon: "globe",      order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/App1Web", description: "Application metier (site interne proxifié)", deployed: "{{ sportal_deploy_app1 | default(false) }}" }
 
 #sportal_guacamole_url: "https://guacamole.{{ sportal_domain }}/guacamole/"
 # URL d'appel serveur-a-serveur (credentials-api -> /guacamole/api/tokens au
@@ -1686,36 +1684,38 @@ sportal_intranet_proxy_extra_aliases: []
 sportal_intranet_access_groups:
   - "{{ sportal_groups.portal_user }}"
 
-# --- PharmSap : 2e "proxy site" (site interne ASP.NET exposé au CHEMIN NATIF) ---
-# http://pharmsap.example.lan/PharmSapWeb  ->  portail.example.com/PharmSapWeb
+# --- App1 : 2e "proxy site" (site interne ASP.NET exposé au CHEMIN NATIF) ---
+# http://app1.example.lan/App1Web  ->  portail.example.com/App1Web
 # Choix ROBUSTE (public == backend path) : l'appli ASP.NET utilise 2 préfixes
-# absolus — /PharmSapWeb (pages) ET /PHARMSAPWEB_WEB (assets css/js/img). En
+# absolus — /App1Web (pages) ET /App1Assets (assets css/js/img). En
 # gardant les MÊMES chemins côté portail, AUCUNE réécriture d'URL n'est nécessaire
 # (sub_filter fragile évité). Rendu par le conteneur intranet-proxy (server :81),
-# routé par HAProxy (les 2 préfixes -> bk_pharmsap, SANS strip), sous l'auth portail.
-sportal_deploy_pharmsap: false
-sportal_pharmsap_backend_host: "pharmsap.example.lan"
-sportal_pharmsap_backend_port: 80
-sportal_pharmsap_public_hostname: "portail.{{ sportal_domain }}"
+# routé par HAProxy (les 2 préfixes -> bk_app1, SANS strip), sous l'auth portail.
+sportal_deploy_app1: false
+sportal_app1_backend_host: "app1.example.lan"
+sportal_app1_backend_port: 80
+sportal_app1_public_hostname: "portail.{{ sportal_domain }}"
 
-# CRPlus — site interne proxifie, dans SON PROPRE conteneur (crplus-proxy).
-# On ne mutualise pas les proxys : un site = un proxy, comme PharmSap. Un site
+# App2 — site interne proxifie, dans SON PROPRE conteneur (app2-proxy).
+# On ne mutualise pas les proxys : un site = un proxy, comme App1. Un site
 # qui tombe ou dont la config change n'entraine pas les autres.
-sportal_deploy_crplus: false
-sportal_crplus_backend_host: "crplus.example.lan"
-sportal_crplus_backend_port: 80
-sportal_crplus_public_hostname: "{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}"
-sportal_crplus_access_groups: []
+sportal_deploy_app2: false
+sportal_app2_backend_host: "app2.example.lan"
+sportal_app2_backend_port: 80
+sportal_app2_public_hostname: "{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}"
+sportal_app2_access_groups: []
 # Prefixes de chemin NATIFS de l'application, routes sans strip (comme
-# /PharmSapWeb pour PharmSap). VIDE = rien n'est route : un prefixe vide
+# /App1Web pour App1). VIDE = rien n'est route : un prefixe vide
 # capturerait tout le portail, ce qui est pire que de ne rien exposer.
-# Source : http://crplus/CR_EAU_WEB/
-sportal_crplus_path_prefixes: ["/CR_EAU_WEB"]
-sportal_pharmsap_listen_port: 81
+# Source : http://app2/App2Web/
+sportal_app2_path_prefixes: ["/App2Web"]
+sportal_app1_listen_port: 81
+# Prefixes de chemin NATIFS de App1 (pages, puis assets), routes sans strip.
+sportal_app1_path_prefixes: ["/App1Web", "/App1Assets"]
 # Restriction d'accès par groupe (HAProxy deny 403 si authentifié mais pas membre).
-# Vide = tout utilisateur authentifié du portail. Groupe dédié PharmSap (à créer).
-sportal_pharmsap_access_groups:
-  - "{{ sportal_groups.pharmsap_user }}"
+# Vide = tout utilisateur authentifié du portail. Groupe dédié App1 (à créer).
+sportal_app1_access_groups:
+  - "{{ sportal_groups.app1_user }}"
 
 # =============================================================================
 # SECRETS & VALEURS SENSIBLES — catalogue (non définis ici)
@@ -1801,7 +1801,7 @@ sportal_arbtvlan_host: 127.0.0.1
 sportal_arbtvlan_data_dir: /data/vlan/decisions
 sportal_arbtvlan_depot_dir: /data/vlan/depot
 sportal_arbtvlan_dns_servers: "10.10.0.2,10.10.0.4"
-sportal_arbtvlan_dns_servers_externe: "ns1.altinea.fr"
+sportal_arbtvlan_dns_servers_externe: "ns1.example.net"
 sportal_arbtvlan_phpipam_url: "{{ sportal_phpipam_url }}"
 sportal_arbtvlan_phpipam_app: "{{ sportal_phpipam_app }}"
 sportal_arbtvlan_phpipam_user: "{{ sportal_phpipam_user }}"
@@ -1869,7 +1869,7 @@ sportal_oxidized_image: oxidized/oxidized:latest
 sportal_oxidized_backup_interval: 0
 # Comptes de sauvegarde switches : OpenBao secret/<app> (principe 7).
 sportal_oxidized_switch_openbao_app: apps/oxidized-switch
-sportal_oxidized_default_credential: caserne
+sportal_oxidized_default_credential: default
 # Compte par groupe (section phpIPAM -> prefixe de champ du secret). Vide = compte par defaut partout.
 sportal_oxidized_group_credentials: {}
 
@@ -1878,7 +1878,7 @@ sportal_oxidized_group_credentials: {}
 # Mêmes accès que le credential AWX « EXAMPLE - phpIPAM API » (compte API en
 # lecture). L'authentification se fait en HTTP Basic sur /api/<app>/user/.
 # Le mot de passe vit dans secrets.yml (principe 7).
-# CONTOURNEMENT (KNOWN-ISSUES #10) : l'IP au lieu du nom `ipamsir.example.lan`.
+# CONTOURNEMENT (KNOWN-ISSUES #10) : l'IP au lieu du nom `phpipam.example.lan`.
 # Le filtrage web du FortiGate catégorise le NOM et renvoie une page « Web Filter
 # Violation » (403) ; la même requête adressée à l'IP passe et rend un token.
 # Vérifié le 2026-08-02, à identifiants et chemin identiques. À remettre sur le
@@ -2049,8 +2049,8 @@ sportal_portal_apps:
   # L'ancienne entree passait par le proxy interne (path_beg /intranet), qui n'est
   # plus deploye : la tuile designait une porte fermee.
   # Exemple de site proxifié (category: proxysite), servi en sous-chemin par un
-  # proxy OpenResty du cœur (cf. sportal_pharmsap_* / sportal_crplus_*) :
-  # - { id: appinterne, name: "Application interne", icon: "globe", order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/AppWeb", description: "Site interne proxifié", deployed: "{{ sportal_deploy_pharmsap | default(false) }}", backend: bk_pharmsap, dns: interne, bypass: false }
+  # proxy OpenResty du cœur (cf. sportal_app1_* / sportal_app2_*) :
+  # - { id: appinterne, name: "Application interne", icon: "globe", order: 140, category: proxysite, url: "https://{{ sportal_portal_hostname | default('portail.' + sportal_domain) }}/AppWeb", description: "Site interne proxifié", deployed: "{{ sportal_deploy_app1 | default(false) }}", backend: bk_app1, dns: interne, bypass: false }
   - { id: intranet,    name: "Intranet",      icon: "globe",      order: 130, category: bastion, url: "{{ sportal_bastion_selfservice_url }}", description: "Site intranet, ouvert dans un navigateur confiné", deployed: "{{ sportal_bastion_selfservice_enabled | default(false) }}" }
 
 

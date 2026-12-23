@@ -58,7 +58,7 @@ POLEOF
 mkdir -p "/home/kiosk/.config/google-chrome/Default"
 
 # Langue FRANCAISE forcee dans le PROFIL. --lang=fr regle l'UI, mais l'Accept-Language
-# envoye aux sites (donc la langue des pages : intranet, webfor…) vient des
+# envoye aux sites (donc la langue des pages : intranet, app3…) vient des
 # preferences intl. Profil neuf a chaque session -> on le seede ici. Le premier
 # demarrage, Chrome complete ce Preferences ; on ne pose que les cles de langue.
 cat > "/home/kiosk/.config/google-chrome/Default/Preferences" <<'PREFEOF'
@@ -66,7 +66,7 @@ cat > "/home/kiosk/.config/google-chrome/Default/Preferences" <<'PREFEOF'
 PREFEOF
 
 # Favoris SUPPRIMABLES (barre de favoris) : la liste des applications « navigateur »
-# que l'utilisateur peut voir (Intranet, Webfor2…), construite par le portail et
+# que l'utilisateur peut voir (Intranet, App3…), construite par le portail et
 # passee en KIOSK_BOOKMARKS — un tableau JSON de children Bookmarks DEJA forme cote
 # serveur (aucun parsing JSON en shell). Vide -> un seul signet vers l'accueil.
 # On seede le fichier Bookmarks du profil (et NON une policy ManagedBookmarks qui

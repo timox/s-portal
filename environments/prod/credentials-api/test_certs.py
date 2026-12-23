@@ -30,7 +30,7 @@ import openbao_pki  # noqa: E402
 from app import app as flask_app  # noqa: E402
 
 USER = {'X-Forwarded-User': 'jean.dupont'}
-ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
+ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
 
 
 def _issue(cn, san, issuer=None, issuer_key=None, days=30):

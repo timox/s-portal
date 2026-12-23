@@ -329,7 +329,7 @@ else
 fi
 
 # --- Verifier/creer les groupes ACL ------------------------------------------
-# Convention: GG-[ADMIN|USER]-[APP] (cf docs/GROUPES-ACL.md)
+# Convention: example-[admin|user]-[app] (cf docs/GROUPES-ACL.md)
 
 log_info "Verification des groupes ACL..."
 
@@ -351,23 +351,23 @@ ensure_group() {
     echo "$group_id"
 }
 
-# Tous les groupes de la convention GG-[ADMIN|USER]-[APP]
+# Tous les groupes de la convention example-[admin|user]-[app]
 ACL_GROUPS=(
-    "GG-ADMIN-PORTAIL"
-    "GG-USER-PORTAIL"
-    "GG-ADMIN-GUACAMOLE"
-    "GG-USER-GUACAMOLE"
-    "GG-ADMIN-LINSHARE"
-    "GG-USER-LINSHARE"
-    "GG-ADMIN-VAULTWARDEN"
-    "GG-USER-VAULTWARDEN"
-    "GG-ADMIN-GRAFANA"
-    "GG-USER-GRAFANA"
-    "GG-ADMIN-VPN"
-    "GG-ADMIN-MSS"
-    "GG-USER-MSS"
-    "GG-ADMIN-SYNCIN"
-    "GG-USER-SYNCIN"
+    "example-admin-portail"
+    "example-user-portail"
+    "example-admin-guacamole"
+    "example-user-guacamole"
+    "example-admin-linshare"
+    "example-user-linshare"
+    "example-admin-vaultwarden"
+    "example-user-vaultwarden"
+    "example-admin-grafana"
+    "example-user-grafana"
+    "example-admin-vpn"
+    "example-admin-mss"
+    "example-user-mss"
+    "example-admin-syncin"
+    "example-user-syncin"
 )
 
 for grp in "${ACL_GROUPS[@]}"; do
@@ -377,8 +377,8 @@ done
 # Recharger la liste apres creation eventuelle de nouveaux groupes
 GROUPS_LIST=$(api_get "/groups")
 
-ADMIN_GROUP_NAME="GG-ADMIN-PORTAIL"
-ADMIN_GROUP_ID=$(echo "$GROUPS_LIST" | jq -r '.[] | select(.name == "GG-ADMIN-PORTAIL") | .id')
+ADMIN_GROUP_NAME="example-admin-portail"
+ADMIN_GROUP_ID=$(echo "$GROUPS_LIST" | jq -r '.[] | select(.name == "example-admin-portail") | .id')
 
 # --- Assigner realm-admin aux membres du groupe admin ------------------------
 
@@ -591,47 +591,47 @@ EOF
 
 create_permission "perm-guacamole" \
     "Acces Guacamole (RDP/VNC/SSH)" "guacamole" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-GUACAMOLE" "policy-GG-USER-GUACAMOLE"
+    "policy-example-admin-portail" "policy-example-admin-guacamole" "policy-example-user-guacamole"
 
 create_permission "perm-guac16" \
     "Acces Guacamole 1.6" "guac16" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-GUACAMOLE" "policy-GG-USER-GUACAMOLE"
+    "policy-example-admin-portail" "policy-example-admin-guacamole" "policy-example-user-guacamole"
 
 create_permission "perm-linshare" \
     "Acces LinShare (partage fichiers)" "linshare" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-LINSHARE" "policy-GG-USER-LINSHARE"
+    "policy-example-admin-portail" "policy-example-admin-linshare" "policy-example-user-linshare"
 
 create_permission "perm-linshareAdmin" \
     "Administration LinShare" "linshareAdmin" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-LINSHARE"
+    "policy-example-admin-portail" "policy-example-admin-linshare"
 
 create_permission "perm-vaultwarden" \
     "Acces Vaultwarden (mots de passe)" "vaultwarden" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-VAULTWARDEN" "policy-GG-USER-VAULTWARDEN"
+    "policy-example-admin-portail" "policy-example-admin-vaultwarden" "policy-example-user-vaultwarden"
 
 create_permission "perm-grafana" \
     "Acces Grafana (monitoring)" "grafana" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-GRAFANA" "policy-GG-USER-GRAFANA"
+    "policy-example-admin-portail" "policy-example-admin-grafana" "policy-example-user-grafana"
 
 create_permission "perm-headscaleUI" \
     "Gestion VPN Headscale" "headscaleUI" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-VPN"
+    "policy-example-admin-portail" "policy-example-admin-vpn"
 
 create_permission "perm-syncin" \
     "Acces Sync-in" "syncin" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-SYNCIN" "policy-GG-USER-SYNCIN"
+    "policy-example-admin-portail" "policy-example-admin-syncin" "policy-example-user-syncin"
 
 create_permission "perm-mss" \
     "Acces MSS (mesures securite)" "mss" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-ADMIN-MSS" "policy-GG-USER-MSS"
+    "policy-example-admin-portail" "policy-example-admin-mss" "policy-example-user-mss"
 
 create_permission "perm-keycloakAccount" \
     "Acces Mon Compte (tous)" "keycloakAccount" \
-    "policy-GG-ADMIN-PORTAIL" "policy-GG-USER-PORTAIL"
+    "policy-example-admin-portail" "policy-example-user-portail"
 
 create_permission "perm-keycloakAdmin" \
     "Administration Keycloak" "keycloakAdmin" \
-    "policy-GG-ADMIN-PORTAIL"
+    "policy-example-admin-portail"
 
 # --- Supprimer les anciennes permissions/policies generiques ------------------
 
@@ -711,20 +711,20 @@ for grp in "${ACL_GROUPS[@]}"; do
 done
 echo ""
 echo "Permissions (1 par application):"
-echo "  - perm-guacamole      -> GG-ADMIN-PORTAIL, GG-ADMIN-GUACAMOLE, GG-USER-GUACAMOLE"
-echo "  - perm-guac16         -> GG-ADMIN-PORTAIL, GG-ADMIN-GUACAMOLE, GG-USER-GUACAMOLE"
-echo "  - perm-linshare       -> GG-ADMIN-PORTAIL, GG-ADMIN-LINSHARE, GG-USER-LINSHARE"
-echo "  - perm-linshareAdmin  -> GG-ADMIN-PORTAIL, GG-ADMIN-LINSHARE"
-echo "  - perm-vaultwarden    -> GG-ADMIN-PORTAIL, GG-ADMIN-VAULTWARDEN, GG-USER-VAULTWARDEN"
-echo "  - perm-grafana        -> GG-ADMIN-PORTAIL, GG-ADMIN-GRAFANA, GG-USER-GRAFANA"
-echo "  - perm-headscaleUI    -> GG-ADMIN-PORTAIL, GG-ADMIN-VPN"
-echo "  - perm-syncin         -> GG-ADMIN-PORTAIL, GG-ADMIN-SYNCIN, GG-USER-SYNCIN"
-echo "  - perm-mss            -> GG-ADMIN-PORTAIL, GG-ADMIN-MSS, GG-USER-MSS"
-echo "  - perm-keycloakAccount-> GG-ADMIN-PORTAIL, GG-USER-PORTAIL"
-echo "  - perm-keycloakAdmin  -> GG-ADMIN-PORTAIL"
+echo "  - perm-guacamole      -> example-admin-portail, example-admin-guacamole, example-user-guacamole"
+echo "  - perm-guac16         -> example-admin-portail, example-admin-guacamole, example-user-guacamole"
+echo "  - perm-linshare       -> example-admin-portail, example-admin-linshare, example-user-linshare"
+echo "  - perm-linshareAdmin  -> example-admin-portail, example-admin-linshare"
+echo "  - perm-vaultwarden    -> example-admin-portail, example-admin-vaultwarden, example-user-vaultwarden"
+echo "  - perm-grafana        -> example-admin-portail, example-admin-grafana, example-user-grafana"
+echo "  - perm-headscaleUI    -> example-admin-portail, example-admin-vpn"
+echo "  - perm-syncin         -> example-admin-portail, example-admin-syncin, example-user-syncin"
+echo "  - perm-mss            -> example-admin-portail, example-admin-mss, example-user-mss"
+echo "  - perm-keycloakAccount-> example-admin-portail, example-user-portail"
+echo "  - perm-keycloakAdmin  -> example-admin-portail"
 echo ""
 echo -e "${YELLOW}Actions suivantes :${NC}"
-echo "  1. Verifier que les utilisateurs sont dans les bons groupes GG-*"
+echo "  1. Verifier que les utilisateurs sont dans les bons groupes example-*"
 echo "  2. Redemarrer portal-api : docker compose -f portal/compose.yaml restart portal-api"
 echo "  3. Tester : curl -s https://portail.${DOMAIN}/api/authz/permissions"
 echo ""

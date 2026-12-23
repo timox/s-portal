@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 policy_bp = Blueprint('policy', __name__)
 
-# Charset des noms : groupes AD (GG-...) et identifiants de service.
+# Charset des noms : groupes AD (example-...) et identifiants de service.
 _GROUP_RE = re.compile(r'^[A-Za-z0-9_.\-]{1,128}$')
 _SERVICE_RE = re.compile(r'^[a-z0-9_\-]{1,64}$')
 # Nom de groupe tel que Keycloak le rend (groupes AD : espaces, accents,

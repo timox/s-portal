@@ -203,6 +203,12 @@ def get_portal_config():
 # store = .env rendu par Ansible depuis l'inventaire, charge via env_file).
 # Convention <APP>_<PROP>. Secrets JAMAIS exposes (deny SECRET/PASSWORD/TOKEN
 # et suffixes *_KEY/*_PASS).
+# Matrice ACL : libelles affiches a la place d'une liste de groupes quand le
+# proxy n'en exige aucun. Tout le reste est un nom de groupe, quelle que soit la
+# convention de nommage de l'annuaire.
+ACL_LABEL_OIDC = "Gere par l'app"
+ACL_LABEL_ANY_USER = 'Tout authentifie'
+
 CAP_PROPS = {
     'HOSTNAME': 'hostname', 'URL': 'url',
     'BACKEND_HOST': 'backendHost', 'BACKEND_PORT': 'backendPort',
@@ -362,7 +368,7 @@ def get_haproxy_config():
             'host': fqdn,
             'enforcement': enforcement,
             'groups': (groups_by_name.get(name) or []) if has_gate
-                      else (["Gere par l'app"] if is_oidc else ['Tout authentifie']),
+                      else [ACL_LABEL_OIDC if is_oidc else ACL_LABEL_ANY_USER],
             'backend': backends.get(name, '-'),
             'note': '',
         })
@@ -409,7 +415,7 @@ def get_haproxy_config():
     groups_used = set()
     for r in rows:
         for g in r['groups']:
-            if g.startswith('GG-'):
+            if g not in (ACL_LABEL_OIDC, ACL_LABEL_ANY_USER):
                 groups_used.add(g)
     by_enforcement = {}
     for r in rows:

@@ -27,7 +27,7 @@ import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402
 
 USER = {'X-Forwarded-User': 'jean.dupont'}
-ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
+ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
 
 
 @pytest.fixture
@@ -531,7 +531,7 @@ class TestLaunchPayload:
         # UPN : domaine porte par le username -> vider 'domain'
         assert split_domain_login('user@example.com') == ('', 'user@example.com')
         # Compte LOCAL '.\\user' : '.' -> NetBIOS de la machine cible
-        assert split_domain_login('.\\admin_jdoe', 'wp-adm-dsi.example.lan') == ('wp-adm-dsi', 'admin_jdoe')
+        assert split_domain_login('.\\admin_jdoe', 'pc-admin-01.example.lan') == ('pc-admin-01', 'admin_jdoe')
         # Local sans hostname exploitable (IP) -> garde '.'
         assert split_domain_login('.\\admin_jdoe', '10.10.1.5') == ('.', 'admin_jdoe')
         assert split_domain_login('.\\admin_jdoe', None) == ('.', 'admin_jdoe')
@@ -539,11 +539,11 @@ class TestLaunchPayload:
     def test_payload_local_account_uses_machine_netbios(self):
         # Login STOCKE '.\\user' (compte local) : '.' -> NetBIOS de la machine cible.
         from guacamole import build_launch_payload
-        params = {'domain': 'EXAMPLE', 'username': '.\\admin_jdoe', 'hostname': 'wp-adm-dsi.example.lan'}
+        params = {'domain': 'EXAMPLE', 'username': '.\\admin_jdoe', 'hostname': 'pc-admin-01.example.lan'}
         p = build_launch_payload('jdupont', 'c', 'rdp', params, 'pw')
         inj = p['connections']['c']['parameters']
         assert inj['username'] == 'admin_jdoe'
-        assert inj['domain'] == 'wp-adm-dsi'   # plus le domaine AD EXAMPLE
+        assert inj['domain'] == 'pc-admin-01'   # plus le domaine AD EXAMPLE
 
     def test_payload_upn_clears_domain(self):
         from guacamole import build_launch_payload
@@ -803,7 +803,7 @@ class TestPolicyManifest:
         import json as _json
         manifest = {
             'schemaVersion': '1.0',
-            'accessMatrix': {'guacamole': {'enforced': True, 'admin_groups': ['GG-ADMIN-PORTAIL']}},
+            'accessMatrix': {'guacamole': {'enforced': True, 'admin_groups': ['example-admin-portail']}},
             'arch': {'nodes': [], 'edges': [], 'services': []},
             'policies': [],
         }
@@ -1166,20 +1166,20 @@ class TestPolicyProposal:
         with patch('routes.policy.POLICY_MANIFEST_PATH', '/nonexistent/m.json'):
             r = client.post('/api/policy',
                             json={'accessMatrix': {'guacamole': {'enforced': True,
-                                                                 'admin_groups': ['GG-ADMIN-PORTAIL']}}},
+                                                                 'admin_groups': ['example-admin-portail']}}},
                             headers=ADMIN)
         assert r.status_code == 503
 
     def test_proposal_returns_diff_and_yaml(self, client, tmp_path):
         import json as _json
         manifest = {'accessMatrix': {'guacamole': {
-            'enforced': True, 'user_groups': ['GG-USER-GUACAMOLE'],
-            'admin_groups': ['GG-ADMIN-PORTAIL']}}}
+            'enforced': True, 'user_groups': ['example-user-guacamole'],
+            'admin_groups': ['example-admin-portail']}}}
         p = tmp_path / 'm.json'
         p.write_text(_json.dumps(manifest), encoding='utf-8')
         proposed = {'guacamole': {
-            'enforced': True, 'user_groups': ['GG-USER-GUACAMOLE', 'GG-USER-EXTRA'],
-            'admin_groups': ['GG-ADMIN-PORTAIL']}}
+            'enforced': True, 'user_groups': ['example-user-guacamole', 'example-user-extra'],
+            'admin_groups': ['example-admin-portail']}}
         with patch('routes.policy.POLICY_MANIFEST_PATH', str(p)):
             r = client.post('/api/policy', json={'accessMatrix': proposed}, headers=ADMIN)
         assert r.status_code == 200
@@ -1237,9 +1237,9 @@ class TestPortailUi:
                                  'roles', 'capabilities'}
         assert d['roles'] == [] and d['capabilities'] == []
         assert d['groups'] == {
-            'superAdmin': 'GG-ADMIN-PORTAIL',
-            'users': 'GG-USER-PORTAIL',
-            'correspondants': 'GG-CORRESPONDANTS-PORTAIL',
+            'superAdmin': 'example-admin-portail',
+            'users': 'example-user-portail',
+            'correspondants': 'example-correspondants-portail',
         }
         # Utilisateur sans groupe : aucune audience à lui montrer.
         assert d['viewAudiences'] == []
@@ -1337,8 +1337,8 @@ class TestHaproxyConfigParse:
         "    acl host_guacamole hdr(host) -i guacamole.example.com\n"
         "    acl host_vault hdr(host) -i vault.example.com\n"
         "    acl is_oidc_native hdr(host) -i vault.example.com\n"
-        "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*GG\\-USER\\-GUACAMOLE[[:space:]]*(,|$)\n"
-        "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*GG\\-TEAM\\.A[[:space:]]*(,|$)\n"
+        "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*example\\-user\\-guacamole[[:space:]]*(,|$)\n"
+        "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*example\\-team\\.a[[:space:]]*(,|$)\n"
         "    http-request deny deny_status 403 if host_guacamole !guacamole_authorized\n"
         "    use_backend bk_guacamole if host_guacamole\n"
         "    use_backend bk_vault if host_vault\n"
@@ -1368,7 +1368,7 @@ class TestHaproxyConfigParse:
         d = r.get_json()
         rows = {row['service']: row for row in d['rows']}
         assert rows['guacamole']['enforcement'] == 'oauth2-proxy + groupes'
-        assert rows['guacamole']['groups'] == ['GG-USER-GUACAMOLE', 'GG-TEAM.A']
+        assert rows['guacamole']['groups'] == ['example-user-guacamole', 'example-team.a']
         assert rows['guacamole']['backend'] == 'bk_guacamole'
         assert rows['vault']['enforcement'] == 'OIDC natif (bypass)'
         assert rows['vault']['groups'] == ["Gere par l'app"]
@@ -1377,17 +1377,24 @@ class TestHaproxyConfigParse:
         assert d['summary']['backends_total_servers'] == 2
         assert d['summary']['oidc_native_count'] == 1
         assert d['summary']['group_gated_count'] == 1
-        assert d['summary']['unique_groups'] == ['GG-TEAM.A', 'GG-USER-GUACAMOLE']
+        assert d['summary']['unique_groups'] == ['example-team.a', 'example-user-guacamole']
         assert d['backends']['bk_vault'] == [{'name': 'vault', 'target': 'vaultwarden:80'}]
         assert d['cfg'] == self.SAMPLE_CFG
         assert d['parsedAt'].endswith('Z')
 
+    def test_unique_groups_accepts_any_naming_convention(self, client, tmp_path):
+        p = tmp_path / 'haproxy.cfg'
+        p.write_text(self.SAMPLE_CFG.replace('example\\-user\\-guacamole', 'Bastion Users'), encoding='utf-8')
+        with patch('routes.portal_apps.HAPROXY_CFG_PATH', str(p)):
+            r = client.get('/api/applications/haproxy/config', headers=ADMIN)
+        assert r.get_json()['summary']['unique_groups'] == ['Bastion Users', 'example-team.a']
+
     def test_parse_matrix_accepts_legacy_sub_during_rollout(self, client, tmp_path):
         cfg = self.SAMPLE_CFG.replace(
-            "acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*GG\\-USER\\-GUACAMOLE[[:space:]]*(,|$)",
-            "acl guacamole_authorized var(txn.groups) -m sub GG-USER-GUACAMOLE",
+            "acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*example\\-user\\-guacamole[[:space:]]*(,|$)",
+            "acl guacamole_authorized var(txn.groups) -m sub example-user-guacamole",
         ).replace(
-            "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*GG\\-TEAM\\.A[[:space:]]*(,|$)\n",
+            "    acl guacamole_authorized var(req.auth_response_header.x_auth_request_groups) -m reg (^|,)[[:space:]]*example\\-team\\.a[[:space:]]*(,|$)\n",
             "",
         )
         p = tmp_path / 'haproxy.cfg'
@@ -1396,7 +1403,7 @@ class TestHaproxyConfigParse:
             r = client.get('/api/applications/haproxy/config', headers=ADMIN)
         assert r.status_code == 200
         rows = {row['service']: row for row in r.get_json()['rows']}
-        assert rows['guacamole']['groups'] == ['GG-USER-GUACAMOLE']
+        assert rows['guacamole']['groups'] == ['example-user-guacamole']
 
 
 # ---------------------------------------------------------------------------
@@ -1404,7 +1411,7 @@ class TestHaproxyConfigParse:
 # ---------------------------------------------------------------------------
 
 class TestBastionSelfLaunchDomaines:
-    CORR = {'X-Forwarded-User': 'corr.un', 'X-Forwarded-Groups': 'GG-CORRESPONDANTS-PORTAIL'}
+    CORR = {'X-Forwarded-User': 'corr.un', 'X-Forwarded-Groups': 'example-correspondants-portail'}
 
     @pytest.fixture(autouse=True)
     def _cfg(self):

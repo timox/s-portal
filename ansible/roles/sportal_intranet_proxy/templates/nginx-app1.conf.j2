@@ -1,18 +1,16 @@
 # ============================================================================
-# CRPlus — proxysite dans SON conteneur dédié crplus-proxy (même image que
-# intranet-proxy). Conteneur SÉPARÉ, comme PharmSap : un site = un proxy. On ne
-# mutualise pas — un site qui tombe, ou dont la config change, n'entraîne pas
-# les autres.
-# Site interne exposé au CHEMIN NATIF : HAProxy route les préfixes déclarés à
-# l'inventaire (sportal_crplus_path_prefixes) vers crplus-proxy:80, SANS strip —
+# App1 — proxysite dans SON conteneur dédié app1-proxy (même image
+# que intranet-proxy, séparés le 2026-08-01 : un flag = un conteneur).
+# Site interne ASP.NET exposé au CHEMIN NATIF : HAProxy route /App1Web
+# (pages) ET /App1Assets (assets) vers app1-proxy:80, SANS strip —
 # le path arrive intact et on le passe tel quel au backend.
 # Public == backend path -> AUCUNE réécriture d'URL (les 2 préfixes absolus
 # de l'appli restent valides). Sécurité = auth portail (oauth2-proxy)
 # appliquée en amont par HAProxy sur host_portal ; restriction par groupe
-# côté HAProxy (sportal_crplus_access_groups).
+# côté HAProxy (sportal_app1_access_groups).
 # ============================================================================
-upstream crplus_backend {
-    server {{ sportal_crplus_backend_host }}:{{ sportal_crplus_backend_port | default(80) }};
+upstream app1_backend {
+    server {{ sportal_app1_backend_host }}:{{ sportal_app1_backend_port | default(80) }};
     keepalive 32;
     keepalive_requests 1000;
     keepalive_timeout 60s;
@@ -35,12 +33,12 @@ server {
     proxy_max_temp_file_size 0;
 
     location / {
-        # Pass-through : le path (/CRPlusWeb/... ou /...) est
+        # Pass-through : le path (/App1Web/... ou /App1Assets/...) est
         # préservé tel quel -> le backend le reçoit à l'identique. Zéro réécriture.
-        proxy_pass http://crplus_backend;
+        proxy_pass http://app1_backend;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
-        proxy_set_header Host {{ sportal_crplus_backend_host }};
+        proxy_set_header Host {{ sportal_app1_backend_host }};
         # Préserve les headers positionnés par Kemp (sinon fallback local).
         proxy_set_header X-Real-IP         $sportal_real_ip;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -48,7 +46,7 @@ server {
 
         # Redirects backend -> public : on ne réécrit QUE le host (le path est
         # identique des deux côtés, donc rien à changer sur le chemin).
-        proxy_redirect http://{{ sportal_crplus_backend_host }}/  https://{{ sportal_crplus_public_hostname }}/;
-        proxy_redirect https://{{ sportal_crplus_backend_host }}/ https://{{ sportal_crplus_public_hostname }}/;
+        proxy_redirect http://{{ sportal_app1_backend_host }}/  https://{{ sportal_app1_public_hostname }}/;
+        proxy_redirect https://{{ sportal_app1_backend_host }}/ https://{{ sportal_app1_public_hostname }}/;
     }
 }

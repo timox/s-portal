@@ -38,7 +38,7 @@ toi, ce n'est pas un arbitrage.
 ### `POST /api/policy/proposal` — admin · **n'applique rien** · `C` (contrat figé, brief 5§2)
 ```
 // requête
-{ "accessMatrix": { "<service>": { "enforced": true, "user_groups": ["GG-USER-X"], "admin_groups": ["GG-ADMIN-X","GG-ADMIN-PORTAIL"] } } }
+{ "accessMatrix": { "<service>": { "enforced": true, "user_groups": ["example-user-x"], "admin_groups": ["example-admin-x","example-admin-portail"] } } }
 // réponse 200 (lecture seule — à afficher : diff + inventoryYaml copiable)
 { "proposal": true, "applied": false, "changeCount": 2,
   "changes": [ { "service":"guacamole", "type":"changed", "from":{…}, "to":{…} } ],

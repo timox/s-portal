@@ -120,7 +120,7 @@ components:
         Identité injectée par oauth2-proxy via HAProxy (auth-request Lua) :
         X-Forwarded-User / X-Forwarded-Preferred-Username / X-Forwarded-Email
         + X-Forwarded-Groups (CSV). Les routes admin exigent un groupe de
-        ADMIN_GROUPS (GG-ADMIN-GUACAMOLE | GG-ADMIN-PORTAIL).
+        ADMIN_GROUPS (example-admin-guacamole | example-admin-portail).
     intranetProxySecret:
       type: apiKey
       in: header
@@ -294,7 +294,7 @@ components:
           type: array
           items: { type: string }
           description: "Groupes qui voient le lien. Vide = visible de tous. Le masquage par audience s'applique en plus."
-          example: ["GG-USER-RH"]
+          example: ["example-user-rh"]
     FreeLink:
       type: object
       description: "Lien libre stocké (objet possédé par le portail)."
@@ -304,7 +304,7 @@ components:
         url: { type: string, example: "https://rh.example.fr" }
         icon: { type: string, description: "Nom d'icône lucide.", example: "briefcase" }
         order: { type: integer, example: 1 }
-        groups: { type: array, items: { type: string }, example: ["GG-USER-RH"] }
+        groups: { type: array, items: { type: string }, example: ["example-user-rh"] }
         superseded: { type: boolean, description: "Présent seulement dans GET /api/links : true si une application de l'inventaire porte le même id (le lien est alors écarté du catalogue — l'inventaire prime).", example: false }
     Error:
       type: object
@@ -372,7 +372,7 @@ components:
       required: [id, group, navSection, capabilities]
       properties:
         id: { type: string, description: "Identifiant du rôle (inventaire). Sert à désigner un rôle émetteur ou des onglets ; aucun endpoint n'en déduit un droit.", example: correspondants-example }
-        group: { type: string, description: "Groupe Keycloak qui confère le rôle.", example: GG-CORRESPONDANTS-EXAMPLE }
+        group: { type: string, description: "Groupe Keycloak qui confère le rôle.", example: example-correspondants }
         navSection: { type: string, description: "Section de navigation du rôle (inventaire, nav_section).", example: "Correspondants" }
         capabilities:
           type: array
@@ -383,7 +383,7 @@ components:
           nullable: true
           description: "Population du rôle (scope.only_groups). null : rôle sans périmètre (population = utilisateurs hors groupes réservés)."
           items: { type: string }
-          example: [GG-USER-EXAMPLE, GG-CORRESPONDANTS-EXAMPLE]
+          example: [example-user, example-correspondants]
     ContentTexts:
       type: object
       description: "Overrides de texte du portail : map { clé -> valeur }. Le front fusionne avec ses défauts codés via t('clé','défaut'). Une clé absente = défaut affiché."
@@ -437,7 +437,7 @@ components:
         slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,60}$' }
         title: { type: string }
         body_md: { type: string }
-        groups: { type: array, items: { type: string }, description: "Audience du changelog. Défaut : GG-CORRESPONDANTS-PORTAIL." }
+        groups: { type: array, items: { type: string }, description: "Audience du changelog. Défaut : example-correspondants-portail." }
 
   responses:
     CapabilityRequired:
@@ -468,8 +468,8 @@ paths:
       summary: "Suggestions de groupes AD (recherche Keycloak, casse exacte)."
       description: >
         Autocomplétion du champ « groupe » (ex. affectation d'un pack). Renvoie les
-        noms avec leur casse Keycloak EXACTE : sans ça, un pack affecté a `gg-x`
-        resterait invisible face au claim `GG-X`. Lecture seule via compte de
+        noms avec leur casse Keycloak EXACTE : sans ça, un pack affecté a `example-x`
+        resterait invisible face au claim `Example-X`. Lecture seule via compte de
         service. Alias interne `/api/keycloak/groups` : NON routé vers
         credentials-api par HAProxy — le front DOIT appeler `/api/groups/suggest`
         (ACL is_groups → bk_credentials_api). Admin ou capacité `users.search`
@@ -499,7 +499,7 @@ paths:
                   groups:
                     type: array
                     items: { type: string }
-                    example: [GG-SERVICE-B, GG-SERVICE-C]
+                    example: [example-service-b, example-service-c]
                   error:
                     type: string
                     nullable: true
@@ -512,8 +512,8 @@ paths:
       summary: "Membres d'un groupe Keycloak, par nom exact."
       description: >
         Sens inverse de GET /api/users/{login}/groups : voir qui appartient à un
-        groupe (typiquement GG-USER-PORTAIL, GG-CORRESPONDANTS-PORTAIL,
-        GG-ADMIN-PORTAIL) sans connaître les logins à l'avance. Admin ou capacité
+        groupe (typiquement example-user-portail, example-correspondants-portail,
+        example-admin-portail) sans connaître les logins à l'avance. Admin ou capacité
         `users.search`. 404 si le groupe n'existe dans aucun realm ; 503 si le
         compte de service Keycloak est indisponible.
 
@@ -786,7 +786,7 @@ paths:
         l'inventaire : groupe des utilisateurs du portail, groupe de chaque rôle et
         groupes de périmètre (`scope.only_groups`) ; l'API les dérive de la même
         façon depuis `PORTAL_USER_GROUP` et `PORTAL_ROLES` (décision du 06/11/2026,
-        au lieu de la paire GG-USER-PORTAIL / GG-CORRESPONDANTS-PORTAIL). Idempotent
+        au lieu de la paire example-user-portail / example-correspondants-portail). Idempotent
         (partage existant = rien écrasé). Tracé (catégorie affectation) -> Journal
         des actions.
 
@@ -1232,7 +1232,7 @@ paths:
       tags: [credentials]
       operationId: listNamedCredentials
       summary: Liste les credentials nommés (admin)
-      description: "Vue « Identifiants nommés » (comptes réutilisables). Admin (GG-ADMIN-GUACAMOLE|GG-ADMIN-PORTAIL) requis."
+      description: "Vue « Identifiants nommés » (comptes réutilisables). Admin (example-admin-guacamole|example-admin-portail) requis."
       x-alimentation:
         source: "sportal_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*') (DB locale)."
         mecanisme: "_require_admin() puis store.list_named(username). [credentials.py:336-347 ; credential_store.py:482-507]"
@@ -1680,7 +1680,7 @@ paths:
       responses:
         '200':
           description: >
-            Sans le groupe GG-USER-GUACAMOLE : refus DOUX (200) access_denied:true
+            Sans le groupe example-user-guacamole : refus DOUX (200) access_denied:true
             / reason:no_guacamole_user_group + connections vide. errors[] = sources
             DB partiellement injoignables.
           content:
@@ -1723,7 +1723,7 @@ paths:
                         type: { type: string }
                         parent_id: { type: integer, nullable: true }
                         source: { type: string }
-                  access_denied: { type: boolean, description: "true si pas GG-USER-GUACAMOLE" }
+                  access_denied: { type: boolean, description: "true si pas example-user-guacamole" }
                   reason: { type: string }
                   errors: { type: array, items: { type: string } }
         '401': { description: "Non authentifié.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -2470,7 +2470,7 @@ paths:
       summary: Vérifier le DNS des noms exposés en externe (admin)
       description: "Projection en lecture seule (rien n'est stocké). Le DNS est en split-brain : la zone du fournisseur (publique) diffère volontairement du DNS interne. Un nom est donc **exposé en externe s'il figure dans la zone du fournisseur et résout vers la cible publique attendue** : c'est la zone, pas la déclaration du portail, qui fait foi. La liste des noms est l'union des enregistrements de la zone qui pointent vers la cible publique et des noms publiés par la `Policy` ; le constat `undeclared_exposure` désigne un nom exposé que le portail ne gouverne pas, `declared_not_exposed` un nom publié par HAProxy absent de la zone (légitime pour un nom interne seulement). Pour chaque nom, compare trois points de vue : la zone telle que l'API PowerDNS du fournisseur la décrit, ce que servent réellement les serveurs de noms faisant autorité, et ce que répond le résolveur interne. Une seule VIP Kemp porte tous les noms : les deux cibles attendues (publique pour la zone du fournisseur et les serveurs de noms, interne pour le résolveur interne ; l'écart entre les deux vues est normal) (la VIP Kemp en interne, la VIP FortiGate qui la traduit en externe, Kemp n'ayant pas d'adresse publique) sont déclarées une fois dans l'inventaire Ansible. Un serveur de noms muet est signalé (`reachable: false`), jamais ignoré. Une même VIP Kemp portant plusieurs noms (reverse proxy), le DNS seul ne prouve pas que Kemp route le nom : une requête HTTPS avec l'en-tête Host égal au nom lève `kemp_no_route` si Kemp ne le sert pas (nom non déclaré côté Kemp). Le contrôle `not_published` (enregistrement vu par l'API et absent du DNS public) détecte un retard ou un blocage de publication. Lecture par un agent (sur portal-sat0), qui lit la clé d'API dans OpenBao ; credentials-api n'interroge ni le DNS ni le fournisseur directement. Admin requis."
       x-alimentation:
-        source: "API PowerDNS du fournisseur (clé : OpenBao secret/apps/altinea-dns, lecture seule via un AppRole dédié), DNS sur HTTPS (port 443) vers un résolveur public (le firewall détourne le DNS UDP/TCP 53 vers l'extérieur : une requête directe à un serveur de noms du fournisseur n'atteint pas ce serveur) et requêtes au résolveur interne, noms publiés issus de la Policy, cibles attendues issues de l'inventaire."
+        source: "API PowerDNS du fournisseur (clé : OpenBao secret/apps/dns-provider, lecture seule via un AppRole dédié), DNS sur HTTPS (port 443) vers un résolveur public (le firewall détourne le DNS UDP/TCP 53 vers l'extérieur : une requête directe à un serveur de noms du fournisseur n'atteint pas ce serveur) et requêtes au résolveur interne, noms publiés issus de la Policy, cibles attendues issues de l'inventaire."
         mecanisme: "À implémenter : aucune route ni capability d'agent n'existe encore. _require_admin ; relais de la capability dns de l'agent ; aucun repli."
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
@@ -2532,7 +2532,7 @@ paths:
       summary: Publier un nom dans la zone publique du fournisseur (admin)
       description: "Crée l'enregistrement A d'un nom exposé en externe, vers la cible publique attendue (inventaire : sportal_dns_expected_public, la VIP FortiGate qui traduit vers la VIP Kemp). Seule action d'écriture DNS du portail : elle n'écrase jamais. Un nom qui possède déjà un enregistrement de n'importe quel type est refusé (409). Le nom doit être un sous-domaine strict de la zone du fournisseur. Le DNS interne n'est pas touché (split-brain : il se gère à part). Publier un nom ne le fait pas router : Kemp doit aussi le déclarer. La propagation chez les résolveurs publics dépend du TTL : vérifier ensuite avec GET /api/dns/check. Le certificat d'un tel nom s'émet séparément (POST /api/certs/letsencrypt). Admin requis ; toute création est journalisée."
       x-alimentation:
-        source: "API PowerDNS du fournisseur (clé : OpenBao secret/apps/altinea-dns), écriture par la capability dns de l'agent."
+        source: "API PowerDNS du fournisseur (clé : OpenBao secret/apps/dns-provider), écriture par la capability dns de l'agent."
         mecanisme: "_require_admin ; relais de la capability dns de l'agent ; aucun repli. Lecture préalable de la zone pour refuser un nom existant."
       security: [{ oauth2ProxyHeaders: [] }]
       requestBody:
@@ -3499,7 +3499,7 @@ paths:
           in: query
           required: true
           description: >-
-            Groupes de la population, séparés par des virgules (ex. GG-PRESTA-PORTAIL,GG-USER-GUACAMOLE).
+            Groupes de la population, séparés par des virgules (ex. example-presta-portail,example-user-guacamole).
             Noms tels que Keycloak les rend : espaces, accents et apostrophes admis
             (ex. « Admins du domaine »), virgule et caractères de contrôle exclus,
             256 caractères au plus par nom.
@@ -3746,7 +3746,7 @@ paths:
                     type: array
                     items: { type: string }
                     description: "Audiences d'affichage de l'appelant ou visibles de ses rôles, dans l'ordre de l'inventaire."
-                    example: [GG-ADMIN-EXAMPLE, GG-CORRESPONDANTS-EXAMPLE, GG-USER-EXAMPLE]
+                    example: [example-admin, example-correspondants, example-user]
                   applications: { type: object, additionalProperties: true, description: "Applications visibles de l'appelant, indexées par id." }
                   roles:
                     type: array
@@ -4202,7 +4202,7 @@ paths:
                   minItems: 1
                   items: { type: string }
                   description: "Groupes cibles, obligatoire et non vide."
-                  example: [GG-USER-EXAMPLE]
+                  example: [example-user]
               required: [groups]
       responses:
         '200':

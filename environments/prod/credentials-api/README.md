@@ -23,7 +23,7 @@ Auth, navigateur confiné, drives RDP, catalogue et politique d'accès, certific
 ordre : `X-Forwarded-Preferred-Username`, puis `X-Forwarded-User`, puis la partie
 locale de `X-Forwarded-Email`. Sans en-tête : `401`. Les groupes viennent de
 `X-Forwarded-Groups`. Le droit admin est l'appartenance à `PORTAL_ADMIN_GROUP`
-(inventaire `sportal_portal_admin_group` = `GG-ADMIN-PORTAIL`), comparée à plat,
+(inventaire `sportal_portal_admin_group` = `example-admin-portail`), comparée à plat,
 sans imbrication ; `_require_admin()` renvoie `403` sinon.
 
 Deux exceptions n'utilisent pas ces en-têtes : `POST /api/applications/guacamole-web/connections/actions/import`
@@ -138,8 +138,8 @@ Valeurs par défaut telles que lues par `config.py` (ou le module indiqué) ; la
 | `GUACAMOLE_INSTANCE_URLS` | vide | `local:https://guacamole.example.com` | URL publique de redirection par source |
 | `GUAC_ADMIN_USERNAME` / `GUAC_ADMIN_PASSWORD` / `GUAC_DATASOURCE` | vide / vide / `postgresql` | `GUAC_ADMIN_*` (mot de passe lu dans OpenBao au rendu du `.env`) | sessions actives via l'API Guacamole |
 | `GUAC_TEMPLATES_GROUP` / `GUAC_PACKS_GROUP` / `GUAC_RDWEB_GROUP` / `GUAC_BASE_MODELES_GROUP` / `GUAC_SPECIFIQUE_GROUP` / `GUAC_USERS_PARENT_GROUP` | `Templates` / `PACKS` / `RDWEB` / `BASE_MODELES` / `SPECIFIQUE` / vide | `GUAC_USERS_PARENT_GROUP` (`UTILISATEURS`) | arborescence Guacamole |
-| `GUACAMOLE_USER_GROUP` | `GG-USER-GUACAMOLE` | — | groupe exigé pour voir ses connexions |
-| `PORTAL_ADMIN_GROUP` / `PORTAL_USER_GROUP` / `PORTAL_CORRESPONDANTS_GROUP` / `PORTAL_VIEW_AUDIENCES` | `GG-ADMIN-PORTAIL` / `GG-USER-PORTAIL` / `GG-CORRESPONDANTS-PORTAIL` / vide | `sportal_portal_*` | gates et audiences |
+| `GUACAMOLE_USER_GROUP` | `example-user-guacamole` | — | groupe exigé pour voir ses connexions |
+| `PORTAL_ADMIN_GROUP` / `PORTAL_USER_GROUP` / `PORTAL_CORRESPONDANTS_GROUP` / `PORTAL_VIEW_AUDIENCES` | `example-admin-portail` / `example-user-portail` / `example-correspondants-portail` / vide | `sportal_portal_*` | gates et audiences |
 | `RDWEB_URL` / `RDWEB_DOMAIN` / `RDWEB_REALM_DNS` / `RDWEB_GATEWAY_HOST` / `RDWEB_GATEWAY_PORT` / `RDWEB_BROKER_HOST` / `RDWEB_CLIENT_NAME` / `RDWEB_CACHE_TTL` / `RDWEB_LANG` (`rdweb.py`) | vide / vide / vide / vide / `443` / vide / `GUAC83` / `300` / `fr-FR` | `sportal_rdweb_*` | passerelle RDS, voir `docs/04-modules/credentials-api/RDWEB-SYNC.md` |
 | `RDWEB_SA_USER` / `RDWEB_SA_PASSWORD` | vide (→ `503` sur `remoteapps/state`) | `sportal_rdweb_sa_user`, `sportal_rdweb_sa_password` | compte de service RDWeb |
 | `INTRANET_PROXY_SHARED_SECRET` / `INTRANET_RDP_GROUP_NAME` | vide / `intranet-rdp` | `INTRANET_PROXY_SHARED_SECRET` | import `.rdp` depuis intranet-proxy |

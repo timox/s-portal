@@ -98,7 +98,7 @@ echo "[5] Injection headers (forge X-Forwarded-User)"
 code=$(curl -sk -o /dev/null -w "%{http_code}" -H "X-Forwarded-User: admin-infra" "https://$DOMAIN/api/connections")
 check "Header forge ignore (doit redirect)" "302" "$code"
 
-code=$(curl -sk -o /dev/null -w "%{http_code}" -H "X-Forwarded-Groups: GG-ADMIN-PORTAIL" "https://$DOMAIN/api/docker/containers")
+code=$(curl -sk -o /dev/null -w "%{http_code}" -H "X-Forwarded-Groups: example-admin-portail" "https://$DOMAIN/api/docker/containers")
 check "Groupe forge ignore (doit redirect)" "302" "$code"
 echo ""
 

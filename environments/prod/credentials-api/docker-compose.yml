@@ -112,7 +112,7 @@ services:
       # --- Routes absorbees de portal-api (routes/portal_apps.py) ---
       # Groupes portail : gate admin + config/groups exposes par portail-ui.
       - PORTAL_ADMIN_GROUP=${PORTAL_ADMIN_GROUP:?PORTAL_ADMIN_GROUP absent du .env (rendu par sportal_config)}
-      - PORTAL_USER_GROUP=${PORTAL_USER_GROUP:-GG-USER-PORTAIL}
+      - PORTAL_USER_GROUP=${PORTAL_USER_GROUP:-example-user-portail}
       # Niveau 1 : publie les connexions aupres des groupes, voit qui est connecte.
       - PORTAL_CORRESPONDANTS_GROUP=${PORTAL_CORRESPONDANTS_GROUP:?PORTAL_CORRESPONDANTS_GROUP absent du .env (rendu par sportal_config)}
       # Roles de portail a perimetre (JSON, rendu depuis sportal_portal_roles).

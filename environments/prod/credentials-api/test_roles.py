@@ -1,7 +1,7 @@
 """Rôles à périmètre : capacités et règle de visibilité (roles.py).
 
 Rôles de test (pytest.ini, PORTAL_ROLES) : `correspondants` sans périmètre,
-`role-a` limité à GG-POP-A et GG-ROLE-A, sans logs.read ni fleet.view.
+`role-a` limité à example-pop-a et example-role-a, sans logs.read ni fleet.view.
 """
 
 from unittest import mock
@@ -10,15 +10,15 @@ import pytest
 
 import roles
 
-ADMIN = ['GG-ADMIN-PORTAIL']
-CORR = ['GG-CORRESPONDANTS-PORTAIL']
-ROLE_A = ['GG-ROLE-A']
-USER = ['GG-USER-PORTAIL']
+ADMIN = ['example-admin-portail']
+CORR = ['example-correspondants-portail']
+ROLE_A = ['example-role-a']
+USER = ['example-user-portail']
 
 
 class TestCatalogue:
     def test_reserved_groups_derived_from_scopes(self):
-        assert roles.RESERVED_GROUPS == {'GG-POP-A', 'GG-ROLE-A'}
+        assert roles.RESERVED_GROUPS == {'example-pop-a', 'example-role-a'}
 
     def test_unknown_capability_is_a_programming_error(self):
         with pytest.raises(ValueError):
@@ -53,36 +53,36 @@ class TestCapabilities:
 
 class TestVisibility:
     @pytest.mark.parametrize('target,expected', [
-        (['GG-USER-PORTAIL'], True),
-        (['GG-USER-PORTAIL', 'GG-POP-A'], False),   # réservé, même avec GG-USER-PORTAIL
-        (['GG-ROLE-A'], False),
+        (['example-user-portail'], True),
+        (['example-user-portail', 'example-pop-a'], False),   # réservé, même avec example-user-portail
+        (['example-role-a'], False),
     ])
     def test_ordinary_role(self, target, expected):
         assert roles.target_visible(target, CORR) is expected
 
     @pytest.mark.parametrize('target,expected', [
-        (['GG-USER-PORTAIL', 'GG-POP-A'], True),
-        (['GG-ROLE-A'], True),
-        (['GG-USER-PORTAIL'], False),
+        (['example-user-portail', 'example-pop-a'], True),
+        (['example-role-a'], True),
+        (['example-user-portail'], False),
         ([], False),
     ])
     def test_scoped_role(self, target, expected):
         assert roles.target_visible(target, ROLE_A) is expected
 
     def test_admin_sees_reserved(self):
-        assert roles.target_visible(['GG-POP-A'], ADMIN)
+        assert roles.target_visible(['example-pop-a'], ADMIN)
 
     def test_user_without_role_sees_nobody(self):
-        assert not roles.target_visible(['GG-USER-PORTAIL'], USER)
+        assert not roles.target_visible(['example-user-portail'], USER)
 
     def test_two_roles_union(self):
         both = CORR + ROLE_A
-        assert roles.target_visible(['GG-USER-PORTAIL'], both)
-        assert roles.target_visible(['GG-POP-A'], both)
+        assert roles.target_visible(['example-user-portail'], both)
+        assert roles.target_visible(['example-pop-a'], both)
 
     def test_groups(self):
-        assert roles.visible_groups_filter(['GG-USER-PORTAIL', 'GG-POP-A'], CORR) == ['GG-USER-PORTAIL']
-        assert roles.visible_groups_filter(['GG-USER-PORTAIL', 'GG-POP-A'], ROLE_A) == ['GG-POP-A']
+        assert roles.visible_groups_filter(['example-user-portail', 'example-pop-a'], CORR) == ['example-user-portail']
+        assert roles.visible_groups_filter(['example-user-portail', 'example-pop-a'], ROLE_A) == ['example-pop-a']
 
 
 class TestInScope:
@@ -97,7 +97,7 @@ class TestInScope:
 
     def test_reserved_target_refused_to_ordinary(self):
         with mock.patch.object(roles, 'resolve_user',
-                               return_value={'groups': {'GG-USER-PORTAIL', 'GG-POP-A'}}):
+                               return_value={'groups': {'example-user-portail', 'example-pop-a'}}):
             assert not roles.in_scope('presta', CORR)
             assert roles.in_scope('presta', ROLE_A)
 
@@ -108,7 +108,7 @@ class TestInScope:
 
 
 class TestListPredicate:
-    MEMBERS = {'GG-POP-A': {'presta1'}, 'GG-ROLE-A': {'chef.a'}}
+    MEMBERS = {'example-pop-a': {'presta1'}, 'example-role-a': {'chef.a'}}
 
     def _members(self, name):
         return self.MEMBERS.get(name, set())
@@ -134,14 +134,14 @@ class TestResponses:
     def test_codes_of_the_contract(self):
         from app import app
         with app.test_request_context('/', headers={'X-Forwarded-User': 'x',
-                                                    'X-Forwarded-Groups': 'GG-USER-PORTAIL'}):
+                                                    'X-Forwarded-Groups': 'example-user-portail'}):
             from flask import request
-            request.groups = ['GG-USER-PORTAIL']
+            request.groups = ['example-user-portail']
             resp, status = roles.require_capability('users.search')
             assert status == 403 and resp.get_json()['code'] == 'capability_required'
             with mock.patch.object(roles, 'resolve_user', return_value=None):
                 resp, status = roles.check_target('fantome', CORR)
             assert status == 404 and resp.get_json()['code'] == 'target_not_found'
-            with mock.patch.object(roles, 'resolve_user', return_value={'groups': {'GG-POP-A'}}):
+            with mock.patch.object(roles, 'resolve_user', return_value={'groups': {'example-pop-a'}}):
                 resp, status = roles.check_target('presta', CORR)
             assert status == 403 and resp.get_json()['code'] == 'out_of_scope'

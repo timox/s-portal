@@ -1,16 +1,18 @@
 # ============================================================================
-# PharmSap — proxysite dans SON conteneur dédié pharmsap-proxy (même image
-# que intranet-proxy, séparés le 2026-08-01 : un flag = un conteneur).
-# Site interne ASP.NET exposé au CHEMIN NATIF : HAProxy route /PharmSapWeb
-# (pages) ET /PHARMSAPWEB_WEB (assets) vers pharmsap-proxy:80, SANS strip —
+# App2 — proxysite dans SON conteneur dédié app2-proxy (même image que
+# intranet-proxy). Conteneur SÉPARÉ, comme App1 : un site = un proxy. On ne
+# mutualise pas — un site qui tombe, ou dont la config change, n'entraîne pas
+# les autres.
+# Site interne exposé au CHEMIN NATIF : HAProxy route les préfixes déclarés à
+# l'inventaire (sportal_app2_path_prefixes) vers app2-proxy:80, SANS strip —
 # le path arrive intact et on le passe tel quel au backend.
 # Public == backend path -> AUCUNE réécriture d'URL (les 2 préfixes absolus
 # de l'appli restent valides). Sécurité = auth portail (oauth2-proxy)
 # appliquée en amont par HAProxy sur host_portal ; restriction par groupe
-# côté HAProxy (sportal_pharmsap_access_groups).
+# côté HAProxy (sportal_app2_access_groups).
 # ============================================================================
-upstream pharmsap_backend {
-    server {{ sportal_pharmsap_backend_host }}:{{ sportal_pharmsap_backend_port | default(80) }};
+upstream app2_backend {
+    server {{ sportal_app2_backend_host }}:{{ sportal_app2_backend_port | default(80) }};
     keepalive 32;
     keepalive_requests 1000;
     keepalive_timeout 60s;
@@ -33,12 +35,12 @@ server {
     proxy_max_temp_file_size 0;
 
     location / {
-        # Pass-through : le path (/PharmSapWeb/... ou /PHARMSAPWEB_WEB/...) est
+        # Pass-through : le path (/App2Web/... ou /...) est
         # préservé tel quel -> le backend le reçoit à l'identique. Zéro réécriture.
-        proxy_pass http://pharmsap_backend;
+        proxy_pass http://app2_backend;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
-        proxy_set_header Host {{ sportal_pharmsap_backend_host }};
+        proxy_set_header Host {{ sportal_app2_backend_host }};
         # Préserve les headers positionnés par Kemp (sinon fallback local).
         proxy_set_header X-Real-IP         $sportal_real_ip;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -46,7 +48,7 @@ server {
 
         # Redirects backend -> public : on ne réécrit QUE le host (le path est
         # identique des deux côtés, donc rien à changer sur le chemin).
-        proxy_redirect http://{{ sportal_pharmsap_backend_host }}/  https://{{ sportal_pharmsap_public_hostname }}/;
-        proxy_redirect https://{{ sportal_pharmsap_backend_host }}/ https://{{ sportal_pharmsap_public_hostname }}/;
+        proxy_redirect http://{{ sportal_app2_backend_host }}/  https://{{ sportal_app2_public_hostname }}/;
+        proxy_redirect https://{{ sportal_app2_backend_host }}/ https://{{ sportal_app2_public_hostname }}/;
     }
 }

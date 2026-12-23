@@ -8,7 +8,7 @@
 # 100% automatisé : `lego` écrit lui-même le TXT _acme-challenge par l'API
 # PowerDNS du fournisseur (provider `pdns`) puis le retire. Aucun port entrant,
 # aucun enregistrement A requis sur le nom. La clé d'API est lue dans OpenBao
-# (secret/apps/altinea-dns) par l'AppRole `dns-reader`, jamais écrite sur disque
+# (secret/apps/dns-provider) par l'AppRole `dns-reader`, jamais écrite sur disque
 # ni passée en argument.
 #
 # PIÈGE : le firewall détourne le DNS UDP/TCP 53 vers l'extérieur. Un contrôle
@@ -48,7 +48,7 @@ FQDN="${1:?usage: $0 <fqdn>}"
 : "${LEGO_PATH:=/data/openbao/lego-subdomains}"
 : "${LEGO_IMAGE:=goacme/lego:v5.4.1}"
 : "${DNS_APPROLE_FILE:?DNS_APPROLE_FILE manquant (AppRole dns-reader)}"
-: "${DNS_SECRET_PATH:=secret/apps/altinea-dns}"
+: "${DNS_SECRET_PATH:=secret/apps/dns-provider}"
 : "${ACME_PROPAGATION_WAIT:=60s}"
 : "${ACME_SERVER:=}"   # URL du répertoire ACME ; vide = Let's Encrypt production
 : "${OPENBAO_CONTAINER:=openbao}"

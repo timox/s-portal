@@ -116,7 +116,7 @@ sans dire pourquoi. Ce qui protège ici, c'est le dossier.
 | Montages | `/data/privacyidea/mariadb`, `/data/privacyidea/privacyidea` — convention `/data/<appli>/<image>` |
 | Déclarée dans l'API | route `/api/applications/privacyidea/api/` vers `api-v2` |
 | Transmise par l'agent | `APP_PROXY` sur `.84` — **première utilisation** de ce mécanisme, écrit dans `agent.py` mais jusqu'ici inemployé |
-| Accès | `sportal_access_matrix`, `admin_groups: [GG-ADMIN-PORTAIL]` |
+| Accès | `sportal_access_matrix`, `admin_groups: [example-admin-portail]` |
 
 ### L'interface n'est pas servie par le portail — et pourquoi
 
@@ -129,7 +129,7 @@ qu'Oxidized, qui a dû prendre un nom d'hôte dédié.
 (réinitialisation de mot de passe), pas à servir sous un préfixe.
 
 **DNS `pi.example.com` ajouté le 16/09/2026.** L'entrée `haproxy_extra_backends`
-(hostname dédié, `groups_authorized: [GG-ADMIN-PORTAIL]`, pas d'`oidc_native`
+(hostname dédié, `groups_authorized: [example-admin-portail]`, pas d'`oidc_native`
 puisque son UI ne parle pas OIDC) et la tuile de catalogue sont posées dans
 `group_vars/all/main.yml`. La tuile était masquée tant que
 `sportal_deploy_privacyidea` valait `false` (catalogue = miroir de l'état

@@ -74,7 +74,7 @@ def test_invalid_label_or_path_is_400_and_calls_nothing(client, query):
 
 
 @pytest.mark.parametrize('raw,expected', [
-    ('.', '/'), ('./', '/'), ('SIR/', '/SIR/'), ('SIR', '/SIR/'),
+    ('.', '/'), ('./', '/'), ('Service/', '/Service/'), ('Service', '/Service/'),
     ('a//b/./c', '/a/b/c/'), ('Mes documents/Compta', '/Mes documents/Compta/'),
 ])
 def test_path_is_normalised_without_dot_segments(client, raw, expected):

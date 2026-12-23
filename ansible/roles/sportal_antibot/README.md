@@ -14,7 +14,7 @@ Il est piloté depuis *Administration › Anti-bot* du portail **par l'API
 unifiée**, comme Etherpad ou privacyIDEA :
 
 ```
-Navigateur → HAProxy (auth-request) → api-v2 (gate admin GG-ADMIN-PORTAIL)
+Navigateur → HAProxy (auth-request) → api-v2 (gate admin example-admin-portail)
           → agent du cœur (APP_PROXY antibot=http://antibot:5000)
           → antibot:5000   (en-tête X-API-Key posé par api-v2, lu dans OpenBao)
 ```

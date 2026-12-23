@@ -9,13 +9,13 @@
 # "P0-01/T2-T3, ACL de groupes HAProxy" décrite dans
 # ../../environments/prod/docs/05-securite/PROTOCOLE-TESTS-AGENT.md.
 #
-# Cible retenue pour le test : PharmSap (proxysite), groupe réel
-# GG-USER-PORTAIL-PHARMSAP (déjà déclaré dans
+# Cible retenue pour le test : App1 (proxysite), groupe réel
+# example-user-app1 (déjà déclaré dans
 # roles/sportal_keycloak/defaults/configure.yml).
 #
 # Comptes créés (state=present) :
-#   - test-exact          -> membre de GG-USER-PORTAIL-PHARMSAP (groupe exact)
-#   - test-chevauchement  -> membre de GG-USER-PORTAIL-PHARMSAP-LECTURE
+#   - test-exact          -> membre de example-user-app1 (groupe exact)
+#   - test-chevauchement  -> membre de example-user-app1-lecture
 #                             (groupe TEST, nom qui contient le groupe exact)
 #   - test-sans-groupe    -> aucun groupe
 #
@@ -33,7 +33,7 @@
 #   ansible-playbook ansible/tests/p0-01-keycloak-fixtures.yml
 #
 #   # suppression apres le test (comptes + groupe de chevauchement ; le
-#   # groupe reel GG-USER-PORTAIL-PHARMSAP n'est jamais supprime ici)
+#   # groupe reel example-user-app1 n'est jamais supprime ici)
 #   ansible-playbook ansible/tests/p0-01-keycloak-fixtures.yml -e "fixtures_state=absent"
 #
 # Mots de passe : generes une fois (openssl rand), stockes uniquement dans
@@ -58,8 +58,8 @@
     fixtures_realm: "{{ sportal_keycloak_issuer | regex_replace('^.*/realms/([^/]+).*$', '\\1') }}"
     fixtures_admin_user: "{{ sportal_keycloak_admin_user | default('admin') }}"
 
-    fixtures_overlap_group: GG-USER-PORTAIL-PHARMSAP-LECTURE
-    fixtures_target_group: GG-USER-PORTAIL-PHARMSAP   # groupe reel, venu de l'AD — jamais supprime ici
+    fixtures_overlap_group: example-user-app1-lecture
+    fixtures_target_group: example-user-app1   # groupe reel, venu de l'AD — jamais supprime ici
 
     fixtures_users:
       - username: test-exact
@@ -93,7 +93,7 @@
           inventory/hosts.yml).
 
   tasks:
-    - name: "P0-01 fixtures | Groupe de chevauchement GG-USER-PORTAIL-PHARMSAP-LECTURE"
+    - name: "P0-01 fixtures | Groupe de chevauchement example-user-app1-lecture"
       community.general.keycloak_group:
         auth_keycloak_url: "{{ fixtures_auth_url }}"
         auth_realm: master

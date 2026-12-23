@@ -3,7 +3,7 @@
 
 Pilote la transposition des RemoteApp PUBLIEES sur RD Web Access vers des
 connexions Guacamole sous le sous-groupe `TEMPLATES/RDWEB`. Admin-gated
-(GG-ADMIN-PORTAIL). Les RemoteApp sont enumerees via un COMPTE DE SERVICE
+(example-admin-portail). Les RemoteApp sont enumerees via un COMPTE DE SERVICE
 (RDWEB_SA_USER/PASSWORD) qui voit toutes les collections, pas via le credential
 de l'utilisateur courant.
 

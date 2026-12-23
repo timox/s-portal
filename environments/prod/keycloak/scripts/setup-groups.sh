@@ -2,7 +2,7 @@
 # =============================================================================
 # KEYCLOAK - CREATION DES GROUPES
 # =============================================================================
-# Cree les groupes ACL convention GG-[ADMIN|USER]-[APP]
+# Cree les groupes ACL convention example-[admin|user]-[app]
 # Cf docs/GROUPES-ACL.md pour la matrice complete
 #
 # Usage:
@@ -38,10 +38,10 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Groupes ACL convention GG-[ADMIN|USER]-[APP]
+# Groupes ACL convention example-[admin|user]-[app]
 # ADMIN_GROUP et USER_GROUP sont les groupes "portail" generiques
-ADMIN_GROUP="${ADMIN_GROUP:-GG-ADMIN-PORTAIL}"
-USER_GROUP="${USER_GROUP:-GG-USER-PORTAIL}"
+ADMIN_GROUP="${ADMIN_GROUP:-example-admin-portail}"
+USER_GROUP="${USER_GROUP:-example-user-portail}"
 
 # Groupes a creer (portail + par application)
 # Format: "nom_groupe:description"
@@ -49,19 +49,19 @@ USER_GROUP="${USER_GROUP:-GG-USER-PORTAIL}"
 KEYCLOAK_GROUPS=(
     "${ADMIN_GROUP}:Super administrateurs - acces complet a tous les services"
     "${USER_GROUP}:Utilisateurs standards - acces portail"
-    "GG-ADMIN-GUACAMOLE:Administrateurs Guacamole (bastion RDP/SSH/VNC)"
-    "GG-USER-GUACAMOLE:Utilisateurs Guacamole"
-    "GG-ADMIN-LINSHARE:Administrateurs LinShare (partage fichiers)"
-    "GG-USER-LINSHARE:Utilisateurs LinShare"
-    "GG-ADMIN-VAULTWARDEN:Administrateurs Vaultwarden (mots de passe)"
-    "GG-USER-VAULTWARDEN:Utilisateurs Vaultwarden"
-    "GG-ADMIN-GRAFANA:Administrateurs Grafana (monitoring)"
-    "GG-USER-GRAFANA:Utilisateurs Grafana"
-    "GG-ADMIN-VPN:Administrateurs VPN Headscale"
-    "GG-ADMIN-MSS:Administrateurs MSS"
-    "GG-USER-MSS:Utilisateurs MSS"
-    "GG-ADMIN-SYNCIN:Administrateurs Sync-in"
-    "GG-USER-SYNCIN:Utilisateurs Sync-in"
+    "example-admin-guacamole:Administrateurs Guacamole (bastion RDP/SSH/VNC)"
+    "example-user-guacamole:Utilisateurs Guacamole"
+    "example-admin-linshare:Administrateurs LinShare (partage fichiers)"
+    "example-user-linshare:Utilisateurs LinShare"
+    "example-admin-vaultwarden:Administrateurs Vaultwarden (mots de passe)"
+    "example-user-vaultwarden:Utilisateurs Vaultwarden"
+    "example-admin-grafana:Administrateurs Grafana (monitoring)"
+    "example-user-grafana:Utilisateurs Grafana"
+    "example-admin-vpn:Administrateurs VPN Headscale"
+    "example-admin-mss:Administrateurs MSS"
+    "example-user-mss:Utilisateurs MSS"
+    "example-admin-syncin:Administrateurs Sync-in"
+    "example-user-syncin:Utilisateurs Sync-in"
 )
 
 echo ""

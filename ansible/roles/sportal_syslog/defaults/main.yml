@@ -40,5 +40,5 @@ sportal_syslog_core_ip: "{{ ansible_host | default('127.0.0.1') }}"
 
 # Marque d'origine appliquee aux logs du cœur (host 127.0.0.1 + conteneurs
 # locaux) a l'emission vers Loki, en remplacement du HOSTNAME. Les satellites
-# gardent leur propre HOSTNAME (LT-PORTAL-SAT2, etc.).
+# gardent leur propre HOSTNAME (PORTAL-SAT2, etc.).
 sportal_syslog_core_mark: "PORTAIL"
