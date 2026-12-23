@@ -16,7 +16,7 @@ regenere pas le `.env`.
 
 1. Configure le realm (`keycloak_realm_name`, brute-force protection, SSO timeouts, locales)
 2. Cree / met a jour le client-scope `groups` (mapper `oidc-group-membership-mapper`)
-3. Cree les groupes ACL (`GG-ADMIN-*`, `GG-USER-*`)
+3. Cree les groupes ACL (`example-admin-*`, `example-user-*`)
 4. (Optionnel) Federation LDAP si `keycloak_configure_ldap: true`
 5. Cree / met a jour les clients OIDC : `oauth2-proxy`, `guacamole`, `linshare`,
    `vaultwarden`, `headscale`, `headplane`, `sync-in`, `pingvin-share`, `etherpad`,

@@ -41,24 +41,24 @@ T = 15
 
 # Vrais clients OIDC (apps du realm portal). auth=oidc implicite.
 OIDC_APPS = {
-    "guacamole":     {"icon": "🖥️", "order": "10", "groups": "GG-USER-GUACAMOLE,GG-ADMIN-GUACAMOLE,GG-ADMIN-PORTAIL", "baseUrl": "https://guacamole.example.com/guacamole/"},
-    "linshare":      {"icon": "📁", "order": "20", "groups": "GG-USER-LINSHARE,GG-ADMIN-LINSHARE,GG-ADMIN-PORTAIL", "baseUrl": "https://linshare.example.com/"},
-    "vaultwarden":   {"icon": "🔐", "order": "30", "groups": "GG-USER-VAULTWARDEN,GG-ADMIN-VAULTWARDEN,GG-ADMIN-PORTAIL", "baseUrl": "https://vault.example.com/"},
-    "headscale":     {"icon": "🌐", "order": "40", "groups": "GG-ADMIN-VPN,GG-ADMIN-PORTAIL", "baseUrl": "https://tailnet.example.com/admin"},
-    "sync-in":       {"icon": "🔄", "order": "50", "groups": "GG-USER-SYNCIN,GG-ADMIN-SYNCIN,GG-ADMIN-PORTAIL", "baseUrl": "https://sync.example.com/"},
-    "pingvin-share": {"icon": "🐧", "order": "60", "groups": "GG-USER-PORTAIL,GG-ADMIN-PORTAIL", "baseUrl": "https://pingvin.example.com/"},
+    "guacamole":     {"icon": "🖥️", "order": "10", "groups": "example-user-guacamole,example-admin-guacamole,example-admin-portail", "baseUrl": "https://guacamole.example.com/guacamole/"},
+    "linshare":      {"icon": "📁", "order": "20", "groups": "example-user-linshare,example-admin-linshare,example-admin-portail", "baseUrl": "https://linshare.example.com/"},
+    "vaultwarden":   {"icon": "🔐", "order": "30", "groups": "example-user-vaultwarden,example-admin-vaultwarden,example-admin-portail", "baseUrl": "https://vault.example.com/"},
+    "headscale":     {"icon": "🌐", "order": "40", "groups": "example-admin-vpn,example-admin-portail", "baseUrl": "https://tailnet.example.com/admin"},
+    "sync-in":       {"icon": "🔄", "order": "50", "groups": "example-user-syncin,example-admin-syncin,example-admin-portail", "baseUrl": "https://sync.example.com/"},
+    "pingvin-share": {"icon": "🐧", "order": "60", "groups": "example-user-portail,example-admin-portail", "baseUrl": "https://pingvin.example.com/"},
 }
 
 # Tuiles : apps qui ne sont PAS de vrais clients OIDC du realm portal -> client inerte.
 TILES = {
     "grafana": {"auth": "external", "icon": "📊", "order": "70",
-                "groups": "GG-USER-GRAFANA,GG-ADMIN-GRAFANA,GG-ADMIN-PORTAIL", "baseUrl": "https://grafana.example.com/",
+                "groups": "example-user-grafana,example-admin-grafana,example-admin-portail", "baseUrl": "https://grafana.example.com/",
                 "desc": "TUILE PORTAIL — Grafana (OIDC realm 'oidc', distant) — PAS un client du realm portal"},
     "mss":     {"auth": "none", "icon": "🛡️", "order": "80",
-                "groups": "GG-USER-MSS,GG-ADMIN-MSS,GG-ADMIN-PORTAIL", "baseUrl": "https://mss.example.com/",
+                "groups": "example-user-mss,example-admin-mss,example-admin-portail", "baseUrl": "https://mss.example.com/",
                 "desc": "TUILE PORTAIL — MSS/ANSSI (aucune auth) — lien simple"},
     "openbao": {"auth": "oauth2-proxy", "icon": "🔒", "order": "90",
-                "groups": "GG-ADMIN-PORTAIL", "baseUrl": "https://openbao.example.com/",
+                "groups": "example-admin-portail", "baseUrl": "https://openbao.example.com/",
                 "desc": "TUILE PORTAIL — OpenBao (simple lien, gated oauth2-proxy) — PAS un client OIDC"},
 }
 

@@ -165,7 +165,7 @@ def parse_structured_log_line(raw, host, program, category):
 
 
 # Proxy générique /applications/{id}/api/* (AGENT-API-DESIGN : proxy à secret = cœur).
-# Gate = le même admin que le reste (GG-ADMIN-PORTAIL) ; pas de groupe dédié (YAGNI).
+# Gate = le même admin que le reste (example-admin-portail) ; pas de groupe dédié (YAGNI).
 # id=host:port,... des backends d'apps, rendu depuis l'inventaire (sportal_<app>_backend_*).
 APP_BACKENDS = {}
 for _it in os.environ.get('APP_BACKENDS', '').split(','):

@@ -232,19 +232,19 @@ frontend ft_https
     # path_beg /intranet couvre AUSSI l'ancien /intranetproxy (alias, bookmarks).
     acl is_intranetproxy_path path_beg /intranet
 {% endif %}
-{% if sportal_deploy_pharmsap | default(false) %}
-    # PharmSap : 2e proxy site expose au CHEMIN NATIF (portail.example.com/PharmSapWeb).
-    # L'appli ASP.NET a 2 prefixes absolus : /PharmSapWeb (pages) + /PHARMSAPWEB_WEB
-    # (assets css/js/img). On route les DEUX (path_beg sensible a la casse) vers le
+{% if sportal_deploy_app1 | default(false) and sportal_app1_path_prefixes | default([]) | length > 0 %}
+    # App1 : 2e proxy site expose au CHEMIN NATIF (portail.example.com/App1Web).
+    # Une appli peut avoir plusieurs prefixes absolus, ex. /App1Web (pages) +
+    # /App1Assets (assets css/js/img). On les route TOUS (path_beg sensible a la casse) vers le
     # conteneur intranet-proxy port 81, SANS strip (public == backend path -> zero
     # reecriture). Sous l'auth portail (host_portal -> auth-request oauth2-proxy).
-    acl is_pharmsap_path path_beg /PharmSapWeb /PHARMSAPWEB_WEB
+    acl is_app1_path path_beg {{ sportal_app1_path_prefixes | join(' ') }}
 {% endif %}
-{% if sportal_deploy_crplus | default(false) and sportal_crplus_path_prefixes | default([]) | length > 0 %}
-# CRPlus : proxy site DEDIE (crplus-proxy), expose aux chemins natifs declares a
+{% if sportal_deploy_app2 | default(false) and sportal_app2_path_prefixes | default([]) | length > 0 %}
+# App2 : proxy site DEDIE (app2-proxy), expose aux chemins natifs declares a
 # l'inventaire. Aucun prefixe declare = aucune route : un path_beg vide
 # capturerait tout le portail.
-acl is_crplus_path path_beg {{ sportal_crplus_path_prefixes | join(' ') }}
+acl is_app2_path path_beg {{ sportal_app2_path_prefixes | join(' ') }}
 {% endif %}
     # Portail par défaut (hostname explicite, pas le domaine racine)
     acl host_portal      hdr(host) -i {{ sportal_portal_hostname | default('portail.' + sportal_domain) }}
@@ -622,14 +622,14 @@ acl is_crplus_path path_beg {{ sportal_crplus_path_prefixes | join(' ') }}
 {{ exact_group_acls('intranet_authorized', sportal_intranet_access_groups) }}
     http-request deny deny_status 403 if host_portal is_intranetproxy_path { var(txn.auth_response_successful) -m bool } !intranet_authorized !no_auth_path
 {% endif %}
-{% if sportal_deploy_pharmsap | default(false) and sportal_pharmsap_access_groups | default([]) | length > 0 %}
-    # PharmSap (sous-path portail /PharmSapWeb + /PHARMSAPWEB_WEB) : idem, groupe dedie.
-{{ exact_group_acls('pharmsap_authorized', sportal_pharmsap_access_groups) }}
+{% if sportal_deploy_app1 | default(false) and sportal_app1_path_prefixes | default([]) | length > 0 and sportal_app1_access_groups | default([]) | length > 0 %}
+    # App1 (sous-path portail /App1Web + /App1Assets) : idem, groupe dedie.
+{{ exact_group_acls('app1_authorized', sportal_app1_access_groups) }}
     # Refus rendu en page lisible plutot qu'en 403 brut : un utilisateur sans le
     # groupe prenait la page d'erreur par defaut pour une panne. Meme condition,
     # meme position que l'ancien `deny` — seul le corps de la reponse change.
     # Texte volontairement reduit a « Accès non autorisé ».
-    http-request return status 403 content-type "text/html; charset=utf-8" string "<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Acc&egrave;s non autoris&eacute;</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fa;color:#1b2733;font:16px/1.5 system-ui,sans-serif}h1{font-size:1.5rem;font-weight:600}</style></head><body><h1>Acc&egrave;s non autoris&eacute;</h1></body></html>" if host_portal is_pharmsap_path { var(txn.auth_response_successful) -m bool } !pharmsap_authorized !no_auth_path
+    http-request return status 403 content-type "text/html; charset=utf-8" string "<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Acc&egrave;s non autoris&eacute;</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fa;color:#1b2733;font:16px/1.5 system-ui,sans-serif}h1{font-size:1.5rem;font-weight:600}</style></head><body><h1>Acc&egrave;s non autoris&eacute;</h1></body></html>" if host_portal is_app1_path { var(txn.auth_response_successful) -m bool } !app1_authorized !no_auth_path
 {% endif %}
     # Sous-path portail pilotes par l'inventaire (haproxy_path_backends) avec un
     # champ `groups` : default-deny par groupe (au-dela de l'authentification).
@@ -774,14 +774,14 @@ acl is_crplus_path path_beg {{ sportal_crplus_path_prefixes | join(' ') }}
     http-request set-path %[path,regsub(^/intranet/?,/)] if { var(txn.to_intranet) -m bool }
     use_backend bk_intranet          if { var(txn.to_intranet) -m bool }
 {% endif %}
-{% if sportal_deploy_pharmsap | default(false) %}
-    # PharmSap (2e proxy site) : route les 2 prefixes natifs SANS strip (le path
+{% if sportal_deploy_app1 | default(false) and sportal_app1_path_prefixes | default([]) | length > 0 %}
+    # App1 (2e proxy site) : route les 2 prefixes natifs SANS strip (le path
     # arrive intact au backend). Auth portail + gate groupe (deny 403) deja
     # appliques en amont (cf section group-authorization plus haut).
-    use_backend bk_pharmsap          if host_portal is_pharmsap_path
+    use_backend bk_app1          if host_portal is_app1_path
 {% endif %}
-{% if sportal_deploy_crplus | default(false) and sportal_crplus_path_prefixes | default([]) | length > 0 %}
-    use_backend bk_crplus            if host_portal is_crplus_path
+{% if sportal_deploy_app2 | default(false) and sportal_app2_path_prefixes | default([]) | length > 0 %}
+    use_backend bk_app2            if host_portal is_app2_path
 {% endif %}
     # =========================================================================
     # API ROUTING — object-URL (ACLs partagées prod + test)
@@ -889,16 +889,16 @@ backend bk_anssi_frontend
 backend bk_intranet
     server intranet-proxy intranet-proxy:80 check resolvers docker_dns
 {% endif %}
-{% if sportal_deploy_pharmsap | default(false) %}
-# PharmSap : conteneur dedie pharmsap-proxy (separe d'intranet-proxy 2026-08-01).
-backend bk_pharmsap
-    server pharmsap pharmsap-proxy:80 check resolvers docker_dns
+{% if sportal_deploy_app1 | default(false) and sportal_app1_path_prefixes | default([]) | length > 0 %}
+# App1 : conteneur dedie app1-proxy (separe d'intranet-proxy 2026-08-01).
+backend bk_app1
+    server app1 app1-proxy:80 check resolvers docker_dns
 {% endif %}
-{% if sportal_deploy_crplus | default(false) and sportal_crplus_path_prefixes | default([]) | length > 0 %}
+{% if sportal_deploy_app2 | default(false) and sportal_app2_path_prefixes | default([]) | length > 0 %}
 
-# CRPlus : conteneur dedie crplus-proxy. Un site = un proxy, on ne mutualise pas.
-backend bk_crplus
-    server crplus crplus-proxy:80 check resolvers docker_dns
+# App2 : conteneur dedie app2-proxy. Un site = un proxy, on ne mutualise pas.
+backend bk_app2
+    server app2 app2-proxy:80 check resolvers docker_dns
 {% endif %}
 
 {# Cible = nom de conteneur (pas une IP) : resolution DNS Docker a l'execution.

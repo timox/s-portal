@@ -126,8 +126,8 @@ haproxy_extra_backends: []
 #     ssl_verify: true
 #     ssl_sni: true
 #     groups_authorized:
-#       - GG-USER-GUACAMOLE
-#       - GG-ADMIN-GUACAMOLE
+#       - example-user-guacamole
+#       - example-admin-guacamole
 
 # --- Routes déclarées (modèle Policy : route { match, backend } + access) ---
 # Cible de la refonte du gabarit : un service se décrit ici par des DONNÉES, et

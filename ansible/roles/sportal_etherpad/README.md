@@ -46,10 +46,10 @@ ce n'est pas un filtrage ni un remplacement du claim `groups` standard
 (cf. `feedback_jwt_groups_keep_all`), juste une deuxième vue dessus pour ce
 seul client.
 
-Dans `settings.json.j2`, `is_admin` est mappé sur `GG-ADMIN-ETHERPAD`
+Dans `settings.json.j2`, `is_admin` est mappé sur `example-admin-etherpad`
 (décision opérateur du 19/09/2026 — groupe dédié, pas le générique
-`GG-ADMIN-PORTAIL`, venu de l'AD). L'accès à l'édition reste
-sur le groupe générique `GG-USER-PORTAIL` (`sportal_access_matrix.etherpad`)
+`example-admin-portail`, venu de l'AD). L'accès à l'édition reste
+sur le groupe générique `example-user-portail` (`sportal_access_matrix.etherpad`)
 — seuls les droits d'administration Etherpad sont resserrés, pas l'accès.
 
 ## API d'Etherpad relayée par l'agent (pas un angle mort)

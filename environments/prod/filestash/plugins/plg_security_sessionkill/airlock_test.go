@@ -62,7 +62,7 @@ func upload(t *testing.T, body string, headers map[string]string) (rec *httptest
 		b, _ := io.ReadAll(r.Body)
 		saved = string(b)
 	})
-	req := httptest.NewRequest("POST", WithBase("/api/files/save")+"?path=%2FSSIR%2Frapport%20final.pdf", strings.NewReader(body))
+	req := httptest.NewRequest("POST", WithBase("/api/files/save")+"?path=%2FService%2Frapport%20final.pdf", strings.NewReader(body))
 	req.AddCookie(cookieFor(t, "EXAMPLE\\jdupont", time.Now().Add(-time.Minute)))
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -163,8 +163,8 @@ func TestChunkedOrDeltaProtocolsAreRefused(t *testing.T) {
 }
 
 func TestStagedNameKeepsNoPathAndIsUnique(t *testing.T) {
-	a, _ := stagedName("/SSIR/../../etc/passwd")
-	b, _ := stagedName("/SSIR/../../etc/passwd")
+	a, _ := stagedName("/Service/../../etc/passwd")
+	b, _ := stagedName("/Service/../../etc/passwd")
 	if strings.ContainsAny(a, "/\\") || a == b {
 		t.Fatalf("nom de sas : %q %q", a, b)
 	}

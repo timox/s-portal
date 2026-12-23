@@ -319,11 +319,11 @@ def user_connection_history():
 def list_connections():
     """Liste les connexions Guacamole, scopee par les DROITS de l'appelant.
 
-    - Appelant ADMIN (GG-ADMIN-PORTAIL, GG-ADMIN-GUACAMOLE) : forme ENRICHIE
+    - Appelant ADMIN (example-admin-portail, example-admin-guacamole) : forme ENRICHIE
       {sources:[{source, folders, connections}]} — arborescence complete de
       toutes les connexions avec users_read, credentials, sessions actives et
       etats login/mdp (Administration > Connexions Guacamole).
-    - Appelant USER (GG-USER-GUACAMOLE) : forme user {connections[], folders[]},
+    - Appelant USER (example-user-guacamole) : forme user {connections[], folders[]},
       filtre strict par les permissions READ de guacamole_connection_permission.
 
     « Admin » est un DROIT verifie ici qui enrichit la reponse — pas une URL
@@ -342,7 +342,7 @@ def list_connections():
         logger.warning(f"connection_ids_with_credential indisponible: {e}")
         cids_with_cred = set()
 
-    # Strict : seul GG-USER-GUACAMOLE donne acces a "Mes connexions". Un admin
+    # Strict : seul example-user-guacamole donne acces a "Mes connexions". Un admin
     # est deja parti sur la vue enrichie plus haut (_list_connections_admin) ;
     # ici on ne sert que la vue user filtree.
     # Cf docs/04-modules/portal/moncompte-ma-connexion-rdp.md.
@@ -1308,7 +1308,7 @@ def _connection_under_user_folder(cur, connection_id, username):
 def delete_connection(connection_id):
     """Supprime une connexion Guacamole.
     Regles :
-      - Admin (GG-ADMIN-GUACAMOLE | GG-ADMIN-PORTAIL) : autorise sur toute connexion
+      - Admin (example-admin-guacamole | example-admin-portail) : autorise sur toute connexion
       - Utilisateur : autorise uniquement si la connexion est dans son dossier perso
     """
     username = request.username
@@ -1401,7 +1401,7 @@ def delete_connection(connection_id):
 def delete_static_password(connection_id):
     """Supprime le parametre password 'en dur' d'une connexion Guacamole.
     Regles :
-      - Admin (GG-ADMIN-GUACAMOLE | GG-ADMIN-PORTAIL) : autorise sur toute connexion
+      - Admin (example-admin-guacamole | example-admin-portail) : autorise sur toute connexion
       - Utilisateur : autorise uniquement si la connexion est dans son dossier perso
         (connection_group_name == username)
     Apres suppression, Guacamole demandera le mdp au lancement (ou l'UCC perso le fournit).

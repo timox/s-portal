@@ -17,34 +17,34 @@ def exact_group_pattern(group):
 
 class ExactGroupAclTests(unittest.TestCase):
     def test_exact_group_is_accepted_in_each_position(self):
-        pattern = exact_group_pattern("GG-ADMIN-PORTAIL")
+        pattern = exact_group_pattern("example-admin-portail")
         accepted = (
-            "GG-ADMIN-PORTAIL",
-            "GG-ADMIN-PORTAIL,GG-USER-PORTAIL",
-            "GG-USER-PORTAIL,GG-ADMIN-PORTAIL",
-            "GG-USER-PORTAIL, GG-ADMIN-PORTAIL , GG-AUTRE",
+            "example-admin-portail",
+            "example-admin-portail,example-user-portail",
+            "example-user-portail,example-admin-portail",
+            "example-user-portail, example-admin-portail , example-autre",
         )
         for claim in accepted:
             with self.subTest(claim=claim):
                 self.assertIsNotNone(pattern.search(claim))
 
     def test_prefix_suffix_and_empty_claim_are_rejected(self):
-        pattern = exact_group_pattern("GG-ADMIN-PORTAIL")
+        pattern = exact_group_pattern("example-admin-portail")
         rejected = (
             "",
-            "GG-ADMIN-PORTAIL-LECTURE",
-            "AUTRE-GG-ADMIN-PORTAIL",
-            "GG-ADMIN-PORTAI",
-            "GG-USER-PORTAIL",
+            "example-admin-portail-lecture",
+            "AUTRE-example-admin-portail",
+            "example-admin-portai",
+            "example-user-portail",
         )
         for claim in rejected:
             with self.subTest(claim=claim):
                 self.assertIsNone(pattern.search(claim))
 
     def test_regex_metacharacters_in_group_are_literals(self):
-        pattern = exact_group_pattern("GG.APP+ADMIN")
-        self.assertIsNotNone(pattern.search("GG-USER,GG.APP+ADMIN"))
-        self.assertIsNone(pattern.search("GG-USER,GGxAPPADMIN"))
+        pattern = exact_group_pattern("example.app+admin")
+        self.assertIsNotNone(pattern.search("example-user,example.app+admin"))
+        self.assertIsNone(pattern.search("example-user,examplexappadmin"))
 
     def test_template_uses_only_the_central_exact_match_macro(self):
         source = TEMPLATE.read_text(encoding="utf-8")

@@ -50,7 +50,7 @@ haproxy_path_backends:
   # ouvrir la session Filestash. auth-request oauth2-proxy puis default-deny par groupes ;
   # activity_beacon : sans lui l'onglet portail ne voit pas l'utilisateur travailler ici et le
   # deconnecte. L'exemption d'envoi de fichiers est dans haproxy.cfg.j2 (modele Guacamole).
-  # Console d'administration (/filestash/admin) reservee a GG-ADMIN-PORTAIL (admin_groups).
+  # Console d'administration (/filestash/admin) reservee a example-admin-portail (admin_groups).
   # Prerequis firewall : coeur(.85) -> 10.0.1.89:8334, cette source seule.
   # deny_paths : les routes WOPI serveur a serveur de Filestash (CheckFileInfo, GetFile, PutFile) ne
   # sont appelees que par Euro-Office, en direct sur .89 (flux 101). Leur access_token donne acces a la

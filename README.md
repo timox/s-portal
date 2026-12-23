@@ -80,6 +80,15 @@ clé de chiffrement a également changé. Même avec la même valeur de
 `ENCRYPTION_KEY`, l’API ne pourra pas déchiffrer les anciens identifiants
 sans migration ou nouvelle saisie.
 
+Les noms de groupes et d'applications fournis par défaut ont eux aussi changé :
+
+| Élément | Avant de redéployer une installation existante |
+|---|---|
+| Groupes `example-*` | déclarer les vrais noms de l'annuaire dans `sportal_groups` ; comparaison exacte, casse comprise |
+| Sites proxifiés `app1` et `app2` | reprendre `sportal_app1_*`, `sportal_app2_*` et leurs préfixes de chemin |
+| Rôles de portail à périmètre | reprendre les clés de `sportal_groups` et les `id` de `sportal_portal_roles` |
+| Clé d'API DNS | copier le secret vers `secret/apps/dns-provider` dans OpenBao, ou fixer `DNS_SECRET_PATH` et adapter la policy `dns-reader` |
+
 ## Principes
 
 - **L'inventaire est la source de vérité.** Aucune valeur de site dans un rôle ;

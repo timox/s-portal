@@ -20,8 +20,8 @@ os.environ['CREDAPI_SKIP_BOOTSTRAP'] = '1'
 import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402
 
-CORRESPONDANT = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'GG-CORRESPONDANTS-PORTAIL'}
-ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
+CORRESPONDANT = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'example-correspondants-portail'}
+ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
 ROW = {
     'id': 1, 'title': 'Portail inaccessible', 'description': 'Erreur 500 au login',
     'reported_by': 'jean.dupont',

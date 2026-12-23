@@ -30,7 +30,7 @@ cd ansible && ansible-playbook tests/render-snapshot.yml -e snapshot_dir=/tmp/re
 | `sportal_smtp_*` | idem | relais de messagerie |
 | `haproxy_path_backends` | `host_vars/<cœur>.yml` | applications servies en sous-chemin du portail |
 
-Les adresses `10.0.x.x`, les noms `*.example.lan` et les groupes `GG-*` livrés sont
+Les adresses `10.0.x.x`, les noms `*.example.lan` et les groupes `example-*` livrés sont
 des exemples. Une recherche de `example.lan` et de `10.` dans l'inventaire liste ce
 qu'il reste à remplacer.
 
@@ -63,7 +63,7 @@ ce que le proxy applique et ce que le portail affiche ne peuvent pas diverger.
 | `sportal_deploy_etherpad`, `sportal_deploy_docs`, `sportal_deploy_drive` | édition collaborative, documents, fichiers | `sportal_etherpad`, `sportal_docs`, `sportal_drive` |
 | `sportal_deploy_filestash`, `sportal_deploy_eurooffice` | fichiers web, éditeur WOPI | `sportal_filestash`, `sportal_eurooffice` |
 | `sportal_deploy_antibot` | page de contrôle anti-robot avant l'authentification | cœur |
-| `sportal_deploy_pharmsap`, `sportal_deploy_crplus` | deux emplacements de site proxifié (§ 5) | cœur |
+| `sportal_deploy_app1`, `sportal_deploy_app2` | deux emplacements de site proxifié (§ 5) | cœur |
 
 Un service désactivé n'a ni route HAProxy, ni tuile, ni client Keycloak actif.
 
@@ -106,7 +106,7 @@ Une entrée de `sportal_portal_apps` :
 | Lien simple | rien : la tuile pointe vers `url` |
 | Navigateur confiné | `category: bastion` ; l'URL doit être autorisée par `sportal_bastion_selfservice_allowed_domains` ; `sportal_bastion_extra_hosts` si le conteneur ne résout pas le nom |
 | Service publié par HAProxy | `deployed`, `backend` ; une route : nom d'hôte dédié (`haproxy_extra_backends` ou `sportal_haproxy_routes_custom`) ou sous-chemin (`haproxy_path_backends`) ; une entrée dans `sportal_access_matrix` |
-| Proxifié | `category: proxysite` ; aujourd'hui deux emplacements (`sportal_pharmsap_*`, `sportal_crplus_*`) servis par le rôle `sportal_intranet_proxy` |
+| Proxifié | `category: proxysite` ; aujourd'hui deux emplacements (`sportal_app1_*`, `sportal_app2_*`) servis par le rôle `sportal_intranet_proxy` |
 
 `icon` est un nom d'icône [Lucide](https://lucide.dev/icons/). Les icônes, la
 présentation et les textes par vue se règlent aussi dans l'interface
@@ -117,7 +117,7 @@ d'administration du portail.
 | Point | État |
 |---|---|
 | Préfixe `sportal_` | conservé (variables, rôles, images, réseau Docker `sportal-net`, `/data/sportal`) |
-| Sites proxifiés | deux emplacements nommés (`pharmsap`, `crplus`) au lieu d'une liste |
+| Sites proxifiés | deux emplacements nommés (`app1`, `app2`) au lieu d'une liste |
 | Commentaires de l'inventaire | gardent l'historique daté des choix du site d'origine |
 | Blocs de services retirés (LinShare, Headscale, Sync-in, MSS, Oxidized) | encore présents dans certains gabarits, inactifs (drapeau à `false`) |
 | `environments/prod/.env.example` | référence historique ; le `.env` réel est rendu par `sportal_config` |

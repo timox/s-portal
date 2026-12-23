@@ -387,7 +387,7 @@ Si tous les tests passent : **système autonome validé**. Vous pouvez alors pro
 | Conteneur `antibot` jamais `healthy` | `manage.yml --tags "logs,antibot"` ou `docker logs antibot` / `antibot-redis` sur le cœur | Redis absent → mot de passe OpenBao ; image absente → release non taguée/construite |
 | Vue admin : « Application inconnue du relais » | agent du cœur sans `app:antibot`, ou registre api-v2 | `deploy-core.yml --tags config,agent` (APP_PROXY + API_V2_AGENTS) |
 | Vue admin : « secret indisponible (OpenBao) » | AppRole de lecture d'api-v2 sans droit sur `apps/antibot` | Politique OpenBao du rôle api-v2 |
-| Vue admin : 403 | groupe de l'utilisateur | Réservé à `GG-ADMIN-PORTAIL` (gate api-v2) |
+| Vue admin : 403 | groupe de l'utilisateur | Réservé à `example-admin-portail` (gate api-v2) |
 | Alertes jamais envoyées | onglet Alertes : destinataires vides ? SMTP (`sportal_smtp_*`) | Renseigner les destinataires ; les alertes restent listées même sans envoi |
 | Rotation du secret d'administration | document OpenBao `apps/antibot` | Supprimer la clé `token`, relancer `deploy-antibot.yml` |
 

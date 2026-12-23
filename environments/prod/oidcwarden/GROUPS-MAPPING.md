@@ -21,7 +21,7 @@ les noms de groupes. Pour chaque valeur :
 
 | Format de la valeur | Matche |
 |---|---|
-| simple `GG-INFRA` (notre cas, `full.path: false`) | une **org** par `name`/`ExternalId`, **et** un **groupe d'org** par son **`ExternalId`** |
+| simple `example-infra` (notre cas, `full.path: false`) | une **org** par `name`/`ExternalId`, **et** un **groupe d'org** par son **`ExternalId`** |
 | chemin `EXAMPLE/infra` (nécessiterait `full.path: true`) | org + groupe d'org **par nom** |
 
 - Matcher un **groupe d'org** rend l'utilisateur **automatiquement membre de l'org parente**
@@ -39,10 +39,10 @@ collections. Un seul groupe pivot (nom = nom de l'org) suffit pour faire entrer 
 `SSO_ORGANIZATIONS_ALL_COLLECTIONS=false`, puis, **dans vaultwarden** (une fois) :
 1. Créer les **collections** (ex. `Serveurs`, `Comptes AD`, `Applications`).
 2. Créer les **groupes d'org** et cocher les collections qu'ils voient.
-3. Sur chaque groupe d'org, mettre **`ExternalId` = le nom du groupe AD** (ex. `GG-INFRA`).
+3. Sur chaque groupe d'org, mettre **`ExternalId` = le nom du groupe AD** (ex. `example-infra`).
 
-Résultat : user dans `GG-INFRA` → groupe d'org `infra` (matché par ExternalId) → ses
-collections + membre de l'org auto. `GG-APP` → `metier` → sa collection. Etc.
+Résultat : user dans `example-infra` → groupe d'org `infra` (matché par ExternalId) → ses
+collections + membre de l'org auto. `example-app` → `metier` → sa collection. Etc.
 
 ## Configuration côté déploiement (sportal)
 
@@ -66,7 +66,7 @@ sont considérés (les non-mappés sont ignorés au mapping) MAIS la **révocati
 toucher des appartenances gérées à la main. Avec allowlist, oidcwarden ne considère et
 ne révoque **que** les groupes listés. Ex :
 ```
-sportal_oidcwarden_groups_allowlist: "GG-INFRA,GG-APP,GG-SERVICE-A"
+sportal_oidcwarden_groups_allowlist: "example-infra,example-app,example-service-a"
 ```
 
 ## État vérifié (2026-07-24)

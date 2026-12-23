@@ -280,7 +280,7 @@ function ArchFlow({ arch, layout, selected, onSelect, rules, setRules }) {
           <span style={pe.dot}>→</span>
           {window.PortalAdminDesignSystem_d1545d.Badge({ tone: svc.bypass ? 'warning' : 'accent', children: svc.enforce })}
           <span style={pe.dot}>→</span>
-          {window.PortalAdminDesignSystem_d1545d.Badge({ tone: svc.authz.startsWith('GG') ? 'neutral' : 'warning', children: svc.authz })}
+          {window.PortalAdminDesignSystem_d1545d.Badge({ tone: (svc.authzGroups || []).length ? 'neutral' : 'warning', children: svc.authz })}
           <span style={pe.dot}>→</span>
           <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--success-text)', fontSize: 12.5 }}>{(nodes.find(n => n.id === svc.backend) || {}).sub || svc.backend}</span>
         </div>

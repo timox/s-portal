@@ -8,7 +8,7 @@ clés** de la stack, via `docker_compose_v2`.
 `portal-sat0.example.lan` (10.0.1.84, groupe `sportal_openbao`, réseau Docker
 `sportal-net`).
 **Hostname public** : `openbao.{{ sportal_domain }}` (UI/CLI humaine via
-HAProxy + oauth2-proxy, gate groupe `GG-ADMIN-PORTAIL`).
+HAProxy + oauth2-proxy, gate groupe `example-admin-portail`).
 
 Conception complète, bootstrap, seal/unseal, moteurs de secrets et phasage :
 [`environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md`](../../../environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md).
@@ -28,7 +28,7 @@ save`).
 Backend HAProxy sur le core (.85) :
 
 ```
-openbao.<domain> ──HAProxy + oauth2-proxy (gate GG-ADMIN-PORTAIL)──▶ 10.0.1.84:8200
+openbao.<domain> ──HAProxy + oauth2-proxy (gate example-admin-portail)──▶ 10.0.1.84:8200
 ```
 
 Auth UI : derrière oauth2-proxy (comme les apps sensibles), TLS interne
@@ -200,7 +200,7 @@ d'architecture : `OPENBAO-SECRETS-VAULT.md` §9ter.
 
 ## AppRole `dns-reader` (capability `dns` de l'agent)
 
-Lecture seule de `secret/apps/altinea-dns`. Posée par Ansible, pas par le script de bootstrap :
+Lecture seule de `secret/apps/dns-provider`. Posée par Ansible, pas par le script de bootstrap :
 
 ```
 cd ansible

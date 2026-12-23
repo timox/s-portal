@@ -64,7 +64,7 @@ def _parse_rdp_content(content):
 
 def _derive_connection_name_from_uri(source_uri, fallback_name=None):
     """Derive un nom de connexion lisible depuis le chemin URI.
-    Ex: /home/runfolder/SSIR%20d%C3%A9concentr%C3%A9 -> 'SSIR deconcentre'
+    Ex: /home/partage/Service%20d%C3%A9centralis%C3%A9 -> 'Service décentralisé'
 
     Si l'URI ne produit rien d'exploitable, retombe sur `fallback_name`
     (typiquement `remoteapplicationname` du .rdp), puis sur 'intranet-rdp'.

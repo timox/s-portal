@@ -461,7 +461,7 @@ def user_groups(login):
 
     Appel d'API propre (facade sur l'API admin Keycloak) : `username`->uid puis
     lecture des groupes. Sert au provisionnement niveau 1 (verifier l'appartenance
-    a GG-USER-PORTAIL) et au front pour l'afficher. Lecture seule.
+    a example-user-portail) et au front pour l'afficher. Lecture seule.
 
     Inclut aussi `guacamole` : etat du compte Guacamole (JDBC) pour ce login,
     pour detecter une incoherence Keycloak/Guacamole (cf digard.stephane,
@@ -516,7 +516,7 @@ def group_members(name):
 
     Cote inverse de GET /api/users/<login>/groups : ici on part du groupe pour
     voir qui y est, utile pour verifier l'appartenance aux groupes principaux
-    du portail (GG-USER-PORTAIL, GG-CORRESPONDANTS-PORTAIL, GG-ADMIN-PORTAIL)
+    du portail (example-user-portail, example-correspondants-portail, example-admin-portail)
     sans devoir connaitre le login a l'avance. Lecture seule.
 
     404 si le groupe est introuvable dans tous les realms ; 503 si le compte

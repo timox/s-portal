@@ -1,7 +1,7 @@
 """Rôles à périmètre côté routes : capacités (étape 2) et périmètre (étape 3).
 
 Rôles de test (conftest.py) : `correspondants` sans périmètre, toutes les
-capacités ; `role-a` limité à GG-POP-A et GG-ROLE-A, sans logs.read ni
+capacités ; `role-a` limité à example-pop-a et example-role-a, sans logs.read ni
 fleet.view. Keycloak est simulé par roles.resolve_user, roles.group_member_logins
 et roles.group_exists : aucun appel réseau.
 """
@@ -14,20 +14,20 @@ import pytest
 from app import app as flask_app
 import roles
 
-ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'GG-ADMIN-PORTAIL'}
-CORR = {'X-Forwarded-User': 'marie.corr', 'X-Forwarded-Groups': 'GG-CORRESPONDANTS-PORTAIL'}
-ROLE_A = {'X-Forwarded-User': 'paul.rolea', 'X-Forwarded-Groups': 'GG-ROLE-A'}
-USER = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'GG-USER-PORTAIL'}
-POP_A = {'X-Forwarded-User': 'lea.popa', 'X-Forwarded-Groups': 'GG-POP-A,GG-USER-PORTAIL'}
+ADMIN = {'X-Forwarded-User': 'admin.sys', 'X-Forwarded-Groups': 'example-admin-portail'}
+CORR = {'X-Forwarded-User': 'marie.corr', 'X-Forwarded-Groups': 'example-correspondants-portail'}
+ROLE_A = {'X-Forwarded-User': 'paul.rolea', 'X-Forwarded-Groups': 'example-role-a'}
+USER = {'X-Forwarded-User': 'jean.dupont', 'X-Forwarded-Groups': 'example-user-portail'}
+POP_A = {'X-Forwarded-User': 'lea.popa', 'X-Forwarded-Groups': 'example-pop-a,example-user-portail'}
 
 # Annuaire simulé : login -> groupes Keycloak.
 DIRECTORY = {
-    'jean.dupont': {'GG-USER-PORTAIL'},
-    'lea.popa': {'GG-POP-A', 'GG-USER-PORTAIL'},
-    'paul.rolea': {'GG-ROLE-A'},
-    'marie.corr': {'GG-CORRESPONDANTS-PORTAIL'},
-    'admin.sys': {'GG-ADMIN-PORTAIL', 'GG-USER-PORTAIL'},
-    'hors.portail': {'GG-AUTRE'},
+    'jean.dupont': {'example-user-portail'},
+    'lea.popa': {'example-pop-a', 'example-user-portail'},
+    'paul.rolea': {'example-role-a'},
+    'marie.corr': {'example-correspondants-portail'},
+    'admin.sys': {'example-admin-portail', 'example-user-portail'},
+    'hors.portail': {'example-autre'},
 }
 MEMBERS = {}
 for _login, _groups in DIRECTORY.items():
@@ -47,7 +47,7 @@ def fake_members(name):
 
 
 def fake_group_exists(name):
-    return name in MEMBERS or name in ('GG-VIDE',)
+    return name in MEMBERS or name in ('example-vide',)
 
 
 @pytest.fixture
@@ -77,15 +77,15 @@ def kc_down():
 
 GATED = [
     ('get', '/api/users?q=jean', None, 'users.search'),
-    ('get', '/api/groups/suggest?q=GG', None, 'users.search'),
+    ('get', '/api/groups/suggest?q=example', None, 'users.search'),
     ('get', '/api/keycloak/groups', None, 'users.search'),
-    ('get', '/api/groups/GG-USER-PORTAIL/members', None, 'users.search'),
+    ('get', '/api/groups/example-user-portail/members', None, 'users.search'),
     ('get', '/api/users/jean.dupont/groups', None, 'users.search'),
     ('post', '/api/users/jean.dupont/sync-ldap', None, 'users.search'),
     ('post', '/api/users/jean.dupont/provision-drive', None, 'drive.provision'),
     ('get', '/api/sessions', None, 'sessions.view'),
     ('delete', '/api/users/marie.corr/sessions', None, 'sessions.terminate'),
-    ('put', '/api/applications/portail/content/applications/presentation?group=GG-USER-PORTAIL',
+    ('put', '/api/applications/portail/content/applications/presentation?group=example-user-portail',
      {'hidden': []}, 'presentation.write'),
     ('put', '/api/announcement', {'active': False}, 'announce.publish'),
     ('get', '/api/documents', None, 'documents.manage'),
@@ -142,11 +142,11 @@ def test_self_logout_needs_no_capability(client):
 class TestCorrespondantsUnchanged:
     def test_policy_readable(self, client, tmp_path):
         p = tmp_path / 'm.json'
-        p.write_text(json.dumps({'accessMatrix': {'guacamole': {'user_groups': ['GG-USER-PORTAIL']}}}))
+        p.write_text(json.dumps({'accessMatrix': {'guacamole': {'user_groups': ['example-user-portail']}}}))
         with patch('routes.policy.POLICY_MANIFEST_PATH', str(p)):
             r = client.get('/api/policy', headers=CORR)
         assert r.status_code == 200
-        assert r.get_json()['accessMatrix']['guacamole']['user_groups'] == ['GG-USER-PORTAIL']
+        assert r.get_json()['accessMatrix']['guacamole']['user_groups'] == ['example-user-portail']
 
     def test_can_declare_anomaly(self, client):
         with patch('routes.anomalies.get_db_connection') as gdb:
@@ -195,7 +195,7 @@ class TestCorrespondantsUnchanged:
             r = client.get('/api/users/jean.dupont/groups', headers=CORR)
         assert r.status_code == 200
         d = r.get_json()
-        assert d['exists'] is True and d['groups'] == ['GG-USER-PORTAIL']
+        assert d['exists'] is True and d['groups'] == ['example-user-portail']
 
 
 
@@ -204,7 +204,7 @@ class TestCorrespondantsUnchanged:
 # ---------------------------------------------------------------------------
 
 BOTH = {'X-Forwarded-User': 'zoe.double',
-        'X-Forwarded-Groups': 'GG-CORRESPONDANTS-PORTAIL,GG-ROLE-A'}
+        'X-Forwarded-Groups': 'example-correspondants-portail,example-role-a'}
 
 
 class FakeResponse:
@@ -269,75 +269,75 @@ class TestUserSearch:
 
 class TestGroupSuggest:
     def _groups(self, kc, headers):
-        r = kc.get('/api/groups/suggest?q=GG', headers=headers)
+        r = kc.get('/api/groups/suggest?q=example', headers=headers)
         assert r.status_code == 200
         return set(r.get_json()['groups'])
 
     def test_admin(self, kc):
-        assert {'GG-POP-A', 'GG-ROLE-A', 'GG-USER-PORTAIL'} <= self._groups(kc, ADMIN)
+        assert {'example-pop-a', 'example-role-a', 'example-user-portail'} <= self._groups(kc, ADMIN)
 
     def test_correspondant(self, kc):
         g = self._groups(kc, CORR)
-        assert 'GG-USER-PORTAIL' in g and not g & {'GG-POP-A', 'GG-ROLE-A'}
+        assert 'example-user-portail' in g and not g & {'example-pop-a', 'example-role-a'}
 
     def test_scoped_role(self, kc):
-        assert self._groups(kc, ROLE_A) == {'GG-POP-A', 'GG-ROLE-A'}
+        assert self._groups(kc, ROLE_A) == {'example-pop-a', 'example-role-a'}
 
 
 class TestGroupMembers:
     def test_correspondant_refused_on_reserved_group(self, kc):
-        r = kc.get('/api/groups/GG-POP-A/members', headers=CORR)
+        r = kc.get('/api/groups/example-pop-a/members', headers=CORR)
         assert r.status_code == 403 and r.get_json()['code'] == 'out_of_scope'
 
     def test_correspondant_does_not_see_reserved_members(self, kc):
-        r = kc.get('/api/groups/GG-USER-PORTAIL/members', headers=CORR)
+        r = kc.get('/api/groups/example-user-portail/members', headers=CORR)
         assert r.status_code == 200
         assert {m['username'] for m in r.get_json()['members']} == {'jean.dupont', 'admin.sys'}
 
     def test_scoped_role_on_own_group(self, kc):
-        r = kc.get('/api/groups/GG-POP-A/members', headers=ROLE_A)
+        r = kc.get('/api/groups/example-pop-a/members', headers=ROLE_A)
         assert {m['username'] for m in r.get_json()['members']} == {'lea.popa'}
 
     def test_scoped_role_refused_on_ordinary_group(self, kc):
-        r = kc.get('/api/groups/GG-USER-PORTAIL/members', headers=ROLE_A)
+        r = kc.get('/api/groups/example-user-portail/members', headers=ROLE_A)
         assert r.status_code == 403 and r.get_json()['code'] == 'out_of_scope'
 
     def test_admin_sees_all_members(self, kc):
-        r = kc.get('/api/groups/GG-USER-PORTAIL/members', headers=ADMIN)
+        r = kc.get('/api/groups/example-user-portail/members', headers=ADMIN)
         assert {m['username'] for m in r.get_json()['members']} == {'jean.dupont', 'admin.sys', 'lea.popa'}
 
     def test_unknown_group(self, kc):
-        r = kc.get('/api/groups/GG-ABSENT/members', headers=ADMIN)
+        r = kc.get('/api/groups/example-absent/members', headers=ADMIN)
         assert r.status_code == 404 and r.get_json()['code'] == 'target_not_found'
 
 
 MANIFEST = {
     'accessMatrix': {
-        'commune': {'enforced': True, 'user_groups': ['GG-USER-PORTAIL'], 'admin_groups': ['GG-ADMIN-PORTAIL']},
-        'popapp': {'enforced': True, 'user_groups': ['GG-POP-A'], 'admin_groups': ['GG-ROLE-A']},
-        'portal': {'enforced': True, 'user_groups': ['GG-USER-PORTAIL', 'GG-POP-A', 'GG-ROLE-A'],
-                   'admin_groups': ['GG-ADMIN-PORTAIL']},
+        'commune': {'enforced': True, 'user_groups': ['example-user-portail'], 'admin_groups': ['example-admin-portail']},
+        'popapp': {'enforced': True, 'user_groups': ['example-pop-a'], 'admin_groups': ['example-role-a']},
+        'portal': {'enforced': True, 'user_groups': ['example-user-portail', 'example-pop-a', 'example-role-a'],
+                   'admin_groups': ['example-admin-portail']},
     },
     'arch': {
         'catalogue': [
-            {'id': 'commune', 'name': 'Commune', 'url': 'https://c', 'userGroups': ['GG-USER-PORTAIL'],
+            {'id': 'commune', 'name': 'Commune', 'url': 'https://c', 'userGroups': ['example-user-portail'],
              'adminGroups': []},
-            {'id': 'popapp', 'name': 'Pop', 'url': 'https://p', 'userGroups': ['GG-POP-A'],
-             'adminGroups': ['GG-ROLE-A']},
+            {'id': 'popapp', 'name': 'Pop', 'url': 'https://p', 'userGroups': ['example-pop-a'],
+             'adminGroups': ['example-role-a']},
         ],
         'services': [
-            {'id': 'popapp', 'backend': 'bk_popapp', 'authz': 'GG-POP-A / GG-ROLE-A',
-             'authzGroups': ['GG-POP-A', 'GG-ROLE-A']},
-            {'id': 'portal', 'backend': 'bk_portal_web', 'authz': 'GG-USER-PORTAIL / GG-POP-A / GG-ROLE-A'},
+            {'id': 'popapp', 'backend': 'bk_popapp', 'authz': 'example-pop-a / example-role-a',
+             'authzGroups': ['example-pop-a', 'example-role-a']},
+            {'id': 'portal', 'backend': 'bk_portal_web', 'authz': 'example-user-portail / example-pop-a / example-role-a'},
         ],
         'nodes': [{'id': 'bk_popapp'}, {'id': 'bk_portal_web'}],
         'edges': [{'from': 'haproxy', 'to': 'bk_popapp'}, {'from': 'haproxy', 'to': 'bk_portal_web'}],
     },
     'objects': [{'id': 'host_popapp'}, {'id': 'host_portal'}],
-    'policies': [{'type': 'deny', 'cond': 'host_popapp !popapp_authorized', 'groups': ['GG-POP-A']},
+    'policies': [{'type': 'deny', 'cond': 'host_popapp !popapp_authorized', 'groups': ['example-pop-a']},
                  {'type': 'deny', 'cond': 'host_portal !portal_authorized',
-                  'groups': ['GG-USER-PORTAIL', 'GG-POP-A']}],
-    'simUsers': [{'id': 'GG-POP-A', 'groups': ['GG-POP-A']}, {'id': 'u', 'groups': ['GG-USER-PORTAIL']}],
+                  'groups': ['example-user-portail', 'example-pop-a']}],
+    'simUsers': [{'id': 'example-pop-a', 'groups': ['example-pop-a']}, {'id': 'u', 'groups': ['example-user-portail']}],
 }
 
 
@@ -370,7 +370,7 @@ class TestUserGroups:
 
     def test_scoped_role_reads_its_population(self, client, manifest):
         d = self._get(client, 'lea.popa', ROLE_A).get_json()
-        assert d['groups'] == ['GG-POP-A', 'GG-USER-PORTAIL']
+        assert d['groups'] == ['example-pop-a', 'example-user-portail']
         assert {a['app'] for a in d['access']} == {'commune', 'popapp', 'portal'}
 
     def test_correspondant_access_omits_population_apps(self, client, manifest):
@@ -378,7 +378,7 @@ class TestUserGroups:
         assert {a['app'] for a in d['access']} == {'commune', 'portal'}
 
     def test_admin_sees_reserved_user(self, client, manifest):
-        assert self._get(client, 'lea.popa', ADMIN).get_json()['groups'] == ['GG-POP-A', 'GG-USER-PORTAIL']
+        assert self._get(client, 'lea.popa', ADMIN).get_json()['groups'] == ['example-pop-a', 'example-user-portail']
 
     def test_keycloak_down(self, kc_down):
         r = kc_down.get('/api/users/jean.dupont/groups', headers=ADMIN)
@@ -436,7 +436,7 @@ class TestProvisionDrive:
 
     def test_portal_access_groups_follow_inventory_derivation(self):
         assert roles.portal_access_groups() == {
-            'GG-USER-PORTAIL', 'GG-CORRESPONDANTS-PORTAIL', 'GG-ROLE-A', 'GG-POP-A'}
+            'example-user-portail', 'example-correspondants-portail', 'example-role-a', 'example-pop-a'}
 
 
 # ---------------------------------------------------------------------------
@@ -637,48 +637,48 @@ class TestPublication:
         assert not guac['db'].attrs
 
     @pytest.mark.parametrize('method,body', [
-        ('get', None), ('put', {'groups': ['GG-USER-PORTAIL']}), ('delete', None)])
+        ('get', None), ('put', {'groups': ['example-user-portail']}), ('delete', None)])
     @pytest.mark.parametrize('who', ['USER', 'CORR', 'ROLE_A'])
     def test_reserved_to_admins(self, client, guac, method, body, who):
         headers = {'USER': USER, 'CORR': CORR, 'ROLE_A': ROLE_A}[who]
-        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["GG-POP-A"]'})
+        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["example-pop-a"]'})
         r = getattr(client, method)(URL_APP, json=body, headers=headers)
         assert r.status_code == 403 and r.get_json()['code'] == 'admin_required'
-        assert guac['db'].attrs['portail-groups'] == '["GG-POP-A"]'
+        assert guac['db'].attrs['portail-groups'] == '["example-pop-a"]'
 
     def test_unknown_group(self, client, guac):
-        r = client.put(URL_APP, json={'groups': ['GG-INEXISTANT']}, headers=ADMIN)
+        r = client.put(URL_APP, json={'groups': ['example-inexistant']}, headers=ADMIN)
         assert r.status_code == 404 and r.get_json()['code'] == 'target_not_found'
         assert not guac['db'].attrs
 
     def test_get_returns_groups(self, client, guac):
-        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["GG-POP-A"]'})
+        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["example-pop-a"]'})
         r = client.get(URL_APP, headers=ADMIN)
-        assert r.get_json()['groups'] == ['GG-POP-A']
+        assert r.get_json()['groups'] == ['example-pop-a']
 
     def test_unpublish(self, client, guac):
-        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["GG-POP-A"]'})
+        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["example-pop-a"]'})
         r = client.delete(URL_APP, headers=ADMIN)
         assert r.status_code == 200 and r.get_json() == {'unpublished': True}
         assert guac['db'].attrs == {}
         assert client.delete(URL_APP, headers=ADMIN).get_json() == {'unpublished': False}
 
     def test_publication_grants_read_to_target_groups_only(self, client, guac):
-        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["GG-POP-A", "GG-OLD"]'})
-        guac['db'].read_groups = {'GG-POP-A', 'GG-OLD'}
-        r = client.put(URL_APP, json={'groups': ['GG-POP-A', 'GG-USER-PORTAIL']}, headers=ADMIN)
+        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["example-pop-a", "example-old"]'})
+        guac['db'].read_groups = {'example-pop-a', 'example-old'}
+        r = client.put(URL_APP, json={'groups': ['example-pop-a', 'example-user-portail']}, headers=ADMIN)
         assert r.status_code == 200
-        assert guac['db'].read_groups == {'GG-POP-A', 'GG-USER-PORTAIL'}
+        assert guac['db'].read_groups == {'example-pop-a', 'example-user-portail'}
         assert getattr(guac['db'], 'cleared', False)  # login/mot de passe retires
 
     def test_unpublish_revokes_read(self, client, guac):
-        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["GG-POP-A"]'})
-        guac['db'].read_groups = {'GG-POP-A'}
+        guac['db'] = FakeGuacDB({'portail-label': 'RDS', 'portail-groups': '["example-pop-a"]'})
+        guac['db'].read_groups = {'example-pop-a'}
         assert client.delete(URL_APP, headers=ADMIN).status_code == 200
         assert guac['db'].read_groups == set()
 
     def test_refused_publication_grants_nothing(self, client, guac):
-        r = client.put(URL_APP, json={'groups': ['GG-INEXISTANT']}, headers=ADMIN)
+        r = client.put(URL_APP, json={'groups': ['example-inexistant']}, headers=ADMIN)
         assert r.status_code == 404
         assert guac['db'].read_groups == set()
 
@@ -687,7 +687,7 @@ class TestPublication:
         assert r.status_code == 404
 
     def test_keycloak_down_writes_nothing(self, kc_down, guac):
-        r = kc_down.put(URL_APP, json={'groups': ['GG-USER-PORTAIL']}, headers=ADMIN)
+        r = kc_down.put(URL_APP, json={'groups': ['example-user-portail']}, headers=ADMIN)
         assert r.status_code == 503
         assert not guac['db'].attrs
 
@@ -705,16 +705,16 @@ class TestPublicationList:
 
     def test_admin_lists_publications(self, client):
         rows = [{'connection_id': 7, 'connection_name': 'zeta', 'label': None, 'icon': None,
-                 'category': None, 'groups': '["GG-POP-A"]'},
+                 'category': None, 'groups': '["example-pop-a"]'},
                 {'connection_id': 3, 'connection_name': 'RDS', 'label': 'Alpha', 'icon': 'monitor',
-                 'category': 'Bureau', 'groups': '["GG-USER-PORTAIL"]'}]
+                 'category': 'Bureau', 'groups': '["example-user-portail"]'}]
         r = self._get(client, ADMIN, rows)
         assert r.status_code == 200
         out = r.get_json()['connections']
         assert [c['connection_id'] for c in out] == [3, 7]
         assert out[0] == {'source': 'local', 'connection_id': 3, 'connection_name': 'RDS',
                           'label': 'Alpha', 'icon': 'monitor', 'category': 'Bureau',
-                          'groups': ['GG-USER-PORTAIL']}
+                          'groups': ['example-user-portail']}
 
     @pytest.mark.parametrize('who', ['USER', 'CORR'])
     def test_reserved_to_admins(self, client, who):
@@ -741,7 +741,7 @@ class TestCatalogueOfPublications:
 
     def test_publication_served_to_its_groups_only(self, client, manifest):
         rows = [{'connection_id': 1, 'connection_name': 'RDS', 'label': None, 'icon': None,
-                 'groups': '["GG-POP-A"]'},
+                 'groups': '["example-pop-a"]'},
                 {'connection_id': 2, 'connection_name': 'Vieille', 'label': 'V', 'icon': None,
                  'groups': 'illisible'}]
         assert 'conn-1' in self._catalogue(client, POP_A, rows, manifest)
@@ -769,13 +769,13 @@ def store():
 
 class TestPresentation:
     @pytest.mark.parametrize('headers,group,status', [
-        (CORR, 'GG-POP-A', 403),
-        (CORR, 'GG-USER-PORTAIL', 200),
-        (ROLE_A, 'GG-POP-A', 200),
-        (ROLE_A, 'GG-USER-PORTAIL', 403),
-        (POP_A, 'GG-POP-A', 200),           # son propre groupe
-        (USER, 'GG-ADMIN-PORTAIL', 403),
-        (ADMIN, 'GG-POP-A', 200),
+        (CORR, 'example-pop-a', 403),
+        (CORR, 'example-user-portail', 200),
+        (ROLE_A, 'example-pop-a', 200),
+        (ROLE_A, 'example-user-portail', 403),
+        (POP_A, 'example-pop-a', 200),           # son propre groupe
+        (USER, 'example-admin-portail', 403),
+        (ADMIN, 'example-pop-a', 200),
     ])
     def test_read_by_group(self, client, store, headers, group, status):
         r = client.get(URL_PRES + '?group=' + group, headers=headers)
@@ -784,22 +784,22 @@ class TestPresentation:
             assert r.get_json()['code'] == 'out_of_scope'
 
     def test_write_in_scope(self, client, store):
-        r = client.put(URL_PRES + '?group=GG-POP-A', json={'hidden': ['x']}, headers=ROLE_A)
+        r = client.put(URL_PRES + '?group=example-pop-a', json={'hidden': ['x']}, headers=ROLE_A)
         assert r.status_code == 200
-        assert store['content:applications:presentation:GG-POP-A']['hidden'] == ['x']
+        assert store['content:applications:presentation:example-pop-a']['hidden'] == ['x']
 
     def test_write_out_of_scope(self, client, store):
-        r = client.put(URL_PRES + '?group=GG-POP-A', json={'hidden': ['x']}, headers=CORR)
+        r = client.put(URL_PRES + '?group=example-pop-a', json={'hidden': ['x']}, headers=CORR)
         assert r.status_code == 403 and r.get_json()['code'] == 'out_of_scope'
         assert not store
 
     def test_write_unknown_group(self, client, store):
-        r = client.put(URL_PRES + '?group=GG-INEXISTANT', json={'hidden': ['x']}, headers=ADMIN)
+        r = client.put(URL_PRES + '?group=example-inexistant', json={'hidden': ['x']}, headers=ADMIN)
         assert r.status_code == 404 and r.get_json()['code'] == 'target_not_found'
         assert not store
 
     def test_write_keycloak_down(self, kc_down, store):
-        r = kc_down.put(URL_PRES + '?group=GG-USER-PORTAIL', json={'hidden': ['x']}, headers=CORR)
+        r = kc_down.put(URL_PRES + '?group=example-user-portail', json={'hidden': ['x']}, headers=CORR)
         assert r.status_code == 503
         assert not store
 
@@ -821,7 +821,7 @@ class TestApplications:
         assert {a['id'] for a in r.get_json()} == expected
 
 
-AUDIENCES = ['GG-ADMIN-PORTAIL', 'GG-CORRESPONDANTS-PORTAIL', 'GG-ROLE-A', 'GG-POP-A', 'GG-USER-PORTAIL']
+AUDIENCES = ['example-admin-portail', 'example-correspondants-portail', 'example-role-a', 'example-pop-a', 'example-user-portail']
 
 
 class TestPortalConfig:
@@ -844,7 +844,7 @@ class TestPortalConfig:
 
     def test_correspondant(self, client, manifest):
         d = self._conf(client, CORR)
-        assert d['viewAudiences'] == ['GG-ADMIN-PORTAIL', 'GG-CORRESPONDANTS-PORTAIL', 'GG-USER-PORTAIL']
+        assert d['viewAudiences'] == ['example-admin-portail', 'example-correspondants-portail', 'example-user-portail']
         assert [r['id'] for r in d['roles']] == ['correspondants']
         assert d['roles'][0]['onlyGroups'] is None
         assert 'logs.read' in d['capabilities']
@@ -852,14 +852,14 @@ class TestPortalConfig:
 
     def test_scoped_role(self, client, manifest):
         d = self._conf(client, ROLE_A)
-        assert d['viewAudiences'] == ['GG-ROLE-A', 'GG-POP-A']
-        assert d['roles'][0]['onlyGroups'] == ['GG-POP-A', 'GG-ROLE-A']
+        assert d['viewAudiences'] == ['example-role-a', 'example-pop-a']
+        assert d['roles'][0]['onlyGroups'] == ['example-pop-a', 'example-role-a']
         assert 'logs.read' not in d['capabilities'] and 'users.search' in d['capabilities']
         assert set(d['applications']) == {'commune', 'popapp'}
 
     def test_plain_user(self, client, manifest):
         d = self._conf(client, USER)
-        assert d['viewAudiences'] == ['GG-USER-PORTAIL']
+        assert d['viewAudiences'] == ['example-user-portail']
         assert d['roles'] == [] and d['capabilities'] == []
 
 
@@ -875,19 +875,19 @@ class TestPolicyFiltering:
     def test_correspondant(self, client, manifest):
         d = self._policy(client, CORR)
         text = json.dumps(d)
-        assert 'GG-POP-A' not in text and 'GG-ROLE-A' not in text and 'popapp' not in text
+        assert 'example-pop-a' not in text and 'example-role-a' not in text and 'popapp' not in text
         assert set(d['accessMatrix']) == {'commune', 'portal'}
-        assert d['accessMatrix']['portal']['user_groups'] == ['GG-USER-PORTAIL']
-        assert [s['authz'] for s in d['arch']['services']] == ['GG-USER-PORTAIL']
+        assert d['accessMatrix']['portal']['user_groups'] == ['example-user-portail']
+        assert [s['authz'] for s in d['arch']['services']] == ['example-user-portail']
         assert [n['id'] for n in d['arch']['nodes']] == ['bk_portal_web']
         assert [o['id'] for o in d['objects']] == ['host_portal']
-        assert len(d['policies']) == 1 and d['policies'][0]['groups'] == ['GG-USER-PORTAIL']
+        assert len(d['policies']) == 1 and d['policies'][0]['groups'] == ['example-user-portail']
         assert [u['id'] for u in d['simUsers']] == ['u']
 
     def test_scoped_role_sees_its_population(self, client, manifest):
         d = self._policy(client, ROLE_A)
         assert set(d['accessMatrix']) == {'commune', 'popapp', 'portal'}
-        assert d['accessMatrix']['popapp']['user_groups'] == ['GG-POP-A']
+        assert d['accessMatrix']['popapp']['user_groups'] == ['example-pop-a']
 
 
 # ---------------------------------------------------------------------------
@@ -998,33 +998,33 @@ class TestDocumentsByRole:
 
 class TestRoleHelpers:
     def test_app_visible(self):
-        assert roles.app_visible(['GG-USER-PORTAIL'], ['GG-CORRESPONDANTS-PORTAIL'])
+        assert roles.app_visible(['example-user-portail'], ['example-correspondants-portail'])
         assert roles.app_visible([], [])
-        assert not roles.app_visible(['GG-POP-A'], ['GG-CORRESPONDANTS-PORTAIL'])
-        assert roles.app_visible(['GG-POP-A'], ['GG-POP-A'])
-        assert roles.app_visible(['GG-POP-A'], ['GG-ROLE-A'])
+        assert not roles.app_visible(['example-pop-a'], ['example-correspondants-portail'])
+        assert roles.app_visible(['example-pop-a'], ['example-pop-a'])
+        assert roles.app_visible(['example-pop-a'], ['example-role-a'])
         # Mixte (réservé + ordinaire) : pas propre à une population.
-        assert roles.app_visible(['GG-POP-A', 'GG-USER-PORTAIL'], ['GG-USER-PORTAIL'])
+        assert roles.app_visible(['example-pop-a', 'example-user-portail'], ['example-user-portail'])
 
     def test_in_population(self):
         corr, role_a = roles.role_by_id('correspondants'), roles.role_by_id('role-a')
-        assert roles.in_population(corr, ['GG-USER-PORTAIL'])
-        assert not roles.in_population(corr, ['GG-USER-PORTAIL', 'GG-POP-A'])
-        assert roles.in_population(role_a, ['GG-POP-A'])
-        assert not roles.in_population(role_a, ['GG-USER-PORTAIL'])
-        assert roles.in_population(role_a, ['GG-ADMIN-PORTAIL'])
+        assert roles.in_population(corr, ['example-user-portail'])
+        assert not roles.in_population(corr, ['example-user-portail', 'example-pop-a'])
+        assert roles.in_population(role_a, ['example-pop-a'])
+        assert not roles.in_population(role_a, ['example-user-portail'])
+        assert roles.in_population(role_a, ['example-admin-portail'])
 
     def test_reserved_hidden(self):
-        assert roles.reserved_hidden('GG-POP-A', ['GG-CORRESPONDANTS-PORTAIL'])
-        assert not roles.reserved_hidden('GG-USER-PORTAIL', ['GG-ROLE-A'])
-        assert not roles.reserved_hidden('GG-POP-A', ['GG-ROLE-A'])
+        assert roles.reserved_hidden('example-pop-a', ['example-correspondants-portail'])
+        assert not roles.reserved_hidden('example-user-portail', ['example-role-a'])
+        assert not roles.reserved_hidden('example-pop-a', ['example-role-a'])
 
     def test_keycloak_network_error_is_unavailable(self):
         import requests
         with patch('routes.keycloak.get_keycloak_service_token', return_value='t'), \
              patch('roles.http_requests.get', side_effect=requests.ConnectionError()):
-            for call in (lambda: roles.resolve_user('x'), lambda: roles.group_exists('GG-X'),
-                         lambda: roles.group_member_logins('GG-X')):
+            for call in (lambda: roles.resolve_user('x'), lambda: roles.group_exists('example-x'),
+                         lambda: roles.group_member_logins('example-x')):
                 with pytest.raises(roles.KeycloakUnavailable):
                     call()
 
@@ -1063,11 +1063,11 @@ def test_publication_migration_gives_user_group():
     conn.cursor.return_value = cur
     with patch('db.get_all_db_sources', return_value=[{'name': 'local', 'db_info': {'h': 1}}]), \
          patch('db.get_db_connection', return_value=conn):
-        db.migrate_publication_groups('GG-USER-PORTAIL')
+        db.migrate_publication_groups('example-user-portail')
     (sql, params), = cur.sql
     assert sql.startswith('INSERT INTO guacamole_connection_attribute')
     assert 'NOT EXISTS' in sql and 'ON CONFLICT' in sql
-    assert params == ('portail-groups', '["GG-USER-PORTAIL"]', 'portail-label', 'portail-groups')
+    assert params == ('portail-groups', '["example-user-portail"]', 'portail-label', 'portail-groups')
     conn.commit.assert_called_once()
 
 

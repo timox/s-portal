@@ -13,7 +13,7 @@ est du ressort de l'agent api-builder. Aucune implémentation ici.
   Le front ne tranche pas, n'agrège pas, ne corrèle pas : il **rend** ce que l'API renvoie.
 - **Rafraîchissement = POLLING** (intervalle réglable, ex. 5–15 s). **PAS de SSE** dans
   `/api/agent` (API-METHODE §5 / D3). Un suivi live éventuel = canal dédié hors namespace.
-- **Admin-gated** : gate oauth2-proxy + groupe `GG-ADMIN-PORTAIL` au niveau HAProxy.
+- **Admin-gated** : gate oauth2-proxy + groupe `example-admin-portail` au niveau HAProxy.
 - **Secrets (S9)** : aucun indicateur n'expose `Env`/secret. Les métriques à secret
   (PostgreSQL, Keycloak) passent par **api-v2** (détient le secret), jamais par l'agent.
 - **Enveloppe S3** sur le natif : `{schemaVersion, generatedAt, source, data}`.

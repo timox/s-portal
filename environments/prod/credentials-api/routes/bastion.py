@@ -204,7 +204,7 @@ def _cible_autorisee(demandee, autorises=None):
     l'inventaire a defaut.
 
     Le portail porte DESORMAIS plusieurs applications de ce type (l'intranet,
-    Webfor v2...) : chacune apporte son adresse. Sans controle, l'endpoint
+    App3...) : chacune apporte son adresse. Sans controle, l'endpoint
     deviendrait un ouvre-tout — n'importe qui demanderait n'importe quelle
     adresse et la ferait charger par un conteneur de notre reseau.
 

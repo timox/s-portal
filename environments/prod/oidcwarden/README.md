@@ -61,7 +61,7 @@ Fixés dans le compose (pas de variable) : `SSO_ENABLED=true`, `SSO_SCOPES="emai
 ## Accès et groupes
 
 Le coffre est **derrière le portail** : HAProxy exige une session oauth2-proxy et
-l'appartenance à `GG-USER-VAULTWARDEN`, `GG-ADMIN-VAULTWARDEN` ou `GG-ADMIN-PORTAIL`
+l'appartenance à `example-user-vaultwarden`, `example-admin-vaultwarden` ou `example-admin-portail`
 (`sportal_access_matrix.vaultwarden`, `enforced: true`), puis OIDCWarden fait son propre
 OIDC (client Keycloak `vaultwarden`, PKCE S256, callback
 `/identity/connect/oidc-signin`). Détail et séquence :

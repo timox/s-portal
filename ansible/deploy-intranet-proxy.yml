@@ -21,9 +21,9 @@
 # =============================================================================
 
 # Les flags viennent de l'INVENTAIRE (sportal_deploy_intranet_proxy,
-# sportal_deploy_pharmsap) — plus d'override en vars de play : il forçait
+# sportal_deploy_app1) — plus d'override en vars de play : il forçait
 # intranet à true même désactivé dans l'inventaire.
-- name: Deploy proxysites (intranet / pharmsap)
+- name: Deploy proxysites (intranet / app1)
   hosts: sportal
   become: true
   gather_facts: false

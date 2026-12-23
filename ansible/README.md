@@ -230,7 +230,7 @@ cf. `CLAUDE.md` § « portal-api absorbé »).
 | `sportal_openbao` | [README](roles/sportal_openbao/README.md) | Coffre secrets/PKI, VM dédiée `.84` |
 | `sportal_privacyidea` | [README](roles/sportal_privacyidea/README.md) | Serveur de seconds facteurs (TOTP via RADIUS), co-localisé OpenBao `.84` |
 | `sportal_freeradius` | [README](roles/sportal_freeradius/README.md) | FreeRADIUS + plugin privacyIDEA, `.84` |
-| `sportal_intranet_proxy` | [README](roles/sportal_intranet_proxy/README.md) | Proxysites OpenResty (intranet **désactivé**, PharmSap et CRPlus actifs) |
+| `sportal_intranet_proxy` | [README](roles/sportal_intranet_proxy/README.md) | Proxysites OpenResty (intranet, App1 et App2, désactivés par défaut) |
 
 **Infrastructure et exploitation :**
 

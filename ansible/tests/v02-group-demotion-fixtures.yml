@@ -8,14 +8,14 @@
 # Objectif du test V02 (AUDIT-P0-INITIAL-2026-09.md) : mesurer la fenêtre
 # réelle entre le retrait d'un utilisateur d'un groupe applicatif et la
 # perte effective d'accès, pour une app "enforced: true" côté HAProxy
-# (sportal_access_matrix). Cible choisie : Guacamole / GG-USER-GUACAMOLE —
+# (sportal_access_matrix). Cible choisie : Guacamole / example-user-guacamole —
 # seule groupe non-admin, gate HAProxy réelle (403 par requête sur
 # guacamole_authorized), pas de capacité destructive propre (une session
 # Guacamole exige en plus une connexion provisionnée côté PostgreSQL
 # Guacamole, absente pour ce compte).
 #
 # fixtures_membership contrôle l'appartenance : 'present' (par défaut) ajoute
-# le compte à GG-USER-GUACAMOLE ; 'demoted' le retire SANS supprimer le
+# le compte à example-user-guacamole ; 'demoted' le retire SANS supprimer le
 # compte (étape 2 du test, pendant qu'une session navigateur reste ouverte) ;
 # fixtures_state=absent supprime le compte entièrement (nettoyage final).
 #
@@ -72,7 +72,7 @@
         first_name: Test
         last_name: GroupDemote
         credentials: "{{ [{'type': 'password', 'value': fixtures_password, 'temporary': false}] if fixtures_state == 'present' else omit }}"
-        groups: "{{ [{'name': 'GG-USER-GUACAMOLE', 'state': ('present' if fixtures_membership == 'present' else 'absent')}] if fixtures_state == 'present' else omit }}"
+        groups: "{{ [{'name': 'example-user-guacamole', 'state': ('present' if fixtures_membership == 'present' else 'absent')}] if fixtures_state == 'present' else omit }}"
         state: "{{ fixtures_state }}"
       no_log: true
 
@@ -81,4 +81,4 @@
         msg: >-
           {{ 'Cree' if fixtures_state == 'present' else 'Supprime' }} :
           {{ fixtures_username }},
-          groupe GG-USER-GUACAMOLE = {{ fixtures_membership if fixtures_state == 'present' else 'sans objet (compte supprime)' }}.
+          groupe example-user-guacamole = {{ fixtures_membership if fixtures_state == 'present' else 'sans objet (compte supprime)' }}.

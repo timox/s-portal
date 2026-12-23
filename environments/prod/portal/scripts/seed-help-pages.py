@@ -29,7 +29,7 @@ SEED_FILE = next((p for p in _possible_paths if p.exists()), _possible_paths[0])
 HEADERS = {
     "Content-Type": "application/json",
     "X-Forwarded-User": "admin@example.com",  # Override with actual admin user
-    "X-Forwarded-Groups": "GG-ADMIN-PORTAIL",  # Required for admin access
+    "X-Forwarded-Groups": "example-admin-portail",  # Required for admin access
 }
 
 

@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# AppRole 'dns-reader' : lecture seule de secret/apps/altinea-dns, consommée par
+# AppRole 'dns-reader' : lecture seule de secret/apps/dns-provider, consommée par
 # la capability `dns` de l'agent (conteneur agent, qui ne monte que /data).
 #
 # Jeton privilégié : variable d'environnement BAO_TOKEN du contrôleur, jamais
@@ -48,7 +48,7 @@
 - name: Check that the provider key exists in OpenBao (server_name only, never the key)
   ansible.builtin.command:
     argv: [docker, exec, -e, "BAO_ADDR={{ _openbao_dns_addr }}", -e, BAO_SKIP_VERIFY=true, -e, BAO_TOKEN,
-           "{{ _openbao_dns_container }}", bao, kv, get, -field=server_name, secret/apps/altinea-dns]
+           "{{ _openbao_dns_container }}", bao, kv, get, -field=server_name, secret/apps/dns-provider]
   environment:
     BAO_TOKEN: "{{ lookup('env', 'BAO_TOKEN') }}"
   no_log: true

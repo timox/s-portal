@@ -61,11 +61,11 @@ def _content_key(view_id):
 def _presentation_key(view_id, groupe):
     """Clé de l'AFFICHAGE d'une vue POUR UNE AUDIENCE.
     L'audience est un groupe — y compris les trois niveaux, qui sont eux-mêmes des
-    groupes (GG-ADMIN-PORTAIL, GG-CORRESPONDANTS-PORTAIL, GG-USER-PORTAIL). Une
+    groupes (example-admin-portail, example-correspondants-portail, example-user-portail). Une
     seule notion, donc, et pas deux mécanismes paralleles.
     Pourquoi par groupe : un document unique et global obligeait a reserver
     l'ecriture aux admins — un correspondant qui masquait une tuile la masquait
-    pour tout le monde, casernes comprises dont il ne s'occupe pas. Rattache au
+    pour tout le monde, sites compris dont il ne s'occupe pas. Rattache au
     groupe, l'affichage devient delegable.
     Corollaire assume : quelqu'un qui appartient a trois groupes a TROIS VUES, on
     ne fusionne pas. Il n'y a donc aucun conflit a arbitrer entre deux libelles."""

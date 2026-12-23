@@ -416,11 +416,11 @@ keycloak_clients:
   # docs/04-modules/keycloak/KEYCLOAK-FI-PROCONNECT.md.
   #
   # PROCONNECT_DOMAIN a deux valeurs distinctes (integration/production,
-  # reseau Internet — EXAMPLE n'est pas sur le RIE) : les deux redirect_uris
+  # reseau Internet, hors RIE) : les deux redirect_uris
   # sont declarees ensemble, un seul client pour les deux environnements.
   #
-  # STATUT au 24/09/2026 : formulaire FI (demarches-simplifiees.fr,
-  # demande-creation-fi-fca) PAS ENCORE SOUMIS. Ce client peut etre cree
+  # PREALABLE : deposer le formulaire FI (demarches-simplifiees.fr,
+  # demande-creation-fi-fca). Ce client peut etre cree
   # des maintenant (les redirect_uris sont deja connues), mais ProConnect
   # n'appellera reellement ce realm qu'apres validation du formulaire
   # (~5 jours ouvres) et verification du DNS TXT

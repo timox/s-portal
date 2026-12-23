@@ -161,7 +161,7 @@ sequenceDiagram
 ## 4. Navigateur confiné en libre-service — `POST /api/applications/bastion/self-launch`
 
 Le libre-service est actif dans l'inventaire (`sportal_bastion_selfservice_enabled: true`,
-`main.yml:472`). Les tuiles `category: bastion` du catalogue (Intranet, Webfor2, QlikSense,
+`main.yml:472`). Les tuiles `category: bastion` du catalogue (Intranet, App3, App4,
 applications internes — `main.yml:1518-1534`) portent l'URL cible ; le clic appelle `self-launch`
 (`AppsHome.jsx:129`), pas `launch` (réservé aux affectations posées par un administrateur).
 

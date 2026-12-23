@@ -1,5 +1,5 @@
 {
-  "_comment": "Jeu de données RÉALISTE et DÉJÀ ANONYMISÉ pour caler le graphisme de PolicyEngine + RequestInspector. Calé sur le CONTRAT RÉEL que ces deux écrans consomment : window.PORTAL.{arch, objects, policies, simUsers} (clés et schémas vérifiés dans PolicyEngine.jsx / RequestInspector.jsx / data.js). Vraie structure + vrai volume de la prod, valeurs scrubbées par nous (domaines -> example.com, IPs -> 10.0.0.x, identités -> génériques). Claude Design ne généralise rien, ne nettoie rien, n'invente rien : il remplace le contenu de data.js par CECI. Vocabulaire de groupes GG-* conservé (vocabulaire ACL réel, non identifiant). NB : la matrice groupe->service et la liste des groupes ne sont PAS ici car ces deux écrans ne les lisent pas via window.PORTAL — elles arriveront par l'API (/api/config, /api/policy/manifest).",
+  "_comment": "Jeu de données RÉALISTE et DÉJÀ ANONYMISÉ pour caler le graphisme de PolicyEngine + RequestInspector. Calé sur le CONTRAT RÉEL que ces deux écrans consomment : window.PORTAL.{arch, objects, policies, simUsers} (clés et schémas vérifiés dans PolicyEngine.jsx / RequestInspector.jsx / data.js). Vraie structure + vrai volume de la prod, valeurs scrubbées par nous (domaines -> example.com, IPs -> 10.0.0.x, identités -> génériques). Claude Design ne généralise rien, ne nettoie rien, n'invente rien : il remplace le contenu de data.js par CECI. Vocabulaire de groupes example-* conservé (vocabulaire ACL réel, non identifiant). NB : la matrice groupe->service et la liste des groupes ne sont PAS ici car ces deux écrans ne les lisent pas via window.PORTAL — elles arriveront par l'API (/api/config, /api/policy/manifest).",
 
   "arch": {
     "nodes": [
@@ -27,8 +27,8 @@
     ],
     "services": [
       { "id": "portal",   "name": "Portail web",        "host": "portail.example.com",                "enforce": "oauth2-proxy auth-request",  "authz": "Authentifié",                        "backend": "bk_portal_web",  "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
-      { "id": "guac",     "name": "Guacamole",          "host": "guacamole.example.com",              "enforce": "auth-request + deny groupe", "authz": "GG-*-GUACAMOLE / GG-ADMIN-PORTAIL",  "authzGroups": ["GG-USER-GUACAMOLE", "GG-ADMIN-GUACAMOLE", "GG-ADMIN-PORTAIL"], "backend": "bk_guacamole",   "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
-      { "id": "vault",    "name": "Vaultwarden",        "host": "vault.example.com",                  "enforce": "auth-request + deny groupe", "authz": "GG-*-VAULTWARDEN / GG-ADMIN-PORTAIL","authzGroups": ["GG-USER-VAULTWARDEN", "GG-ADMIN-VAULTWARDEN", "GG-ADMIN-PORTAIL"], "backend": "bk_vaultwarden", "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "guac",     "name": "Guacamole",          "host": "guacamole.example.com",              "enforce": "auth-request + deny groupe", "authz": "example-*-GUACAMOLE / example-admin-portail",  "authzGroups": ["example-user-guacamole", "example-admin-guacamole", "example-admin-portail"], "backend": "bk_guacamole",   "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
+      { "id": "vault",    "name": "Vaultwarden",        "host": "vault.example.com",                  "enforce": "auth-request + deny groupe", "authz": "example-*-VAULTWARDEN / example-admin-portail","authzGroups": ["example-user-vaultwarden", "example-admin-vaultwarden", "example-admin-portail"], "backend": "bk_vaultwarden", "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
       { "id": "linshare", "name": "LinShare",           "host": "linshare.example.com",               "enforce": "OIDC natif (bypass)",        "authz": "Géré par l'app",                     "backend": "bk_linshare",    "dns": "externe", "status": "actif", "bypass": true,  "viaKemp": true },
       { "id": "pingvin",  "name": "Pingvin",            "host": "pingvin.example.com",                "enforce": "OIDC natif (bypass)",        "authz": "Géré par l'app",                     "backend": "bk_pingvin",     "dns": "externe", "status": "actif", "bypass": true,  "viaKemp": true },
       { "id": "tailnet",  "name": "Tailnet (Headscale)","host": "tailnet.example.com",                "enforce": "auth-request /admin",        "authz": "Authentifié",                        "backend": "bk_headscale",   "dns": "externe", "status": "actif", "bypass": false, "viaKemp": true },
@@ -52,9 +52,9 @@
   ],
 
   "simUsers": [
-    { "id": "admin1", "name": "alice.martin", "email": "alice.martin@example.com", "groups": ["GG-ADMIN-PORTAIL", "GG-USER-VAULTWARDEN"], "authed": true },
-    { "id": "user1",  "name": "bob.durand",   "email": "bob.durand@example.com",   "groups": ["GG-USER-PORTAIL"],                          "authed": true },
-    { "id": "guac1",  "name": "carol.lopez",  "email": "carol.lopez@example.com",  "groups": ["GG-USER-GUACAMOLE"],                        "authed": true },
+    { "id": "admin1", "name": "alice.martin", "email": "alice.martin@example.com", "groups": ["example-admin-portail", "example-user-vaultwarden"], "authed": true },
+    { "id": "user1",  "name": "bob.durand",   "email": "bob.durand@example.com",   "groups": ["example-user-portail"],                          "authed": true },
+    { "id": "guac1",  "name": "carol.lopez",  "email": "carol.lopez@example.com",  "groups": ["example-user-guacamole"],                        "authed": true },
     { "id": "anon",   "name": "Anonyme",      "email": "—",                        "groups": [],                                           "authed": false }
   ],
 

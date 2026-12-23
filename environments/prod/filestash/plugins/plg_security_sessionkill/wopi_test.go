@@ -45,7 +45,7 @@ func wopiID(path string) string {
 // grantFor émet le jeton dédié qu'aurait reçu Euro-Office pour le document des tests.
 func grantFor(t *testing.T, session string) string {
 	t.Helper()
-	tok, err := mintGrant(session, wopiID("/SSIR/budget 2027.xlsx"))
+	tok, err := mintGrant(session, wopiID("/Service/budget 2027.xlsx"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func grantFor(t *testing.T, session string) string {
 
 func wopiCall(t *testing.T, method, suffix, accessToken, body string) (rec *httptest.ResponseRecorder, reached bool, saved string) {
 	t.Helper()
-	u := WithBase("/api/wopi/files/") + wopiID("/SSIR/budget 2027.xlsx") + suffix
+	u := WithBase("/api/wopi/files/") + wopiID("/Service/budget 2027.xlsx") + suffix
 	if accessToken != "" {
 		u += "?access_token=" + url.QueryEscape(accessToken)
 	}
@@ -171,7 +171,7 @@ func TestGuardLeavesOtherRoutesUntouched(t *testing.T) {
 }
 
 func TestWopiPathDecodesFilestashID(t *testing.T) {
-	if got := wopiPath(wopiID("/SSIR/a b.docx")); got != "/SSIR/a b.docx" {
+	if got := wopiPath(wopiID("/Service/a b.docx")); got != "/Service/a b.docx" {
 		t.Fatalf("wopiPath = %q", got)
 	}
 	if got := wopiPath("sans-separateur"); got != "" {
@@ -189,7 +189,7 @@ func iframeRouter(withWopiSrc bool) *mux.Router {
 	r.HandleFunc(WithBase("/api/wopi/iframe"), func(res http.ResponseWriter, req *http.Request) {
 		action := "https://office.example.com/hosting/wopi/word/edit?lang=fr"
 		if withWopiSrc {
-			action += "&WOPISrc=" + url.QueryEscape("http://10.0.0.9:8334"+WithBase("/api/wopi/files/")+wopiID("/SSIR/budget 2027.xlsx"))
+			action += "&WOPISrc=" + url.QueryEscape("http://10.0.0.9:8334"+WithBase("/api/wopi/files/")+wopiID("/Service/budget 2027.xlsx"))
 		}
 		res.Write([]byte(`<form id="wopi_form" method="POST" target="wopi_frame" action="` + action + `">` +
 			`<input type="hidden" name="access_token" value="` + token.From(req) + `" /></form>`))
@@ -214,7 +214,7 @@ func TestWopiIframeReplacesSessionWithDocumentToken(t *testing.T) {
 	if m == nil || m[1] == "" {
 		t.Fatalf("jeton absent de la page : %s", body)
 	}
-	g, ok := lookupGrant(m[1], wopiID("/SSIR/budget 2027.xlsx"))
+	g, ok := lookupGrant(m[1], wopiID("/Service/budget 2027.xlsx"))
 	if !ok || g.session != c.Value {
 		t.Fatalf("jeton non lie au document ou a la session : ok=%v", ok)
 	}
@@ -246,7 +246,7 @@ func TestWopiRefusesRawSessionAsAccessToken(t *testing.T) {
 func TestWopiGrantIsBoundToItsDocument(t *testing.T) {
 	setup()
 	tok := cookieFor(t, "EXAMPLE\\jdupont", time.Now()).Value
-	other, err := mintGrant(tok, wopiID("/SSIR/autre.docx"))
+	other, err := mintGrant(tok, wopiID("/Service/autre.docx"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestWopiHandlerReceivesSessionServerSide(t *testing.T) {
 	r.HandleFunc(WithBase("/api/wopi/files/{path64}"), func(res http.ResponseWriter, req *http.Request) {
 		got = req.URL.Query().Get("access_token")
 	}).Methods("GET")
-	u := WithBase("/api/wopi/files/") + wopiID("/SSIR/budget 2027.xlsx") + "?access_token=" + url.QueryEscape(grant)
+	u := WithBase("/api/wopi/files/") + wopiID("/Service/budget 2027.xlsx") + "?access_token=" + url.QueryEscape(grant)
 	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", u, nil))
 	if got != tok {
 		t.Fatalf("access_token vu par le handler = %q", got)

@@ -65,7 +65,7 @@ components:
       name: X-Forwarded-User
       description: 'Identité injectée par oauth2-proxy via HAProxy (auth-request Lua) : X-Forwarded-User
         / X-Forwarded-Preferred-Username / X-Forwarded-Email + X-Forwarded-Groups (CSV). Les routes admin
-        exigent un groupe de ADMIN_GROUPS (GG-ADMIN-PORTAIL seul — pas d''imbrication de groupes, cf auth.py).
+        exigent un groupe de ADMIN_GROUPS (example-admin-portail seul — pas d''imbrication de groupes, cf auth.py).
 
         '
     intranetProxySecret:
@@ -104,8 +104,8 @@ components:
       required: [id, name, online]
       properties:
         id: { type: string, example: '12' }
-        name: { type: string, example: poste-dsi }
-        hostname: { type: string, example: poste-dsi.example.com }
+        name: { type: string, example: poste-admin }
+        hostname: { type: string, example: poste-admin.example.com }
         ip: { type: string, example: 100.64.0.12 }
         ipv6: { type: string, example: 'fd7a:115c:a1e0::12' }
         user: { type: string, example: utilisateur1 }
@@ -135,7 +135,7 @@ components:
           description: Identifiant de projection "<nodeId>:<prefixe>" — n'existe pas cote Headscale.
         prefix: { type: string, example: 10.0.0.0/24 }
         nodeId: { type: string, example: '12', description: Noeud qui porte la route (cible des ecritures). }
-        nodeName: { type: string, example: poste-dsi }
+        nodeName: { type: string, example: poste-admin }
         user: { type: string, example: utilisateur1 }
         advertised:
           type: boolean
@@ -174,7 +174,7 @@ components:
         pack_source: { type: string, example: local }
         pack_name: { type: string, example: PACK-OFFICE }
         subject_type: { type: string, enum: [user, group] }
-        subject_id: { type: string, example: GG-INFRA }
+        subject_id: { type: string, example: example-infra }
         mode: { type: string, enum: [mandatory, optional] }
         created_by: { type: string, nullable: true }
         created_at: { type: string, format: date-time, nullable: true }
@@ -432,7 +432,7 @@ components:
           description: Derive de la config de l'app.
       example:
         username: jdupont
-        connection: PC-DSI
+        connection: PC-ADMIN
         protocol: rdp
         source: local
         remote_host: 192.0.2.10
@@ -589,7 +589,7 @@ components:
             - vaultwarden
           tunnels:
           - username: jdupont
-            connection: PC-DSI
+            connection: PC-ADMIN
             protocol: rdp
             source: local
             remote_host: 192.0.2.10
@@ -1091,7 +1091,7 @@ paths:
               required: [subject_type, subject_id]
               properties:
                 subject_type: { type: string, enum: [user, group] }
-                subject_id: { type: string, example: GG-INFRA }
+                subject_id: { type: string, example: example-infra }
                 mode: { type: string, enum: [mandatory, optional], default: optional }
       responses:
         '201':
@@ -1949,7 +1949,7 @@ paths:
       - oauth2ProxyHeaders: []
       responses:
         '200':
-          description: 'Sans le groupe GG-USER-GUACAMOLE : refus DOUX (200) access_denied:true / reason:no_guacamole_user_group
+          description: 'Sans le groupe example-user-guacamole : refus DOUX (200) access_denied:true / reason:no_guacamole_user_group
             + connections vide. errors[] = sources DB partiellement injoignables.
 
             '
@@ -2027,7 +2027,7 @@ paths:
                           type: string
                   access_denied:
                     type: boolean
-                    description: true si pas GG-USER-GUACAMOLE
+                    description: true si pas example-user-guacamole
                   reason:
                     type: string
                   errors:
@@ -3829,7 +3829,7 @@ paths:
                       removed:
                         type: integer
         '403':
-          description: Réservé admin (GG-ADMIN-PORTAIL).
+          description: Réservé admin (example-admin-portail).
           content:
             application/json:
               schema:
@@ -4260,7 +4260,7 @@ paths:
         en lecture seule dans credentials-api, HAPROXY_CFG_PATH — plus de docker exec) et le parse en matrice
         de contrôle d''accès : hosts (host_<name>), bypass OIDC natif (is_oidc_native), groupes autorisés
         (<name>_authorized), règles deny 403, backends/servers, règles d''auth/redirect et de rate limiting,
-        plus une synthèse et l''horodatage parsedAt (ISO 8601 ms). Admin requis (groupe GG-ADMIN-PORTAIL,
+        plus une synthèse et l''horodatage parsedAt (ISO 8601 ms). Admin requis (groupe example-admin-portail,
         sinon 403 « Acces refuse - groupe admin requis »).
 
         '
@@ -4275,7 +4275,7 @@ paths:
         '200':
           description: Matrice ACL ({rows,summary,cfg,routes,backends,auth_rules,rate_rules,parsedAt}).
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -4295,7 +4295,7 @@ paths:
       summary: Lister les machines du tailnet (admin)
       description: '[ex portal-api, servi par credentials-api] Renvoie les noeuds Headscale (id, name,
         hostname, IPv4/IPv6, user, online, lastSeen, routes approuvées/disponibles). Admin requis (groupe
-        GG-ADMIN-PORTAIL, sinon 403 « Acces refuse - groupe admin requis » — gate commun à toute la famille
+        example-admin-portail, sinon 403 « Acces refuse - groupe admin requis » — gate commun à toute la famille
         headscale/*). Renvoie 503 si HEADSCALE_API_URL ou HEADSCALE_API_KEY est absent (idem toute la famille).
 
         '
@@ -4317,7 +4317,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/HeadscaleNode' }
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -4700,7 +4700,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/HeadscaleRoute' }
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -4747,7 +4747,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/HeadscaleUser' }
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -4978,7 +4978,7 @@ paths:
       description: '[ex portal-api, servi par credentials-api] Descripteur dérivé des variables d''environnement
         (store = .env rendu par Ansible depuis l''inventaire). Ancré sur les flags DEPLOY_<APP> puis enrichi
         par convention <APP>_<PROP> (hostname, url, backendHost/Port, oidcClientId, version). Secrets JAMAIS
-        exposés (deny SECRET/PASSWORD/TOKEN et suffixes *_KEY/*_PASS). Admin requis (groupe GG-ADMIN-PORTAIL,
+        exposés (deny SECRET/PASSWORD/TOKEN et suffixes *_KEY/*_PASS). Admin requis (groupe example-admin-portail,
         sinon 403 « Acces refuse - groupe admin requis »).
 
         '
@@ -4991,7 +4991,7 @@ paths:
         '200':
           description: Descripteur ({generatedFrom,domain,keycloakIssuer,apps}).
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -5422,7 +5422,7 @@ paths:
         les conteneurs de la VM qui héberge l''application, tels que rapportés par l''agent de cette VM
         — aucune commande n''est lancée. api-v2 agrège la flotte (GET /api/vms) ; le satellite porte le
         nom de son service, sinon l''application est cherchée sur le cœur (CORE_AGENT_NAME). Une VM injoignable
-        n''est pas une VM vide : erreur explicite ({error,code}), pas de repli. Admin requis (groupe GG-ADMIN-PORTAIL,
+        n''est pas une VM vide : erreur explicite ({error,code}), pas de repli. Admin requis (groupe example-admin-portail,
         sinon 403 « Acces refuse - groupe admin requis »).
 
         '
@@ -5463,7 +5463,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Accès refusé — groupe GG-ADMIN-PORTAIL requis (message « Acces refuse - groupe admin
+          description: Accès refusé — groupe example-admin-portail requis (message « Acces refuse - groupe admin
             requis »).
           content:
             application/json:
@@ -6578,7 +6578,7 @@ paths:
                     - vaultwarden
                   tunnels:
                   - username: jdupont
-                    connection: PC-DSI
+                    connection: PC-ADMIN
                     protocol: rdp
                     source: local
                     remote_host: 192.0.2.10
@@ -7561,7 +7561,7 @@ paths:
       - Credential
       operationId: listNamedCredentials
       summary: Liste les credentials nommés (admin)
-      description: Vue « Identifiants nommés » (comptes réutilisables). Admin (GG-ADMIN-PORTAIL)
+      description: Vue « Identifiants nommés » (comptes réutilisables). Admin (example-admin-portail)
         requis.
       x-alimentation:
         source: sportal_credential_account actifs, labels nommés (ni 'AD principal', ni 'connection-*'/'imported-*')
@@ -8417,7 +8417,7 @@ paths:
                   - vaultwarden
                 tunnels:
                 - username: jdupont
-                  connection: PC-DSI
+                  connection: PC-ADMIN
                   protocol: rdp
                   source: local
                   remote_host: 192.0.2.10

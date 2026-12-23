@@ -635,7 +635,7 @@ def generate_json_auth_token(payload_dict, secret_key_hex):
 
 def _hostname_netbios(hostname):
     """Nom NetBIOS (1er label) d'un hostname, ou None si IP/vide.
-    Ex: 'wp-adm-dsi.example.lan' -> 'wp-adm-dsi' ; '10.10.1.5' -> None."""
+    Ex: 'pc-admin-01.example.lan' -> 'pc-admin-01' ; '10.10.1.5' -> None."""
     if not hostname:
         return None
     nb = hostname.strip().split(':')[0].split('.')[0]

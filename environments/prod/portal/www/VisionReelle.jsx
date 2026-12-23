@@ -190,7 +190,7 @@ function VisionReelle({ manifest }) {
   const { chip, card, titre, aide } = vrStyles;
   const portal = (manifest.accessMatrix || {}).portal || {};
   const audiences = (portal.admin_groups || []).concat(portal.user_groups || []);
-  const [groups, setGroups] = React.useState(audiences.indexOf('GG-USER-PORTAIL') !== -1 ? ['GG-USER-PORTAIL'] : audiences.slice(0, 1));
+  const [groups, setGroups] = React.useState(audiences.indexOf('example-user-portail') !== -1 ? ['example-user-portail'] : audiences.slice(0, 1));
   const [data, setData] = React.useState(null);
   const [err, setErr] = React.useState(null);
   const [onlyIssues, setOnlyIssues] = React.useState(false);
@@ -228,7 +228,7 @@ function VisionReelle({ manifest }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
           {audiences.map(a => <button key={a} type="button" style={chip(groups.indexOf(a) !== -1)} onClick={() => toggle(a)}>{a}</button>)}
         </div>
-        <window.GroupPicker value={groups} onChange={setGroups} emptyText="Aucun groupe choisi." placeholder="Ajouter un autre groupe (ex. GG-USER-GUACAMOLE)…" />
+        <window.GroupPicker value={groups} onChange={setGroups} emptyText="Aucun groupe choisi." placeholder="Ajouter un autre groupe (ex. example-user-guacamole)…" />
       </div>
 
       {err && <div style={{ marginBottom: 18 }}><Banner tone="danger" title="Vision réelle indisponible">GET /api/policy/effective n'a pas répondu ({String(err)}).</Banner></div>}

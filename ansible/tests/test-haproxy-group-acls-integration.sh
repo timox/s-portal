@@ -30,8 +30,8 @@ defaults
   timeout server 1s
 frontend test
   bind 127.0.0.1:${port}
-  acl demo_authorized req.hdr(X-Auth-Request-Groups) -m reg (^|,)[[:space:]]*GG\\-ADMIN\\-PORTAIL[[:space:]]*(,|$)
-  acl demo_authorized req.hdr(X-Auth-Request-Groups) -m reg (^|,)[[:space:]]*GG\\.APP\\+ADMIN[[:space:]]*(,|$)
+  acl demo_authorized req.hdr(X-Auth-Request-Groups) -m reg (^|,)[[:space:]]*example\\-admin\\-portail[[:space:]]*(,|$)
+  acl demo_authorized req.hdr(X-Auth-Request-Groups) -m reg (^|,)[[:space:]]*example\\.app\\+admin[[:space:]]*(,|$)
   http-request return status 200 if demo_authorized
   http-request return status 403
 EOF
@@ -56,11 +56,11 @@ assert_status() {
   fi
 }
 
-assert_status 'GG-ADMIN-PORTAIL' 200
-assert_status 'GG-USER, GG-ADMIN-PORTAIL ,GG-X' 200
-assert_status 'GG.APP+ADMIN' 200
-assert_status 'GG-ADMIN-PORTAIL-LECTURE' 403
-assert_status 'AUTRE-GG-ADMIN-PORTAIL' 403
-assert_status 'GGxAPPADMIN' 403
+assert_status 'example-admin-portail' 200
+assert_status 'example-user, example-admin-portail ,example-x' 200
+assert_status 'example.app+admin' 200
+assert_status 'example-admin-portail-lecture' 403
+assert_status 'AUTRE-example-admin-portail' 403
+assert_status 'examplexappadmin' 403
 
 echo "ACL de groupes HAProxy : tests d'intégration réussis"

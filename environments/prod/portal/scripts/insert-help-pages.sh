@@ -63,7 +63,7 @@ for view_id, pages in seed_data.items():
                 "curl", "-s", "-X", "POST",
                 "-H", "Content-Type: application/json",
                 "-H", f"X-Forwarded-User: {ADMIN_USER}",
-                "-H", "X-Forwarded-Groups: GG-ADMIN-PORTAIL",
+                "-H", "X-Forwarded-Groups: example-admin-portail",
                 "-d", json.dumps(payload),
                 url
             ], capture_output=True, text=True, timeout=5)

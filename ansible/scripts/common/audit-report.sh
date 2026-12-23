@@ -526,9 +526,9 @@ $(echo -e "$CERTS_TABLE")
 
 | Groupe | Role | Acces |
 |--------|------|-------|
-| ${ADMIN_GROUP:-GG-ADMIN-PORTAIL} | Super admins | Tous les services |
-| ${USER_GROUP:-GG-USER-PORTAIL} | Utilisateurs portail | Services metier |
-| GG-ADMIN-[APP] / GG-USER-[APP] | Par application | Cf matrice GROUPES-ACL.md |
+| ${ADMIN_GROUP:-example-admin-portail} | Super admins | Tous les services |
+| ${USER_GROUP:-example-user-portail} | Utilisateurs portail | Services metier |
+| example-admin-[app] / example-user-[app] | Par application | Cf matrice GROUPES-ACL.md |
 
 ---
 
@@ -822,9 +822,9 @@ $(echo -e "$CERTS_TABLE")
 
 | Groupe | Role | Services accessibles |
 |--------|------|---------------------|
-| ${ADMIN_GROUP:-GG-ADMIN-PORTAIL} | Super admins | Tous les services |
-| ${USER_GROUP:-GG-USER-PORTAIL} | Utilisateurs portail | Services metier |
-| GG-ADMIN-[APP] / GG-USER-[APP] | Par application | Cf matrice GROUPES-ACL.md |
+| ${ADMIN_GROUP:-example-admin-portail} | Super admins | Tous les services |
+| ${USER_GROUP:-example-user-portail} | Utilisateurs portail | Services metier |
+| example-admin-[app] / example-user-[app] | Par application | Cf matrice GROUPES-ACL.md |
 
 ### 5.4 Chiffrement
 

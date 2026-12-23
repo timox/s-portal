@@ -9,8 +9,8 @@ from functools import wraps
 from flask import request, jsonify
 
 # SEUL groupe d'admin du portail — pas d'imbrication de groupes (choix assume :
-# "un nid a emmerdes"). Un membre de GG-ADMIN-GUACAMOLE qui n'est PAS dans
-# GG-ADMIN-PORTAIL n'a donc PAS l'admin portail. Match a plat sur X-Forwarded-Groups.
+# "un nid a emmerdes"). Un membre de example-admin-guacamole qui n'est PAS dans
+# example-admin-portail n'a donc PAS l'admin portail. Match a plat sur X-Forwarded-Groups.
 #
 # La valeur vient de l'INVENTAIRE (PORTAL_ADMIN_GROUP). Elle etait ecrite en dur
 # ici : changer le groupe dans l'inventaire n'aurait rien change au controle, et
