@@ -15,10 +15,8 @@ et l'inventaire.
 > [`sportal_bastion`](../sportal_bastion/README.md)). Le profil `intranet`
 > n'est donc pas activé et `remove_orphans: true` retire le conteneur s'il existait.
 >
-> Les deux autres proxysites, App1 et App2 (`sportal_deploy_app1`,
-> `sportal_deploy_app2`, `false` par défaut), sont documentés côté HAProxy dans
-> `environments/prod/docs/04-modules/haproxy/PROXYSITES.md`. Ce README ne
-> décrit que ce que le rôle en fait.
+> Pour publier App1 ou App2, consulter le
+> [guide de configuration](../../../docs/CONFIGURATION.md).
 
 ## Ce que fait le rôle
 

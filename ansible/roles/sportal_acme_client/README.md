@@ -61,5 +61,3 @@ certificat **comme fichier** garde l'ancien contenu après `docker restart` : re
 cd ansible && ansible-playbook deploy-acme-client.yml --limit <hôte> --check --diff
 cd ansible && ansible-playbook deploy-acme-client.yml --limit <hôte>
 ```
-
-Guide détaillé : `environments/prod/docs/04-modules/openbao/ACME-CLIENTS-INTERNES.md`.

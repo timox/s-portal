@@ -1,11 +1,10 @@
 # sportal_agent
 
 Déploie l'agent unifié (`environments/prod/agent/agent.py`) — capteur et
-actionneur d'état par nœud, jamais une autorité (cf. `CLAUDE.md`, section
-Architecture). Sur le cœur, déploie aussi `api-v2`, l'agrégateur de flotte.
+actionneur d'état par nœud, jamais une autorité. Sur le cœur, déploie aussi `api-v2`, l'agrégateur de flotte.
 
-Un seul fichier de code, une seule image, déployée telle quelle sur les 7
-nœuds (cœur + 6 satellites) — `network_mode: host` sur les satellites,
+Le cœur et les satellites utilisent la même image. Sur les satellites,
+l’agent utilise `network_mode: host`. Sur le cœur, il utilise le
 réseau `sportal-net` + port publié en loopback sur le cœur. Ce que peut
 faire un agent (`capabilities`) est donc identique partout ; ce qu'il PEUT
 déclencher ici et maintenant (`checks`) dépend uniquement des variables
@@ -13,9 +12,7 @@ d'environnement posées par le déploiement de CE nœud (`APP_PROXY`,
 `BASTION_SCRIPT`...). Deux agents qui affichent des `checks` différents ne
 font pas tourner deux codes différents.
 
-`sportal_host_agent` (rôle voisin, service systemd) copie le **même**
-`agent.py` — mécanisme de déploiement alternatif, pas une variante de code.
-Écrit mais non câblé dans un playbook à ce jour.
+Voir [deploy-host-agents.yml](../../deploy-host-agents.yml) pour le déploiement sur les satellites.
 
 ## Endpoints ajoutés le 19/09/2026
 
@@ -59,6 +56,7 @@ VM qui héberge l'app) :
 ```yaml
 # privacyIDEA : aucun préfixe dans ses propres routes
 sportal_host_agent_app_proxy: "privacyidea=http://127.0.0.1:8083"
+---
 # Etherpad : API sous /api/1/... -> préfixe explicite dans la déclaration
 sportal_host_agent_app_proxy: "etherpad=http://127.0.0.1:9001/api"
 ```

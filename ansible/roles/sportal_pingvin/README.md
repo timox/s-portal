@@ -1,14 +1,8 @@
 # sportal_pingvin
 
 Déploie **pingvin-share-x** (fork actif de `stonith404/pingvin-share`, l'original
-étant archivé depuis juin 2025) sur la VM satellite LinShare (10.0.1.87), avec
+étant archivé depuis juin 2025) sur le groupe `sportal_pingvin`, avec
 un **ClamAV dédié**.
-
-> **Statut mis à jour le 23/08/2026 : ce n'est plus une évaluation.** Pingvin est
-> le service de partage de fichiers **en activité** depuis la désactivation de
-> LinShare le 19/08/2026, décidée en sa faveur. LinShare reste réactivable.
-> Limites d'exploitation et point ouvert sur la sauvegarde :
-> `docs/04-modules/pingvin/README.md`.
 
 ## Caractéristiques
 

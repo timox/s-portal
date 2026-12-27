@@ -9,7 +9,9 @@ Déploie le certificat TLS wildcard et la clé privée dans `/data/certs` sur l'
 | `file` (défaut) | Chemin controller (`sportal_tls_cert_src_path`) ou PEM inline (`sportal_tls_cert_content`) — cred AWX aujourd'hui | Tout hôte non migré, et **toujours** le groupe `sportal_openbao` (son propre listener TLS ne peut pas dépendre du KV qu'il sert — dépendance circulaire) |
 | `openbao` | Lecture KV v2 OpenBao (`sportal_openbao_certs_kv_path`, défaut `certs/wildcard`) via l'AppRole `ansible` (`ansible-read`, déjà utilisé par `dot_env.j2:138`) | Hôtes basculés une fois le KV peuplé par `environments/prod/openbao/renew-letsencrypt.sh` (émission Let's Encrypt via `lego --dns manual`) |
 
-La bascule `file` → `openbao` se fait **hôte par hôte / groupe par groupe**, jamais globalement d'un coup — même discipline que la migration `secrets.yml` → OpenBao (principe 7 du CLAUDE.md). Voir `environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md`.
+Avant de passer de `file` à `openbao`, vérifier que le certificat et sa clé
+sont disponibles dans le coffre. Basculer un hôte ou groupe à la fois via
+l’[inventaire](../../inventory/README.md).
 
 ## Variables principales
 

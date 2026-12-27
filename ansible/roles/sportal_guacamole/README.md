@@ -51,7 +51,7 @@ Variables transverses dans
 | `guacamole-auth-jdbc-postgresql` | Backend PostgreSQL (inclus) |
 | `guacamole-json` | Auth via JSON signé (credentials-api) |
 | `guacamole-filetransfer` | Transfert de fichiers sécurisé (sas scanné) → [`../sportal_guacamole_filetransfer_ext/README.md`](../sportal_guacamole_filetransfer_ext/README.md) |
-| `guacamole-linshare` | Transfert fichiers vers LinShare — **désactivée** (JAR retiré d'`extension-priority`, remplacée par filetransfer) → [`../sportal_guacamole_linshare_ext/README.md`](../sportal_guacamole_linshare_ext/README.md) |
+| `guacamole-linshare` | Transfert fichiers vers LinShare — **désactivée** (JAR retiré d'`extension-priority`, remplacée par filetransfer) |
 | `guacamole-logout-redirect` | Redirige le logout vers le portail → [`../sportal_guacamole_logout_redirect_ext/`](../sportal_guacamole_logout_redirect_ext/) |
 
 Ordre fixé dans `templates/guacamole.properties.j2` :
@@ -65,9 +65,7 @@ Tous les scripts sont sous `environments/prod/guacamole/scripts/` et présents
 sur la VM Guacamole via la synchronisation du projet par `sportal_config`.
 Seul `purge-recordings.sh` a un cron géré par Ansible (`tasks/purge.yml`, cf.
 « Enregistrement des sessions »). **Aucun rôle ne pose de cron pour
-`purge-drive.sh`** (`grep -rn purge-drive ansible/roles ansible/*.yml` : ce README
-seulement) — contraire à la règle de correction de `CLAUDE.md` ; à ajouter au rôle
-ou à retirer de l'exploitation. Scripts présents non décrits ici : `purge-recordings.sh`,
+`purge-drive.sh`**. Scripts présents non décrits ici : `purge-recordings.sh`,
 `scan-airlock.sh`.
 
 ### `manage-connections.sh` — gestion des connexions via PostgreSQL
@@ -155,11 +153,12 @@ après un changement dans Keycloak.
 ./sync-guacamole-admins.sh
 ```
 
-### Initialisation manuelle de la DB
+### Initialisation de la base
 
-Si la DB PostgreSQL Guacamole est vide après un premier démarrage
-(scripts d'init non rejoués), voir
-[`../../../environments/prod/docs/04-modules/guacamole/GUACAMOLE-DB-INIT.md`](../../../environments/prod/docs/04-modules/guacamole/GUACAMOLE-DB-INIT.md).
+Si la base PostgreSQL de Guacamole est vide après le premier démarrage,
+examiner les journaux de `guacamole-postgres` et le volume du service
+`guacamole-db` dans le [fichier Compose](../../../environments/prod/guacamole/docker-compose.yml)
+avant toute intervention sur les données.
 
 ---
 
@@ -255,10 +254,7 @@ n'est pas automatisée et reste à enrichir.
 
 Le cron de purge des enregistrements existe (`tasks/purge.yml`, rétention
 `sportal_guacamole_recording_retention_days`). L'activation ciblée par
-groupe d'utilisateurs sensibles n'est pas implémentée. Le cadre de sécurité du
-bastion est décrit dans `docs/05-securite/` (`STRATEGIE-MFA-WEBAUTHN-VS-RADIUS.md`,
-`MECANISMES-SECURITE.md`) — la section « Bastion d'administration » de `CLAUDE.md`
-citée auparavant n'existe pas.
+groupe d'utilisateurs sensibles n'est pas implémentée.
 
 ---
 

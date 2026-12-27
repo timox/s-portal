@@ -1,10 +1,8 @@
 # sportal_freeradius
 
-Déploie **FreeRADIUS** + le plugin `privacyidea_radius` (`rlm_perl`) sur
-`10.0.1.84` (colocalisé avec privacyIDEA). C'est le point RADIUS que
-joignent NPS (passerelle RDS) et le Kemp ESP — protocoles sans navigateur,
-là où Keycloak ne va pas. Conception :
-[`docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md`](../../../environments/prod/docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md).
+Déploie **FreeRADIUS** et le plugin `privacyidea_radius` (`rlm_perl`) sur
+l’hôte de [privacyIDEA](../sportal_privacyidea/README.md). Les clients RADIUS
+déclarés dans l’inventaire peuvent ainsi valider un second facteur.
 
 **Idempotent : oui.** **Atomique : oui** (un seul service, pas d'étape
 d'initialisation séparée comme `pi-init` chez privacyIDEA).

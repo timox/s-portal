@@ -1,22 +1,15 @@
 # sportal_privacyidea
 
-Déploie **privacyIDEA**, le serveur de seconds facteurs, sur `10.0.1.84`
-(co-localisé avec OpenBao). **Il porte tous les seconds facteurs du portail**
-(décisions de septembre 2026) : TOTP, push, WebAuthn/FIDO2, passkeys.
+Déploie **privacyIDEA** sur le groupe `sportal_privacyidea` pour valider des
+seconds facteurs. Keycloak reste le fournisseur d’identité.
 
-| Canal | Intégration | État |
-|---|---|---|
-| Navigateur (portail, applications OIDC, reset de mot de passe) | `privacyidea/keycloak-provider`, SPI installée sur le serveur Keycloak (hors de ce dépôt) | Installé ; jetons TOTP déjà obtenables via Keycloak |
-| Hors web (passerelle RDS via NPS, VPN, Kemp ESP) | FreeRADIUS + module privacyIDEA (rôle `sportal_freeradius`) | En production |
-| Ouverture de session Windows | Credential Provider privacyIDEA | À déployer |
+| Canal | Intégration |
+|---|---|
+| Applications OIDC | Fournisseur `privacyidea/keycloak-provider` à configurer sur le serveur Keycloak externe |
+| Passerelles RDS ou VPN compatibles RADIUS | [FreeRADIUS](../sportal_freeradius/README.md) et son module privacyIDEA |
+| Ouverture de session Windows | Credential Provider privacyIDEA à installer séparément |
 
-**Keycloak reste l'IdP.** privacyIDEA ne dit jamais qui vous êtes — il dit qu'un
-identifiant a présenté un facteur valide. **Un seul magasin de facteurs** : le
-WebAuthn natif de Keycloak n'est pas utilisé. Conception RADIUS :
-[`docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md`](../../../environments/prod/docs/05-securite/MFA-RADIUS-NPS-CONCEPTION.md).
-Décision : `docs/03-architecture/ARCHITECTURE-DECISIONS.md`, décision 3.
-
-## Le provider Keycloak : direction rétablie
+## Intégration à Keycloak
 
 ```
 Keycloak ──(plugin SPI, HTTPS)──▶ privacyIDEA ──▶ MariaDB
@@ -24,11 +17,8 @@ Keycloak ──(plugin SPI, HTTPS)──▶ privacyIDEA ──▶ MariaDB
 ```
 
 `privacyidea/keycloak-provider` (`.jar` dans `providers/` + `kc.sh build`)
-s'insère comme étape du Browser Flow. Cette direction avait été **abandonnée**
-(cf. `SPORTAL_TIMELINE.md`, § *Le RDS*) au motif qu'elle créait deux magasins de
-facteurs à côté du WebAuthn natif de Keycloak. Le problème est résolu en sens
-inverse : c'est le WebAuthn natif qui est écarté, privacyIDEA restant l'unique
-magasin. Source : [github.com/privacyidea/keycloak-provider](https://github.com/privacyidea/keycloak-provider).
+s'insère comme étape du Browser Flow. Vérifier la configuration des facteurs
+dans le realm utilisé. Source : [github.com/privacyidea/keycloak-provider](https://github.com/privacyidea/keycloak-provider).
 
 ## L'amont est épinglé sur une préversion
 
@@ -173,16 +163,10 @@ pour le déploiement du compte.
 **Ça ne remplace pas la vérification TOTP.** Le résolveur répond à « qui est
 cet utilisateur ? », jamais à « ce code est-il le bon ? » — le jeton et sa
 vérification restent entièrement dans privacyIDEA, y compris pour un
-utilisateur résolu depuis Keycloak. Détail complet dans
-`MFA-RADIUS-NPS-CONCEPTION.md`.
+utilisateur résolu depuis Keycloak.
 
-## Ce qui reste
+## Intégration RADIUS
 
-- **FreeRADIUS** (`sportal_freeradius`) : construit, déployé, `radtest` en
-  `Access-Accept` vérifié — voir ce rôle pour l'état du point RADIUS.
-- **NPS en relais RADIUS** : client déclaré côté FreeRADIUS
-  (`sportal_freeradius_clients`), procédure de configuration Windows
-  documentée dans `MFA-RADIUS-NPS-CONCEPTION.md`. **Mis à jour le 24/09/2026** :
-  NPS est déployé et actif (flux 71 de `MATRICE-FLUX.md`, confirmé le
-  20/09/2026) ; le PoC Kemp ESP + RADIUS + privacyIDEA est validé bout en bout
-  (commit `f773e95b`).
+Si NPS relaie les demandes RADIUS, le déclarer dans
+`sportal_freeradius_clients` et configurer le relais côté Windows.
+Vérifier sur votre site le traitement des demandes acceptées et refusées.
