@@ -408,15 +408,24 @@ function RemoteConnections(props) {
   const [folderConns, setFolderConns] = React.useState(null);  // null=non chargé, []=chargé vide
   const [folderSel, setFolderSel] = React.useState({});        // {connId -> bool}
   const [folderBusy, setFolderBusy] = React.useState(false);
-  const loadFolder = () => {
-    const login = folderLogin.trim(); if (!login) return;
-    setFolderConns(null); setFolderSel({});
-    window.PortalAPI.apiJson('/api/users/' + encodeURIComponent(login) + '/connections')
-      .then(d => setFolderConns(d.connections || []))
-      .catch(() => setFolderConns([]));
+  const folderRequest = React.useRef(0);
+  const [folderError, setFolderError] = React.useState(false);
+  const changeFolder = login => {
+    folderRequest.current++;
+    setFolderLogin(login); setFolderConns(null); setFolderSel({}); setFolderError(false);
   };
+  const readFolder = login => {
+    if (!login) return;
+    changeFolder(login);
+    const request = folderRequest.current;
+    window.PortalAPI.apiJson('/api/users/' + encodeURIComponent(login) + '/connections')
+      .then(d => { if (request === folderRequest.current) setFolderConns(d.connections || []); })
+      .catch(() => { if (request === folderRequest.current) setFolderError(true); });
+  };
+  const loadFolder = () => readFolder(folderLogin.trim());
   const deleteFolder = (all) => {
-    const login = folderLogin.trim(); if (!login) return;
+    const login = folderLogin.trim();
+    if (!login || !folderConns?.length || folderBusy) return;
     const ids = all ? null : Object.keys(folderSel).filter(k => folderSel[k]).map(Number);
     if (!all && (!ids || !ids.length)) { alert('Sélectionnez des connexions ou choisissez « Vider le dossier ».'); return; }
     const n = all ? (folderConns || []).length : ids.length;
@@ -440,10 +449,8 @@ function RemoteConnections(props) {
     if (mgmtTab !== 'nettoyage' || admin) return;
     const me = (data.connUser || (data.user && data.user.name) || '').trim();
     if (!me) return;
-    setFolderLogin(me); setFolderConns(null); setFolderSel({});
-    window.PortalAPI.apiJson('/api/users/' + encodeURIComponent(me) + '/connections')
-      .then(d => setFolderConns(d.connections || []))
-      .catch(() => setFolderConns([]));
+    readFolder(me);
+    return () => { folderRequest.current++; };
   }, [mgmtTab]);
 
   // Synchro RDWeb per-user RETIREE : l'utilisateur ne synchronise plus des RemoteApp
@@ -768,11 +775,12 @@ function RemoteConnections(props) {
             </div>
             {admin && (
               <div style={{ display: 'flex', gap: 8, marginBottom: 14, maxWidth: 440 }}>
-                <Input mono placeholder="login (ex. jdupont)" value={folderLogin} onChange={e => setFolderLogin(e.target.value)} />
-                <Button variant="secondary" onClick={loadFolder}>Charger</Button>
+                <Input mono placeholder="login (ex. jdupont)" value={folderLogin} disabled={folderBusy} onChange={e => changeFolder(e.target.value)} />
+                <Button variant="secondary" disabled={folderBusy} onClick={loadFolder}>Charger</Button>
               </div>
             )}
-            {folderConns === null && <div style={{ color: 'var(--text-faint)', fontSize: 13 }}>{admin ? 'Saisissez un login et cliquez « Charger ».' : 'Chargement…'}</div>}
+            {folderError && <div role="alert">Lecture du dossier impossible.</div>}
+            {!folderError && folderConns === null && <div style={{ color: 'var(--text-faint)', fontSize: 13 }}>{admin ? 'Saisissez un login et cliquez « Charger ».' : 'Chargement…'}</div>}
             {folderConns !== null && folderConns.length === 0 && <div style={{ color: 'var(--text-faint)', fontSize: 13 }}>Aucune connexion dans ce dossier.</div>}
             {folderConns !== null && folderConns.length > 0 && (
               <div>
@@ -1018,12 +1026,13 @@ function RemoteConnections(props) {
               <div style={{ flex: 1 }}>
                 <Field label="Utilisateur" hint="Login Guacamole (= nom du dossier dédié).">
                   <Input mono placeholder="ex. jdupont" value={folderLogin}
-                    onChange={e => setFolderLogin(e.target.value)}
+                    disabled={folderBusy} onChange={e => changeFolder(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') loadFolder(); }} />
                 </Field>
               </div>
-              <Button variant="secondary" icon={<I n="search" />} onClick={loadFolder}>Charger</Button>
+              <Button variant="secondary" icon={<I n="search" />} disabled={folderBusy} onClick={loadFolder}>Charger</Button>
             </div>
+            {folderError && <div role="alert">Lecture du dossier impossible.</div>}
             {folderConns === null ? null : folderConns.length === 0 ? (
               <div style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>Aucune connexion dans ce dossier (ou dossier inexistant).</div>
             ) : (
