@@ -126,6 +126,15 @@ _ALLOWED_PROTOCOLS = ['http', 'https', 'mailto']
 # ---------------------------------------------------------------------------
 # Stockage générique (sportal_settings) — même pattern que app_links.
 # ---------------------------------------------------------------------------
+class ContentUnavailable(Exception):
+    """Une lecture impossible ne doit jamais être traitée comme un réglage vide."""
+
+
+@content_bp.app_errorhandler(ContentUnavailable)
+def content_unavailable(_error):
+    return jsonify({'error': 'Lecture des réglages indisponible', 'code': 'db_unavailable'}), 503
+
+
 def _load(key, default):
     conn = None
     try:
@@ -137,6 +146,7 @@ def _load(key, default):
             return json.loads(row['value'])
     except Exception:
         logger.warning("content: lecture %s impossible", key, exc_info=True)
+        raise ContentUnavailable()
     finally:
         if conn:
             conn.close()
@@ -285,6 +295,8 @@ def get_presentation(view_id):
         return roles.out_of_scope()
     presentation = _presentation(_load(_presentation_key(view_id, groupe), {}))
     presentation['group'] = groupe
+    # Indication pour le formulaire. Le PUT vérifie aussi l’existence dans Keycloak.
+    presentation['canEdit'] = roles.has_capability('presentation.write') and roles.group_visible(groupe)
     return jsonify(presentation)
 @content_bp.route('/api/applications/portail/content/<view_id>/presentation', methods=['PUT'])
 @verify_user_header

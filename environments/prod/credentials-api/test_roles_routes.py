@@ -1141,3 +1141,68 @@ class TestRoleTabs:
         with patch.object(policy, 'get_db_connection', side_effect=RuntimeError('down')):
             r = client.get('/api/policy/role-tabs/role-a', headers=ROLE_A)
         assert r.status_code == 503 and r.get_json()['code'] == 'db_unavailable'
+
+
+def test_mixed_audience_read_only(client, store):
+    general = USER['X-Forwarded-Groups']
+    mixed = dict(ROLE_A)
+    mixed['X-Forwarded-Groups'] += ',' + general
+    url = URL_PRES + '?group=' + general
+    assert client.get(url, headers=mixed).get_json()['canEdit'] is False
+    assert client.put(url, headers=mixed, json={'hidden': ['x']}).status_code == 403
+    assert client.get(url, headers=CORR).get_json()['canEdit'] is True
+    assert not store
+
+
+def test_audience_catalogue_is_admin_only(client, manifest):
+    population = POP_A['X-Forwarded-Groups'].split(',')[0]
+    url = '/api/catalogue?group=' + population
+    with patch('routes.app_links._published_connections', return_value=[]), \
+         patch('routes.links.load_free_links', return_value=[]):
+        assert client.get(url, headers=ROLE_A).status_code == 403
+        assert client.get('/api/catalogue?group=unknown', headers=ADMIN).status_code == 400
+        assert 'popapp' in {a['id'] for a in client.get(url, headers=ADMIN).get_json()['links']}
+        assert 'popapp' not in {a['id'] for a in client.get('/api/catalogue', headers=ADMIN).get_json()['links']}
+
+
+def test_directory_pages_are_filtered_before_slicing(client):
+    group = USER['X-Forwarded-Groups']
+    users = [{'username': 'demo%03d' % i} for i in range(1, 621)]
+
+    def directory(url, params, **kwargs):
+        if url.endswith('/groups'):
+            return FakeResponse([{'id': 'g', 'name': group}])
+        first = params['first']
+        return FakeResponse(users[first:first + params['max']])
+
+    url = '/api/groups/' + group + '/members'
+    with patch('routes.keycloak.get_keycloak_service_token', return_value='token'), \
+         patch('routes.keycloak.http_requests.get', side_effect=directory):
+        last = client.get(url + '?page=13', headers=ADMIN).get_json()
+        assert len(last['members']) == 20 and last['hasMore'] is False
+        assert last['members'][-1]['username'] == 'demo620'
+        filtered = client.get(url + '?page=1&q=DEMO620', headers=ADMIN).get_json()
+        assert len(filtered['members']) == 1 and not filtered['hasMore']
+        assert client.get(url + '?page=0', headers=ADMIN).status_code == 400
+        with patch.object(roles, 'login_visible_predicate', return_value=lambda login: login > 'demo120'):
+            hits = client.get('/api/users?q=demo', headers=CORR).get_json()['users']
+            assert len(hits) == 30 and hits[0]['username'] == 'demo121'
+            page = client.get(url + '?page=1', headers=CORR).get_json()
+            assert page['hasMore'] and page['members'][0]['username'] == 'demo121'
+
+
+def test_member_read_failure_is_not_an_empty_group(client):
+    group = USER['X-Forwarded-Groups']
+    with patch('routes.keycloak.get_keycloak_service_token', return_value='token'), \
+         patch('routes.keycloak.http_requests.get', side_effect=[
+             FakeResponse([{'name': group, 'id': 'g'}]), FakeResponse([], 502)]):
+        assert client.get('/api/groups/' + group + '/members', headers=ADMIN).status_code == 503
+
+
+def test_presentation_database_failure_blocks_overwrite(client):
+    url = URL_PRES + '?group=' + USER['X-Forwarded-Groups']
+    with patch('routes.content.get_db_connection', side_effect=RuntimeError()), \
+         patch('routes.content._save') as save:
+        assert client.get(url, headers=ADMIN).status_code == 503
+        assert client.put(url, headers=ADMIN, json={'hidden': []}).status_code == 503
+        save.assert_not_called()

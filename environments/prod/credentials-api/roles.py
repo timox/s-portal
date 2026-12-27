@@ -165,6 +165,28 @@ def _kc_get(url, hdr, params=None):
         raise KeycloakUnavailable() from exc
 
 
+def iter_keycloak_users(url, headers, *, brief, search=None, page_size=500):
+    """Pagination Keycloak commune aux périmètres, recherches et listes de membres."""
+    params = {'briefRepresentation': 'true' if brief else 'false',
+              'first': 0, 'max': page_size}
+    if search is not None:
+        params['search'] = search
+    while True:
+        response = _kc_get(url, headers, params=params.copy())
+        if not response.ok:
+            raise KeycloakUnavailable()
+        try:
+            batch = response.json()
+        except ValueError as exc:
+            raise KeycloakUnavailable() from exc
+        if not isinstance(batch, list):
+            raise KeycloakUnavailable()
+        yield from batch
+        if len(batch) < page_size:
+            return
+        params['first'] += len(batch)
+
+
 def resolve_user(login):
     """Utilisateur Keycloak et ses groupes, premier realm où il existe.
 
@@ -241,17 +263,9 @@ def group_member_logins(name):
         group = next((x for x in g.json() if x.get('name') == name), None)
         if not group:
             continue
-        first, page = 0, 500
-        while True:
-            m = _kc_get(f"{KEYCLOAK_URL}/admin/realms/{realm}/groups/{group['id']}/members", hdr,
-                        params={'briefRepresentation': 'true', 'first': first, 'max': page})
-            if not m.ok:
-                raise KeycloakUnavailable()
-            batch = m.json()
-            logins.update((u.get('username') or '').lower() for u in batch if u.get('username'))
-            if len(batch) < page:
-                break
-            first += page
+        url = f"{KEYCLOAK_URL}/admin/realms/{realm}/groups/{group['id']}/members"
+        logins.update(u['username'].lower() for u in iter_keycloak_users(url, hdr, brief=True)
+                      if u.get('username'))
     _members_cache[name] = (now, logins)
     return logins
 

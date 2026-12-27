@@ -1,8 +1,7 @@
 /* Correspondants — niveau 1, entre les administrateurs et les utilisateurs.
 
-   L'admin PRÉPARE les connexions ; le correspondant les PUBLIE auprès des groupes
-   dont il s'occupe, et voit qui est connecté. Il agit sur des utilisateurs, jamais
-   sur l'infrastructure.
+   Les publications sont gérées par les administrateurs dans Configuration > Liens.
+   Les correspondants interviennent selon leurs capacités et leur périmètre.
 
    Données RÉELLES, aucun repli :
      GET /api/sessions   (sessions du portail + sessions distantes en cours)
@@ -178,52 +177,78 @@ function Correspondants(props) {
   const [gqActif, setGqActif] = React.useState(null);   // nom du groupe affiche
   const [gqMembers, setGqMembers] = React.useState(null); // {exists, members} | null
   const [gqBusy, setGqBusy] = React.useState(false);
-  const voirGroupe = (nom) => {
+  const [filter, setFilter] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [searchError, setSearchError] = React.useState(null);
+  const groupRequest = React.useRef(0);
+  const userRequest = React.useRef(0);
+  const diagnostic = React.useRef(null);
+  const voirGroupe = (nom, number = 1, query = '') => {
     const n = (nom || gqName).trim();
     if (!n) return;
+    const seq = ++groupRequest.current;
+    setPage(number); setFilter(query);
     setGqActif(n); setGqName(n); setGqBusy(true); setGqMembers(null);
-    window.PortalAPI.apiJson('/api/groups/' + encodeURIComponent(n) + '/members')
-      .then(d => setGqMembers(d))
-      .catch(status => setGqMembers({
-        exists: false, members: [],
-        err: status === 404 ? null : status === 403 ? 'Hors périmètre.' : 'Recherche impossible (' + status + ').',
-      }))
-      .then(() => setGqBusy(false));
+    const url = '/api/groups/' + encodeURIComponent(n) + '/members?page=' + number + '&q=' + encodeURIComponent(query);
+    window.PortalAPI.apiJson(url)
+      .then(d => { if (seq === groupRequest.current) setGqMembers({ ...d, query }); })
+      .catch(status => {
+        if (seq !== groupRequest.current) return;
+        setGqMembers({
+          exists: false, members: [],
+          err: status === 404 ? null : status === 403 ? 'Hors périmètre.' : 'Recherche impossible (' + status + ').',
+        });
+      })
+      .finally(() => { if (seq === groupRequest.current) setGqBusy(false); });
   };
 
   React.useEffect(() => {
     const q = pq.trim();
-    if (q.length < 2 || (pUser && pUser.username === q)) { setPSugg([]); return; }
-    let vivant = true;
-    window.PortalAPI.apiJson('/api/users?q=' + encodeURIComponent(q))
-      .then(b => { if (vivant) setPSugg((b && b.users) || []); })
-      .catch(() => { if (vivant) setPSugg([]); });
-    return () => { vivant = false; };
+    if (q.length < 2 || pUser) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      window.PortalAPI.apiJson('/api/users?q=' + encodeURIComponent(q))
+        .then(b => {
+          if (!current) return;
+          setPSugg(b.users);
+          if (!b.users.length) setSearchError('Aucun compte visible pour cette recherche.');
+        })
+        .catch(() => { if (current) setSearchError('Annuaire indisponible. Réessayez.'); });
+    }, 200);
+    return () => { current = false; clearTimeout(timer); };
   }, [pq, pUser]);
 
   const EVT_CONNEXION = { login: 'Connexion', logout_completed: 'Déconnexion' };
   const dateFr = (iso) => iso ? new Date(iso).toLocaleString('fr-FR') : '—';
   const choisirUser = (u) => {
+    if (pBusy || pSyncBusy) return;
+    const seq = ++userRequest.current;
+    setSearchError(null);
     setPUser(u); setPq(u.username); setPSugg([]); setPStatus(null); setPShare(null); setPSyncErr(null); setPLogins(null); setPCred(null); setPHist(null);
-    const lu = (setter, msg) => ({ ok, status, body }) => setter(ok ? body : { err: R.errorText(body, status, msg) });
-    const injoignable = setter => () => setter({ err: 'Service injoignable.' });
+    const lu = (setter, msg) => ({ ok, status, body }) => seq === userRequest.current && setter(ok ? body : { err: R.errorText(body, status, msg) });
+    const injoignable = setter => () => seq === userRequest.current && setter({ err: 'Service injoignable.' });
     window.PortalAPI.api('/api/users/' + encodeURIComponent(u.username) + '/credentials/default')
       .then(R.read).then(lu(setPCred, 'Identifiant illisible.')).catch(injoignable(setPCred));
     window.PortalAPI.api('/api/applications/guacamole-web/history?user=' + encodeURIComponent(u.username))
       .then(R.read).then(lu(setPHist, 'Historique illisible.')).catch(injoignable(setPHist));
-    window.PortalAPI.api('/api/logs?category=session&limit=500&username=' + encodeURIComponent(u.username))
-      .then(R.read)
-      .then(({ ok, status, body }) => {
-        if (!ok) { setPLogins({ err: status === 403 ? 'Journal du portail non accessible à ce rôle.' : R.errorText(body, status, 'Journal illisible.') }); return; }
-        const ev = ((body && body.data && body.data.entries) || [])
-          .filter(e => EVT_CONNEXION[e.event]).slice(0, 5);
-        setPLogins({ entries: ev });
-      })
-      .catch(() => setPLogins({ err: 'Service injoignable.' }));
+    if (!R.can(data, 'logs.read')) {
+      setPLogins({ err: 'Journal du portail non accessible à ce rôle.' });
+    } else {
+      window.PortalAPI.api('/api/logs?category=session&limit=500&username=' + encodeURIComponent(u.username))
+        .then(R.read)
+        .then(({ ok, status, body }) => {
+          if (seq !== userRequest.current) return;
+          if (!ok) { setPLogins({ err: status === 403 ? 'Journal du portail non accessible à ce rôle.' : R.errorText(body, status, 'Journal illisible.') }); return; }
+          const ev = ((body && body.data && body.data.entries) || [])
+            .filter(e => EVT_CONNEXION[e.event]).slice(0, 5);
+          setPLogins({ entries: ev });
+        })
+        .catch(injoignable(setPLogins));
+    }
     window.PortalAPI.api('/api/users/' + encodeURIComponent(u.username) + '/groups')
       .then(R.read)
-      .then(({ ok, status, body }) => setPStatus(ok ? body : { err: R.errorText(body, status, 'Contrôle impossible.') }))
-      .catch(() => setPStatus({ err: 'Service injoignable.' }));
+      .then(({ ok, status, body }) => seq === userRequest.current && setPStatus(ok ? body : { err: R.errorText(body, status, 'Contrôle impossible.') }))
+      .catch(() => seq === userRequest.current && setPStatus({ err: 'Service injoignable.' }));
   };
   // Groupe qui donne accès au portail : déduit par le serveur (accès « portal »
   // de la matrice, calculé sur les groupes de l'utilisateur) — aucun nom de
@@ -285,7 +310,11 @@ function Correspondants(props) {
           <Card>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
               <span style={{ fontSize: 14, fontWeight: 600 }}>Utilisateur</span>
-              <Input value={pq} onChange={e => { setPq(e.target.value); setPUser(null); setPStatus(null); setPShare(null); }} placeholder="Rechercher par nom ou login (2 caractères min.)…" />
+              <Input disabled={pBusy || pSyncBusy} value={pq} onChange={e => {
+                userRequest.current++;
+                setPq(e.target.value); setPUser(null); setPStatus(null); setPShare(null);
+                setPSugg([]); setSearchError(null);
+              }} placeholder="Rechercher par nom ou login (2 caractères min.)…" />
               {/* Liste de suggestions : surfaces/bordures via les tokens du DS
                   (tokens/colors.css). Ne PAS inventer de token (--surface-raised,
                   --surface, --border n'existent pas) : le navigateur tombe alors sur
@@ -305,6 +334,9 @@ function Correspondants(props) {
               )}
             </label>
 
+            <div ref={diagnostic} tabIndex={-1} role="status" style={{ fontSize: 13, marginTop: 10 }}>
+              {pUser ? 'Compte sélectionné · ' + pUser.username : searchError}
+            </div>
             {pUser && pStatus && pStatus.err && (
               <div style={{ marginTop: 16 }}><Banner tone="danger" title="Contrôle refusé">{pStatus.err}</Banner></div>
             )}
@@ -317,7 +349,7 @@ function Correspondants(props) {
                 {ligne(pStatus.exists ? grpValide : null, 'Groupe portail',
                        (pStatus.groups && pStatus.groups.length) ? pStatus.groups.join(', ') : 'Aucun groupe.')}
                 <div style={{ padding: '2px 0 10px 30px' }}>
-                  <Button variant="secondary" disabled={pSyncBusy} onClick={resynchroniser} icon={<I n="refresh-cw" />}>
+                  <Button variant="secondary" disabled={pSyncBusy || pBusy} onClick={resynchroniser} icon={<I n="refresh-cw" />}>
                     {pSyncBusy ? 'Synchronisation…' : 'Resynchroniser depuis l’annuaire'}
                   </Button>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
@@ -390,7 +422,7 @@ function Correspondants(props) {
                        pShare ? (pShare.ok ? 'Partage prêt.' : pShare.err) : 'Non vérifié.')}
 
                 <div style={{ marginTop: 16 }}>
-                  <Button variant="primary" disabled={!pStatus.exists || !grpValide || pBusy} onClick={verifierPartage} icon={<I n="folder-check" />}>
+                  <Button variant="primary" disabled={!pStatus.exists || !grpValide || pBusy || pSyncBusy || !R.can(data, 'drive.provision')} onClick={verifierPartage} icon={<I n="folder-check" />}>
                     {pBusy ? 'Vérification…' : 'Vérifier / créer le partage'}
                   </Button>
                 </div>
@@ -414,6 +446,15 @@ function Correspondants(props) {
               <Button variant="secondary" size="sm" icon={<I n="search" />} disabled={!gqName.trim() || gqBusy} onClick={() => voirGroupe()}>Voir</Button>
             </div>
 
+            {gqActif && (
+              <form style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}
+                    onSubmit={e => { e.preventDefault(); voirGroupe(gqActif, 1, filter); }}>
+                <Input aria-label="Filtrer les membres" value={filter} placeholder="Nom, identifiant ou service"
+                       onChange={e => setFilter(e.target.value)} />
+                <Button type="submit" variant="secondary" disabled={gqBusy}>Filtrer</Button>
+                <Button type="button" variant="secondary" disabled={gqBusy} onClick={() => voirGroupe(gqActif)}>Effacer</Button>
+              </form>
+            )}
             {gqBusy && <div style={{ marginTop: 12, color: 'var(--text-faint)', fontSize: 13 }}>Chargement…</div>}
             {!gqBusy && gqMembers && (
               gqMembers.err ? (
@@ -423,7 +464,14 @@ function Correspondants(props) {
               ) : (
                 <div style={{ marginTop: 12 }}>
                   <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>
-                    {gqMembers.members.length} membre{gqMembers.members.length > 1 ? 's' : ''} dans « {gqActif} ».
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                      <span role="status">« {gqActif} » · page {page} · {gqMembers.members.length} membre(s) sur cette page
+                        {gqMembers.query && ' · filtre « ' + gqMembers.query + ' »'}</span>
+                      <Button variant="secondary" size="sm" disabled={page === 1}
+                              onClick={() => voirGroupe(gqActif, page - 1, gqMembers.query)}>Précédent</Button>
+                      <Button variant="secondary" size="sm" disabled={!gqMembers.hasMore}
+                              onClick={() => voirGroupe(gqActif, page + 1, gqMembers.query)}>Suivant</Button>
+                    </div>
                   </div>
                   {gqMembers.members.length > 0 && (
                     <div style={{ overflowX: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 8 }}>
@@ -438,7 +486,11 @@ function Correspondants(props) {
                         <tbody>
                           {gqMembers.members.map(u => (
                             <tr key={u.username}>
-                              <td style={{ ...td, fontWeight: 600 }}>{u.username}</td>
+                              <td style={td}>
+                                <Button variant="secondary" size="sm" disabled={pBusy || pSyncBusy} onClick={() => {
+                                  choisirUser(u); diagnostic.current?.focus();
+                                }}>{u.username}</Button>
+                              </td>
                               <td style={td}>{u.givenName || '—'}</td>
                               <td style={td}>{u.sn || '—'}</td>
                               <td style={td}>{u.mail || '—'}</td>

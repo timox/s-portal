@@ -121,3 +121,35 @@ d'administration du portail.
 | Commentaires de l'inventaire | gardent l'historique daté des choix du site d'origine |
 | Blocs de services retirés (LinShare, Headscale, Sync-in, MSS, Oxidized) | encore présents dans certains gabarits, inactifs (drapeau à `false`) |
 | `environments/prod/.env.example` | référence historique ; le `.env` réel est rendu par `sportal_config` |
+
+## Vérifier une configuration déléguée
+
+Les capacités et les populations sont déclarées dans l’inventaire. Dans
+**Configuration → Groupes & apps**, l’administrateur choisit les onglets proposés
+à chaque rôle. La console indique les capacités manquantes. Les cases modifient
+la présentation de la console, sans attribuer de droits.
+
+| Parcours | Comportement à vérifier |
+|---|---|
+| Groupes & apps | Changer rapidement de rôle. Les cases et le dernier auteur restent ceux du rôle sélectionné. Une liste vide et un échec de lecture ont des messages distincts. |
+| Affichage | Une audience personnelle hors du périmètre d’écriture reste consultable. Refuser de quitter un brouillon conserve le texte. Rafraîchir relit la vue sélectionnée. |
+| Annonce générale | Changer de rôle émetteur pendant la lecture. Confirmer le destinataire avant diffusion. Les super-administrateurs voient les annonces actives de toutes les populations. |
+| Validation utilisateur | Rechercher par identifiant ou service dans le groupe. Sélectionner un login ouvre le diagnostic sans perdre le filtre. |
+| Guacamole → Nettoyage | Après modification du login, recharger le dossier avant toute suppression. |
+
+Le catalogue personnel reste celui de l’appelant. Pour les super-administrateurs,
+l’éditeur demande `GET /api/catalogue?group=…` pour une audience déclarée.
+Cette projection d’un seul groupe ne simule pas les droits cumulés d’une personne.
+Les correspondants conservent leur catalogue personnel. Le champ `canEdit` de la
+présentation indique la portée d’écriture. L’API revérifie le droit et l’existence
+du groupe lors de la sauvegarde.
+
+La liste des membres utilise `GET /api/groups/{name}/members?page=1&q=…`.
+Une page contient au plus 50 résultats visibles. `hasMore` indique si une suite
+existe. Le décalage se calcule après filtrage, sans exposer de total hors
+périmètre. Une page éloignée peut nécessiter plusieurs lectures Keycloak.
+Sans paramètre de page, la limite historique de 500 reste en vigueur.
+
+Mettre à jour l’API avant le portail. Une ancienne API ne fournit ni
+`canEdit` ni `hasMore`. Contrôler ensuite les profils administrateur,
+correspondant général et correspondant limité avec les groupes de l’instance.

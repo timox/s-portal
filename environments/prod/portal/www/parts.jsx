@@ -44,7 +44,7 @@ function RolePicker({ data, cap, value, onChange }) {
   }
   const choix = isAdmin ? R.issuingRoles(data, cap, true) : mine;
   return (
-    <label style={lbl}>{isAdmin ? 'Rôle émetteur (obligatoire) : la population de ce rôle est la seule concernée' : 'Rôle émetteur (obligatoire)'}
+    <label style={lbl}>{isAdmin ? 'Rôle émetteur (obligatoire)' : 'Rôle émetteur (obligatoire)'}
       <select value={value || ''} onChange={e => onChange(e.target.value)} style={champ}>
         <option value="">Choisir un rôle…</option>
         {choix.map(r => <option key={r.id} value={r.id}>{r.navSection || r.id}</option>)}
@@ -107,3 +107,15 @@ function GroupPicker({ value, onChange, emptyText, placeholder }) {
   );
 }
 window.GroupPicker = GroupPicker;
+
+
+// Même garde pour les changements de page, d’onglet et de cible.
+window.useDraftGuard = function useDraftGuard(ref, dirty, saving) {
+  const leave = React.useCallback(() => !saving && (!dirty ||
+    window.confirm('Quitter et abandonner les modifications en attente ?')), [dirty, saving]);
+  React.useEffect(() => {
+    if (ref) ref.current = leave;
+    return () => { if (ref && ref.current === leave) ref.current = null; };
+  }, [ref, leave]);
+  return leave;
+};

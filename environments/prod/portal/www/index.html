@@ -156,6 +156,8 @@ function Placeholder({ label }) {
 
 function App() {
   const [active, setActive] = React.useState('home');
+  const leaveGuard = React.useRef(null);
+  const canLeave = React.useCallback(() => !leaveGuard.current || leaveGuard.current(), []);
   // Sidebar mobile (<880px) : masquée par défaut, ouverte en overlay via le
   // bouton hamburger du PageHeader (window.__togglePortalSidebar). Sans effet
   // en desktop (la classe sidebar-open n'est exploitée que dans la media query).
@@ -363,12 +365,12 @@ const NAV = [
   return (
     <React.Fragment>
     <div className={'app-shell' + (sidebarOpen ? ' sidebar-open' : '')}>
-      <window.Sidebar active={active} onNavigate={(id) => { setActive(id); setSidebarOpen(false); }} user={data.user} nav={data.nav} inert={isMobile && !sidebarOpen} />
+      <window.Sidebar active={active} onNavigate={(id) => { if (canLeave()) setActive(id); setSidebarOpen(false); }} user={data.user} nav={data.nav} inert={isMobile && !sidebarOpen} />
       <div className="portal-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
       <div className="app-content">
         {window.AnnonceBanner ? <window.AnnonceBanner /> : null}
-        {window.CredentialAlert && active !== 'credentials' ? <window.CredentialAlert accounts={data.credentialAccounts} loaded={data.credentialAccountsLoaded} onUpdate={() => setActive('credentials')} /> : null}
-        {Screen ? <Screen data={data} tab={active} admin={active === 'guacamole' || active === 'bastion2' || active === 'acl' || active === 'transfer' || active === 'config' || active === 'api' || active === 'rdweb' || active === 'packs' || active === 'surveillance' || active === 'certs' || active === 'annonce' || active === 'antibot' || active === 'anomalies'} correspondant={active === 'corr_bastion'} /> : <Placeholder label={(data.nav.flatMap(s => s.items).find(i => i.id === active) || {}).label || 'Section indisponible'} />}
+        {window.CredentialAlert && active !== 'credentials' ? <window.CredentialAlert accounts={data.credentialAccounts} loaded={data.credentialAccountsLoaded} onUpdate={() => canLeave() && setActive('credentials')} /> : null}
+        {Screen ? <Screen leaveGuard={leaveGuard} canLeave={canLeave} data={data} tab={active} admin={active === 'guacamole' || active === 'bastion2' || active === 'acl' || active === 'transfer' || active === 'config' || active === 'api' || active === 'rdweb' || active === 'packs' || active === 'surveillance' || active === 'certs' || active === 'annonce' || active === 'antibot' || active === 'anomalies'} correspondant={active === 'corr_bastion'} /> : <Placeholder label={(data.nav.flatMap(s => s.items).find(i => i.id === active) || {}).label || 'Section indisponible'} />}
       </div>
     </div>
     {window.IdleWarning ? <window.IdleWarning /> : null}
