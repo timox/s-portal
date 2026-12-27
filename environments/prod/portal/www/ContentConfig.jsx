@@ -12,7 +12,7 @@ function ContentConfig(props) {
   // explicite — jamais « la mienne », qui cassait la sauvegarde et n'aidait pas
   // a savoir quelle vue on modifie.
   const [audience, setAudience] = React.useState('');
-  // Audiences éditables : viewAudiences de portail-ui/config, déjà filtrées par
+  // Audiences consultables : viewAudiences de portail-ui/config, déjà filtrées par
   // le serveur (celles de l'appelant et celles visibles de ses rôles, sans
   // hiérarchie). La restriction est aussi appliquée côté serveur à l'écriture —
   // ceci n'est que l'interface. Libellés : « Administrateurs », navSection d'un
@@ -78,17 +78,32 @@ function ContentConfig(props) {
   const [pres, setPres] = React.useState({ hidden: [], labels: {}, order: [], descriptions: {} });
   const [catalogue, setCatalogue] = React.useState([]);
   const [hSaving, setHSaving] = React.useState(false);
-  const loadHidden = React.useCallback(() => {
-    if (estAffichage && !audience) return;   // attendre l'audience explicite
-    window.PortalAPI.apiJson(`/api/applications/portail/content/${viewId}/presentation${_q}`)
-      .then(r => setPres({ hidden: r.hidden || [], labels: r.labels || {}, order: r.order || [], descriptions: r.descriptions || {} }))
-      .catch(() => setPres({ hidden: [], labels: {}, order: [], descriptions: {} }));
-  }, [viewId, audience]);
+  const [snapshot, setSnapshot] = React.useState(null);
+  const [failed, setFailed] = React.useState(false);
+  const ready = !!snapshot && snapshot.group === audience;
+  const dirty = ready && snapshot.value !== pres;
+  const leave = window.useDraftGuard(props.leaveGuard, dirty, hSaving);
+  const editable = ready && snapshot.canEdit;
+  const presentation = r => ({
+    hidden: r.hidden || [], labels: r.labels || {}, order: r.order || [], descriptions: r.descriptions || {},
+  });
+  const admin = _data.isAdmin;
   React.useEffect(() => {
-    window.PortalAPI.apiJson('/api/catalogue')
-      .then(r => setCatalogue(r.links || []))
-      .catch(() => setCatalogue([]));
-  }, []);
+    if (!estAffichage || !audience) return;
+    let current = true;
+    setSnapshot(null); setFailed(false); setNotice(null);
+    Promise.all([
+      window.PortalAPI.apiJson(`/api/applications/portail/content/${viewId}/presentation${_q}`),
+      window.PortalAPI.apiJson('/api/catalogue' + (admin ? _q : '')),
+    ]).then(([r, c]) => {
+      if (!current) return;
+      if (r.group !== audience || !Array.isArray(c.links)) throw new Error('Vue incohérente');
+      const value = presentation(r);
+      setPres(value); setCatalogue(c.links);
+      setSnapshot({ group: audience, canEdit: r.canEdit === true, value });
+    }).catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [estAffichage, viewId, audience, admin, props.refresh]);
   const toggleHidden = (id) => setPres(p => ({ ...p, hidden: p.hidden.indexOf(id) !== -1 ? p.hidden.filter(x => x !== id) : [...p.hidden, id] }));
   const setLabel = (id, v) => setPres(p => ({ ...p, labels: { ...p.labels, [id]: v } }));
   const setDescription = (id, v) => setPres(p => ({ ...p, descriptions: { ...p.descriptions, [id]: v } }));
@@ -103,12 +118,18 @@ function ContentConfig(props) {
     ordonne(sans);
   };
   const saveHidden = () => {
+    if (!editable || hSaving || !dirty) return;
     setHSaving(true); setNotice(null);
     window.PortalAPI.api(`/api/applications/portail/content/${viewId}/presentation${_q}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pres) })
       .then(r => r.json().then(b => ({ ok: r.ok, b })))
       .then(({ ok, b }) => {
         setHSaving(false);
-        if (ok) { setPres({ hidden: b.hidden || [], labels: b.labels || {}, order: b.order || [], descriptions: b.descriptions || {} }); setNotice({ tone: 'success', msg: 'Affichage enregistre.' }); if (window.__reloadPortal) window.__reloadPortal(); }
+        if (ok && b.group === audience) {
+          const value = presentation(b);
+          setPres(value); setSnapshot({ ...snapshot, value });
+          setNotice({ tone: 'success', msg: 'Affichage enregistré pour ' + libelleVue(audience) + '.' });
+          if (window.__reloadPortal) window.__reloadPortal();
+        }
         else setNotice({ tone: 'danger', msg: (b && b.error) || "Échec de l'enregistrement." });
       })
       .catch(() => { setHSaving(false); setNotice({ tone: 'danger', msg: "Échec de l'enregistrement." }); });
@@ -117,18 +138,25 @@ function ContentConfig(props) {
   // ---- Textes (par vue) ----
   const [texts, setTexts] = React.useState(null);     // map overrides (null = pas chargé)
   const [tSaving, setTSaving] = React.useState(false);
-  const loadTexts = React.useCallback(() => {
+  const [textsFailed, setTextsFailed] = React.useState(false);
+  React.useEffect(() => {
+    if (estAffichage) return;
+    let current = true;
+    setTexts(null); setTextsFailed(false);
     window.PortalAPI.apiJson(`/api/applications/portail/content/${viewId}/texts`)
-      .then(r => setTexts((r && r.texts) || {}))
-      .catch(() => setTexts({}));
-  }, [viewId]);
+      .then(r => { if (current) setTexts(r.texts || {}); })
+      .catch(() => { if (current) setTextsFailed(true); });
+    return () => { current = false; };
+  }, [viewId, estAffichage]);
   const setOne = (k, v) => setTexts(t => ({ ...(t || {}), [k]: v }));
   const saveTexts = () => {
     // On n'envoie que les overrides non vides (vide = retour au défaut).
     const clean = {};
     Object.keys(texts || {}).forEach(k => { const v = (texts[k] || '').trim(); if (v) clean[k] = texts[k]; });
+    const force = Object.keys(clean).length === 0;
+    if (force && !window.confirm('Effacer tous les textes personnalisés de cette vue ?')) return;
     setTSaving(true); setNotice(null);
-    window.PortalAPI.api(`/api/applications/portail/content/${viewId}/texts`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: clean, force: true }) })
+    window.PortalAPI.api(`/api/applications/portail/content/${viewId}/texts`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: clean, force }) })
       .then(r => r.json().then(b => ({ ok: r.ok, b })))
       .then(({ ok, b }) => {
         setTSaving(false);
@@ -139,19 +167,24 @@ function ContentConfig(props) {
   };
 
   // ---- Pages d'aide (par vue) ----
+  const pageRequest = React.useRef(0);
   const [pages, setPages] = React.useState(null);
   const [edit, setEdit] = React.useState(null);       // page en édition (objet) ou null
   const [isNew, setIsNew] = React.useState(false);
   const [pSaving, setPSaving] = React.useState(false);
   const loadPages = React.useCallback(() => {
+    const seq = ++pageRequest.current;
     window.PortalAPI.apiJson(`/api/applications/portail/content/${viewId}/help-pages`)
-      .then(r => setPages((r && r.pages) || []))
-      .catch(() => setPages([]));
+      .then(r => { if (seq === pageRequest.current) setPages(r.pages || []); })
+      .catch(() => {
+        if (seq === pageRequest.current) setNotice({ tone: 'danger', msg: 'Lecture des pages impossible.' });
+      });
   }, [viewId]);
   const newPage = () => { setIsNew(true); setEdit({ slug: '', title: '', body_md: '', groups: [], order: (pages ? pages.length + 1 : 1) * 10, enabled: true }); };
   const openPage = (slug) => {
+    const seq = ++pageRequest.current;
     window.PortalAPI.apiJson(`/api/applications/portail/content/${viewId}/help-pages/${encodeURIComponent(slug)}`)
-      .then(p => { setIsNew(false); setEdit({ slug: p.slug, title: p.title || '', body_md: p.body_md || '', groups: p.groups || [], order: p.order || 0, enabled: p.enabled !== false }); })
+      .then(p => { if (seq !== pageRequest.current) return; setIsNew(false); setEdit({ slug: p.slug, title: p.title || '', body_md: p.body_md || '', groups: p.groups || [], order: p.order || 0, enabled: p.enabled !== false }); })
       .catch(() => setNotice({ tone: 'danger', msg: 'Chargement de la page impossible.' }));
   };
   const savePage = () => {
@@ -174,7 +207,7 @@ function ContentConfig(props) {
       .then(r => { if (r.ok) { loadPages(); setNotice({ tone: 'neutral', msg: 'Page supprimée.' }); } else setNotice({ tone: 'danger', msg: 'Suppression impossible.' }); });
   };
 
-  React.useEffect(() => { loadTexts(); loadPages(); loadHidden(); }, [loadTexts, loadPages, loadHidden]);
+  React.useEffect(() => { if (!estAffichage) loadPages(); }, [estAffichage, loadPages]);
   React.useEffect(() => { window.lucide && window.lucide.createIcons(); }, [tab, texts, pages, edit, notice, catalogue]);
 
   return (
@@ -187,8 +220,8 @@ function ContentConfig(props) {
         </div>
             {estAffichage && audiences.length > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>Vue éditée :</span>
-                <select value={audience} onChange={e => setAudience(e.target.value)}
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Audience</span>
+                <select value={audience} disabled={hSaving} onChange={e => { if (leave()) setAudience(e.target.value); }}
                   style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--accent)',
                            background: 'var(--surface-app)', color: 'var(--text-strong)', fontSize: 13, fontWeight: 600 }}>
                   {audiences.map(a => <option key={a} value={a}>{libelleVue(a)}</option>)}
@@ -203,7 +236,11 @@ function ContentConfig(props) {
       {!estAffichage && (      <div style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'flex-end' }}>
         <div>
           <label style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)', display: 'block', marginBottom: 6 }}>Vue</label>
-          <select value={viewId} onChange={(e) => setViewId(e.target.value)} style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border-default)', background: 'var(--surface-app)', color: 'var(--text-strong)', fontSize: 13, maxWidth: 280 }}>
+          <select value={viewId} disabled={tSaving || pSaving} onChange={e => {
+            if (edit && !window.confirm('Quitter la page en cours de rédaction ?')) return;
+            pageRequest.current++;
+            setEdit(null); setPages(null); setTexts(null); setNotice(null); setViewId(e.target.value);
+          }} style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border-default)', background: 'var(--surface-app)', color: 'var(--text-strong)', fontSize: 13, maxWidth: 280 }}>
             {VIEWS.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
           </select>
         </div>
@@ -220,8 +257,20 @@ function ContentConfig(props) {
       </div>
 
       {/* ===== AFFICHAGE : montrer, renommer, ordonner ===== */}
-      {tab === 'affichage' && (
+      {tab === 'affichage' && !ready && <div role="status">
+        {failed ? 'Lecture impossible. Cliquez sur Rafraîchir pour réessayer.' :
+          audience ? 'Chargement de la vue…' : 'Aucune audience disponible.'}
+      </div>}
+      {tab === 'affichage' && ready && (
         <div>
+          <div style={{ ...cc.card, padding: 14, marginBottom: 12 }} role="status">
+            <strong>{libelleVue(audience)}</strong> · {!editable ? 'Lecture seule' : dirty ? 'Modifications en attente' : 'Modification autorisée'}
+            <div style={{ marginTop: 6, fontSize: 13 }}>
+              {admin ? 'Tuiles servies à ce groupe seul. Les droits des autres groupes restent cumulés.'
+                : 'La liste des tuiles est limitée à votre catalogue personnel.'}
+              {!editable && ' Cette vue est en dehors de votre périmètre d’écriture.'}
+            </div>
+          </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12, maxWidth: 680 }}>
             Ce que <strong>cette page</strong> montre, sous quel nom, avec quelle description et dans quel
             ordre. Ces propriétés d'affichage du portail ne modifient aucune application. Décocher ne ferme
@@ -235,10 +284,11 @@ function ContentConfig(props) {
             Noms d'icônes disponibles : <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">lucide.dev/icons</a>.
           </div>
           <div style={{ marginBottom: 12 }}>
-            <Button variant="primary" icon={<I n="save" />} onClick={saveHidden} disabled={hSaving}>
+            {editable && <Button variant="primary" icon={<I n="save" />} onClick={saveHidden} disabled={hSaving || !dirty}>
               {hSaving ? 'Enregistrement…' : 'Enregistrer'}
-            </Button>
+            </Button>}
           </div>
+          <fieldset disabled={!editable || hSaving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           {/* Menus « Mon compte » — meme liste `hidden`, un id de menu ne peut pas
               entrer en collision avec un id d'application. Les admins les voient
               toujours, sinon ils ne pourraient plus les remettre. */}
@@ -256,9 +306,9 @@ function ContentConfig(props) {
             </div>
           </div>
 
-          {catalogue.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Catalogue vide ou indisponible.</div>}
+          {catalogue.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Aucune tuile dans ce catalogue.</div>}
           {catalogue.length > 0 && (
-            <div style={cc.card}>
+            <div style={{ ...cc.card, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={{ ...cc.th, width: 60 }}>Montrer</th>
@@ -301,13 +351,15 @@ function ContentConfig(props) {
               </table>
             </div>
           )}
+          </fieldset>
         </div>
       )}
 
       {/* ===== TEXTES ===== */}
       {tab === 'textes' && (
         <div>
-          {texts === null && <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Chargement…</div>}
+          {textsFailed && <Banner tone="danger" title="Lecture des textes impossible">Enregistrement suspendu.</Banner>}
+          {!textsFailed && texts === null && <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Chargement…</div>}
           {texts !== null && KEYS.length === 0 && <div style={cc.empty}>Aucune zone déclarée (content-keys.js).</div>}
           {texts !== null && KEYS.length > 0 && (
             <React.Fragment>

@@ -1,9 +1,6 @@
 /* Configuration système — données RÉELLES (lecture seule) :
    - /api/applications/portail-ui/config -> domaine, groupes seed, applications publiées
    - /api/policy -> matrice d'accès (groupes par service)
-   - /api/sessions -> sessions actives (KC + Guacamole)
-   - /api/vms -> topologie cœur+satellites (inventaire) + métriques live
-   - /api/applications/haproxy/api/runtime -> connexions courantes par backend
    Pas de mock. VMs sans agent -> métriques nulles (supervision Grafana). */
 function ConfigConsole(props) {
   const { Badge, Button, Tabs, Banner } = window.PortalAdminDesignSystem_d1545d;
@@ -38,15 +35,25 @@ function ConfigConsole(props) {
   // sont pas arrivées (aucun défaut côté front : le serveur seul le connaît).
   // Ce n'est qu'un filtre d'affichage, chaque endpoint garde son propre gate.
   const roleIds = (_data.portalRoles || []).map(r => r.id).join(',');
-  const [roleTabs, setRoleTabs] = React.useState([]);
+  const [permissions, setPermissions] = React.useState(null);
+  const [retry, setRetry] = React.useState(0);
+  const [refreshView, setRefreshView] = React.useState(0);
+  const roleTabs = permissions?.roles === roleIds ? permissions.tabs : null;
   React.useEffect(() => {
-    if (isAdmin || !roleIds) { setRoleTabs([]); return; }
-    Promise.allSettled(roleIds.split(',').map(id =>
+    if (isAdmin || !roleIds) return;
+    let current = true;
+    setPermissions(null);
+    Promise.all(roleIds.split(',').map(id =>
       window.PortalAPI.apiJson('/api/policy/role-tabs/' + encodeURIComponent(id))))
-      .then(rs => setRoleTabs(rs.filter(r => r.status === 'fulfilled' && r.value && Array.isArray(r.value.tabs))
-        .flatMap(r => r.value.tabs).filter((t, i, all) => all.indexOf(t) === i)));
-  }, [isAdmin, roleIds]);
-  const tabAutorise = (id) => isAdmin || (roleTabs.indexOf(id) !== -1
+      .then(results => {
+        if (current) setPermissions({ roles: roleIds, tabs: results.flatMap(r => r.tabs) });
+      })
+      .catch(() => { if (current) setPermissions({ roles: roleIds, tabs: [], error: true }); });
+    return () => { current = false; };
+  }, [isAdmin, roleIds, retry]);
+  // Un onglet coché ne lève jamais la restriction d’administration de ces formulaires.
+  const adminOnly = ['session', 'links', 'content'];
+  const tabAutorise = (id) => isAdmin || (roleTabs && !adminOnly.includes(id) && roleTabs.indexOf(id) !== -1
     && (!TAB_CAPS[id] || window.PortalRoles.can(_data, TAB_CAPS[id])));
 
   // Admin : édition des onglets d'un rôle choisi dans le catalogue de
@@ -63,15 +70,18 @@ function ConfigConsole(props) {
   }, [edRole, catalogue.length]);
   React.useEffect(() => {
     if (!isAdmin || !edRole) return;
-    setEdTabs(null); setEdNotice(null);
+    let current = true;
+    setEdTabs(null); setEdMeta(null); setEdNotice(null);
     window.PortalAPI.apiJson('/api/policy/role-tabs/' + encodeURIComponent(edRole))
       .then(r => {
+        if (!current) return;
         setEdTabs(Array.isArray(r.tabs) ? r.tabs : []);
         if (Array.isArray(r.allTabs)) setAllTabs(r.allTabs);
         setEdMeta({ by: r.updatedBy, at: r.updatedAt });
       })
-      .catch(() => setEdNotice({ tone: 'danger', msg: 'Lecture des onglets impossible.' }));
-  }, [isAdmin, edRole]);
+      .catch(() => current && setEdNotice({ tone: 'danger', msg: 'Lecture des onglets impossible.' }));
+  return () => { current = false; };
+  }, [isAdmin, edRole, retry]);
   const saveEdTabs = (tabs) => {
     setEdSaving(true); setEdNotice(null);
     window.PortalAPI.api('/api/policy/role-tabs/' + encodeURIComponent(edRole), {
@@ -90,6 +100,14 @@ function ConfigConsole(props) {
     saveEdTabs(cur.indexOf(id) !== -1 ? cur.filter(t => t !== id) : [...cur, id]);
   };
 
+  const selected = catalogue.find(r => r.id === edRole);
+  const restriction = id => {
+    if (adminOnly.includes(id)) return 'Gestion réservée aux administrateurs';
+    if (TAB_CAPS[id] && !selected?.capabilities?.includes(TAB_CAPS[id])) {
+      return 'Capacité absente de ce rôle · ' + TAB_CAPS[id];
+    }
+    return '';
+  };
   const _cible = window.__configTarget || null;
   const [tab, setTab] = React.useState(
     (_cible && tabAutorise(_cible.tab)) ? _cible.tab : (isAdmin ? 'session' : 'display'));
@@ -104,31 +122,31 @@ function ConfigConsole(props) {
   const [cfg, setCfg] = React.useState(null);
   const [manifest, setManifest] = React.useState(null);
   const [infra, setInfra] = React.useState(null);    // topologie + métriques (admin/infra)
-  const [stats, setStats] = React.useState(null);   // sessions-stats (keycloak + guacamole)
-  const [hap, setHap] = React.useState(null);        // runtime HAProxy (agent, enveloppe S3)
   const [focus, setFocus] = React.useState(null);    // host de la VM focalisée dans le graphe
   const [cstats, setCstats] = React.useState({ host: null, loading: false, byName: {} }); // stats/conteneur du focus
   const [loading, setLoading] = React.useState(true);
 
-  const load = React.useCallback(() => {
+  const needsFleet = (tab === 'infra' || tab === 'containers') && !!tabAutorise(tab);
+  const needsPolicy = ['session', 'security', 'access'].includes(tab) && !!tabAutorise(tab);
+  React.useEffect(() => {
+    if (!needsPolicy && !needsFleet) { setLoading(false); return; }
+    let current = true;
     setLoading(true);
     Promise.allSettled([
-      window.PortalAPI.apiJson('/api/applications/portail-ui/config'),
-      window.PortalAPI.apiJson('/api/policy'),
-      window.PortalAPI.apiJson('/api/vms'),
-      window.PortalAPI.apiJson('/api/sessions'),
-      window.PortalAPI.apiJson('/api/applications/haproxy/api/runtime'),
-    ]).then(([c, m, inf, s, h]) => {
-      setCfg(c.status === 'fulfilled' ? c.value : null);
-      setManifest(m.status === 'fulfilled' ? m.value : null);
-      setInfra(inf.status === 'fulfilled' ? inf.value : null);
-      setStats(s.status === 'fulfilled' ? s.value : null);
-      // l'agent renvoie une enveloppe S3 {..., data:{info,frontends,backends}}
-      setHap(h.status === 'fulfilled' ? (h.value.data || h.value) : null);
+      needsPolicy ? window.PortalAPI.apiJson('/api/applications/portail-ui/config') : null,
+      needsPolicy ? window.PortalAPI.apiJson('/api/policy') : null,
+      needsFleet ? window.PortalAPI.apiJson('/api/vms') : null,
+    ]).then(([c, m, inf]) => {
+      if (!current) return;
+      if (needsPolicy) {
+        setCfg(c.status === 'fulfilled' ? c.value : null);
+        setManifest(m.status === 'fulfilled' ? m.value : null);
+      }
+      if (needsFleet) setInfra(inf.status === 'fulfilled' ? inf.value : null);
       setLoading(false);
     });
-  }, []);
-  React.useEffect(() => { load(); }, [load]);
+    return () => { current = false; };
+  }, [needsFleet, needsPolicy, retry]);
   React.useEffect(() => { window.lucide && window.lucide.createIcons(); }, [tab, loading]);
 
   // --- Dérivés réels ---
@@ -153,17 +171,6 @@ function ConfigConsole(props) {
     return Object.keys(g).sort().map(n => ({ name: n, role: g[n].role, svcs: [...new Set(g[n].svcs)] }));
   })();
 
-  // --- Onglet Sessions ---
-  // Keycloak : sessions actives par client OIDC (couvre keycloak, oauth2-proxy, guacamole-OIDC…)
-  const kc = stats && stats.keycloak && !stats.keycloak.error ? stats.keycloak : null;
-  const guac = stats && stats.guacamole && !stats.guacamole.error ? stats.guacamole : null;
-  // HAProxy : sessions courantes par backend = somme des scur des serveurs.
-  const hapBackends = (hap && hap.backends ? hap.backends : []).map(b => ({
-    name: b.name, status: b.status,
-    scur: (b.servers || []).reduce((n, s) => n + (parseInt(s.scur, 10) || 0), 0),
-    servers: (b.servers || []).length,
-  })).filter(b => b.servers > 0).sort((a, b) => b.scur - a.scur);
-  const hapTotal = hapBackends.reduce((n, b) => n + b.scur, 0);
   const fmtDate = (iso) => { if (!iso) return '—'; try { return new Date(iso).toLocaleString('fr-FR'); } catch (e) { return iso; } };
 
   // --- Onglet Infrastructure (topologie inventaire + métriques live) ---
@@ -315,7 +322,7 @@ function ConfigConsole(props) {
   // Au focus : scroll/highlight de la carte + récupération des stats par conteneur
   // (CPU/RAM/volume) de la VM — appel à la demande (coûteux côté agent).
   React.useEffect(() => {
-    if (!focus) { setCstats({ host: null, loading: false, byName: {} }); return; }
+    if (!focus || !isAdmin) { setCstats({ host: null, loading: false, byName: {} }); return; }
     const el = document.getElementById('vmcard-' + focus);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     setCstats({ host: focus, loading: true, byName: {} });
@@ -326,9 +333,13 @@ function ConfigConsole(props) {
         setCstats({ host: focus, loading: false, byName: by });
       })
       .catch(() => setCstats({ host: focus, loading: false, byName: {} }));
-  }, [focus]);
+  }, [focus, isAdmin]);
 
-  const actions = <Button variant="secondary" icon={<I n="refresh-cw" />} onClick={load}>Rafraîchir</Button>;
+  const actions = <Button variant="secondary" icon={<I n="refresh-cw" />} onClick={() => {
+    if (props.canLeave && !props.canLeave()) return;
+    if (tab === 'display' && tabAutorise(tab)) setRefreshView(n => n + 1);
+    else setRetry(n => n + 1);
+  }} disabled={edSaving}>Rafraîchir</Button>;
 
   const KV = ({ title, rows }) => (
     <section style={cf.section}>
@@ -361,7 +372,7 @@ function ConfigConsole(props) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {window.PageHeader({ title: 'Configuration système', actions })}
       <div style={{ padding: '0 32px', background: 'var(--surface-card)', borderBottom: '1px solid var(--border-subtle)' }}>
-        <Tabs active={tab} onChange={setTab} items={[
+        <Tabs active={tab} onChange={id => { if (!props.canLeave || props.canLeave()) setTab(id); }} items={[
           { id: 'session', label: 'Session & SSO', icon: <I n="settings-2" /> },
           { id: 'security', label: 'Matrice d\'accès', icon: <I n="shield-check" />, count: matrix.length },
           { id: 'access', label: 'Groupes & apps', icon: <I n="users" /> },
@@ -379,12 +390,16 @@ function ConfigConsole(props) {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: 32 }}>
+        {!tabAutorise(tab) ? (
+          <div role="status">{permissions?.error ? 'Lecture des onglets impossible. Cliquez sur Rafraîchir.'
+            : roleIds && !roleTabs ? 'Chargement des onglets…' : 'Aucun onglet disponible pour ce rôle.'}</div>
+        ) : <>
         {/* Deux onglets, un seul composant : `display` regle CE QUE LE PORTAIL
             MONTRE (menus de nav, tuiles de l'accueil), `content` edite les
             TEXTES et pages d'aide d'une vue. Meme document cote serveur, mais
             l'interface n'a pas a exposer son rangement — on classe par tache. */}
-        {tab === 'display' && window.ContentConfig && <window.ContentConfig section="display" data={_data} />}
-        {tab === 'content' && window.ContentConfig && <window.ContentConfig section="content" />}
+        {tab === 'display' && window.ContentConfig && <window.ContentConfig key="display" section="display" data={_data} leaveGuard={props.leaveGuard} refresh={refreshView} />}
+        {tab === 'content' && window.ContentConfig && <window.ContentConfig key="content" section="content" />}
         {tab === 'links' && window.LinksConfig && <window.LinksConfig />}
 
         {loading && <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Chargement de la configuration…</div>}
@@ -424,18 +439,24 @@ function ConfigConsole(props) {
               <div style={{ ...cf.card, marginBottom: 16 }}>
                 <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-subtle)', fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                   <strong>Onglets visibles par rôle</strong>
-                  <select value={edRole} onChange={e => setEdRole(e.target.value)} style={{ padding: 4, fontSize: 13, fontFamily: 'inherit' }}>
+                  <select disabled={edSaving} value={edRole} onChange={e => { setEdTabs(null); setEdRole(e.target.value); }} style={{ padding: 4, fontSize: 13, fontFamily: 'inherit' }}>
                     {catalogue.map(r => <option key={r.id} value={r.id}>{r.navSection || r.id}</option>)}
                   </select>
-                  <span>Onglets cochés : ceux qu'un titulaire du rôle peut ouvrir dans cette console. Aucun droit d'écriture n'en découle : chaque action reste contrôlée par son propre endpoint.</span>
+                  <span>Chaque case modifie immédiatement les onglets proposés. Les capacités des rôles se cumulent. Elles restent définies dans l’inventaire.</span>
                   {edMeta && edMeta.by && <span>Dernière modification par {edMeta.by}{edMeta.at ? ' le ' + fmtDate(edMeta.at) : ''}.</span>}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, padding: '12px 14px' }}>
-                  {edTabs === null ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chargement…</span>
+                  {selected && <details style={{ width: '100%' }}>
+                    <summary style={{ cursor: 'pointer' }}>{selected.navSection} · {selected.onlyGroups?.join(', ') || 'Hors populations réservées'} · {selected.capabilities.length} capacités</summary>
+                    {selected.capabilities.join(' · ')}
+                  </details>}
+                  {edTabs === null ? (edNotice ? null : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chargement…</span>)
                     : (allTabs || Object.keys(TAB_LABELS)).map(id => (
                     <label key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13, color: 'var(--text-body)', cursor: edSaving ? 'default' : 'pointer', opacity: edSaving ? 0.6 : 1 }}>
-                      <input type="checkbox" disabled={edSaving} checked={edTabs.indexOf(id) !== -1} onChange={() => toggleEdTab(id)} />
-                      {TAB_LABELS[id] || id}
+                      <input type="checkbox" disabled={edSaving || !!restriction(id)} checked={edTabs.indexOf(id) !== -1} onChange={() => toggleEdTab(id)} />
+                      <span>{TAB_LABELS[id] || id}
+                        {restriction(id) && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{restriction(id)}</small>}
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -661,6 +682,7 @@ function ConfigConsole(props) {
             </div>
           </React.Fragment>
         )}
+        </>}
       </div>
     </div>
   );
