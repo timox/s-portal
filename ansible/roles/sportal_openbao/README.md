@@ -4,16 +4,9 @@ Déploie [OpenBao](https://openbao.org) (fork open-source de HashiCorp Vault,
 gouverné par la Linux Foundation) comme **autorité centrale des secrets et des
 clés** de la stack, via `docker_compose_v2`.
 
-**Déploiement** : sur la VM satellite DÉDIÉE OpenBao
-`portal-sat0.example.lan` (10.0.1.84, groupe `sportal_openbao`, réseau Docker
-`sportal-net`).
-**Hostname public** : `openbao.{{ sportal_domain }}` (UI/CLI humaine via
-HAProxy + oauth2-proxy, gate groupe `example-admin-portail`).
-
-Conception complète, bootstrap, seal/unseal, moteurs de secrets et phasage :
-[`environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md`](../../../environments/prod/docs/05-securite/OPENBAO-SECRETS-VAULT.md).
-Dossier d'architecture et d'exploitation (DAT et DEX, fiches réflexes) :
-[`environments/prod/docs/04-modules/openbao/EXPLOITATION.md`](../../../environments/prod/docs/04-modules/openbao/EXPLOITATION.md).
+Le groupe `sportal_openbao` désigne la cible de déploiement. Consulter le
+[guide d’installation](../../../docs/INSTALLATION.md) pour l’amorçage et le
+[guide de configuration](../../../docs/CONFIGURATION.md) pour les secrets.
 
 ## Stack Docker
 
@@ -72,7 +65,7 @@ Un répertoire de données recréé ou monté à la main doit appartenir à l'ui
 
 ⚠️ La clé static d'unseal vit dans le `.env` (0600), **hors du volume raft**, et
 fait partie du plan de DR : un snapshot raft est **inexploitable sans elle**.
-Compromis at-rest documenté dans OPENBAO-SECRETS-VAULT.md §5.
+Conserver une sauvegarde protégée de cette clé hors de la VM.
 
 ### TLS
 
@@ -104,14 +97,13 @@ premier run : le conteneur tourne ≠ vault utilisable.
 5. Persister recovery keys + clé static HORS git.
 ```
 
-Scripté dans `environments/prod/openbao/bootstrap-openbao.sh` (shell one-shot
-interactif, cf. `feedback_ansible_no_oneshot`). Détail complet : OPENBAO-SECRETS-VAULT.md §9.
+Pour le premier démarrage, suivre le [guide d’installation](../../../docs/INSTALLATION.md)
+qui précise quand exécuter `environments/prod/openbao/bootstrap-openbao.sh`.
 
-## Utilisation — cert wildcard Let's Encrypt
+## Utilisation — certificat wildcard Let's Encrypt
 
-Architecture et rationale : OPENBAO-SECRETS-VAULT.md §9bis. OpenBao **n'émet
-rien lui-même** (son moteur PKI ne fait que serveur ACME) — `lego` (conteneur
-éphémère) parle à Let's Encrypt, OpenBao stocke le résultat.
+Pour le certificat public, `lego` (conteneur éphémère) contacte Let's Encrypt.
+OpenBao stocke le résultat.
 
 ### Première fois (après bootstrap-openbao.sh)
 
@@ -162,10 +154,7 @@ c'est un modèle pull.
 
 La section 6 de `bootstrap-openbao.sh` pose la PKI interne : rôle `internal` restreint (`allowed_domains`, pas
 `allow_any_name`) et une AppRole `pki-issuer` dédiée à l'émission
-self-service. Mode d'emploi orienté usage (émettre/suivre/révoquer depuis la
-page admin Certificats) :
-`environments/prod/docs/04-modules/openbao/GESTION-CERTIFICATS.md`. Rationale
-d'architecture : `OPENBAO-SECRETS-VAULT.md` §9ter.
+self-service depuis la page d’administration des certificats.
 
 ```
 1. (Re)bootstrap sur .84 (idempotent) :

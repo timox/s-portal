@@ -8,8 +8,7 @@ conteneur `agent` (rôle `sportal_agent`, capability `bastion`), lui-même appel
 `credentials-api` sur le cœur. État au 24/09/2026, établi depuis le rôle, le
 playbook `deploy-bastion.yml`, `credentials-api/routes/bastion.py` et l'inventaire.
 
-Le fonctionnel (public, plafond RAM, limites d'exploitation) est dans
-`environments/prod/docs/04-modules/navigateur-confine/README.md`. Le Guacamole
+Le Guacamole
 dédié qui affiche les sessions (`/ephnav`) est déployé par
 [`sportal_bastion_guac`](../sportal_bastion_guac/README.md).
 

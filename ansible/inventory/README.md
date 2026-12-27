@@ -23,13 +23,24 @@ du cœur : le renommer si `hosts.yml` change ce nom.
 ## Hiérarchie des variables
 
 Du plus prioritaire au moins prioritaire : extra-vars (à réserver au dépannage),
-`host_vars`, `group_vars/<groupe>`, `group_vars/all`, defaults des rôles. Une valeur
-d'exploitation vit dans l'inventaire et se trace par `git log` ; une surcharge en
-extra-vars est invisible et dérive.
+`host_vars`, `group_vars/<groupe>`, `group_vars/all`, defaults des rôles. Documenter les réglages permanents dans l’inventaire.
+Ne jamais versionner les valeurs secrètes.
 
 ## Démarrer
 
+Depuis la racine du dépôt, créer le fichier de secrets local à partir du
+modèle s’il n’existe pas encore. Le mode `600` en réserve la lecture et
+l’écriture au propriétaire.
+
 ```bash
-cp ansible/inventory/secrets.yml.example ansible/inventory/group_vars/all/secrets.yml
-$EDITOR ansible/inventory/hosts.yml ansible/inventory/group_vars/all/main.yml
+secrets=ansible/inventory/group_vars/all/secrets.yml
+if [ ! -e "$secrets" ]; then
+  install -m 600 ansible/inventory/secrets.yml.example "$secrets"
+fi
 ```
+
+Renseigner ce fichier local, puis adapter `hosts.yml`, `group_vars/all/main.yml`
+et les fichiers de `host_vars/`. Si le fichier local existe déjà, comparer
+ses clés au modèle et compléter les valeurs manquantes sans le remplacer.
+Pour les secrets lus dans OpenBao, suivre le
+[guide de configuration](../../docs/CONFIGURATION.md).

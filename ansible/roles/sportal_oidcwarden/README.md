@@ -121,9 +121,7 @@ Navigateur ──▶ vault.<domain>/login
 
 ### Pré-requis
 
-1. **Keycloak realm avec flow passkey activé** — procédure complète dans
-   [`environments/prod/docs/04-modules/keycloak/PASSKEY-2FA-FLOW.md`](../../../environments/prod/docs/04-modules/keycloak/PASSKEY-2FA-FLOW.md).
-   Résumé :
+1. **Activer le flux passkey dans le realm Keycloak**
    - *Authentication → Policies → WebAuthn Passwordless Policy* :
      `Require Resident Key: Yes`, `User Verification Requirement: required`
    - Dupliquer le flow `browser` → `browser-passkey` (Username Form +
@@ -218,9 +216,6 @@ Ne pas activer `sso_only=true` immédiatement pour tous les utilisateurs :
 3. **Phase 3** : `sso_only=true` — passwordless activé en hard.
 
 État actuel : **Phase 1** (`sportal_oidcwarden_sso_only: false` par défaut).
-
-Voir la roadmap globale MFA →
-[`environments/prod/docs/05-securite/STRATEGIE-MFA-WEBAUTHN-VS-RADIUS.md`](../../../environments/prod/docs/05-securite/STRATEGIE-MFA-WEBAUTHN-VS-RADIUS.md).
 
 ---
 

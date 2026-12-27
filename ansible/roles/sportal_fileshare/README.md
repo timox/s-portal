@@ -81,8 +81,8 @@ point de montage côté client.
 
 ## Flux réseau
 
-Flux 64 de `environments/prod/docs/05-securite/MATRICE-FLUX.md` :
-`10.0.1.90 → 10.0.1.86`, TCP 445.
+Autoriser le trafic TCP sur le port 445 depuis les clients du groupe
+`sportal_bastion_guac` vers le serveur `sportal_fileshare_host`.
 
 ## Pièges
 

@@ -7,9 +7,9 @@ VMs** (backup ad-hoc, debug, regen, sync). Ils complètent les playbooks
 Ansible mais NE SONT PAS des wrappers de playbooks : ils s'exécutent
 directement sur la VM cible, hors du contexte Ansible.
 
-> **Règle architecturale** : Ansible = déploiement idempotent reproductible.
-> Tout utilitaire one-shot / debug / admin runtime → script shell, pas un
-> playbook. Voir `docs/02-deploiement/SOURCE-DE-VERITE-CONTROLEUR.md`.
+> Utiliser les [playbooks Ansible](../PLAYBOOKS.md) pour le déploiement.
+> Les scripts ci-dessous couvrent des opérations ponctuelles de diagnostic
+> et d’administration.
 
 ## Sommaire
 
@@ -232,7 +232,7 @@ n'appelle plus les anciens chemins.
 
 ## Voir aussi
 
-- `docs/02-deploiement/SOURCE-DE-VERITE-CONTROLEUR.md` — règle source unique
-- `docs/09-archive/DEPLOY.md` — vue d'ensemble déploiement de l'ère `deploy.sh` (archivée, commit `d969b114`)
+- [Guide d’installation](../../docs/INSTALLATION.md)
+- [Configuration et secrets](../../docs/CONFIGURATION.md)
 - `ansible/roles/sportal_config/templates/dot_env.j2` — template du `.env` rendu sur la VM
-- `ansible/inventory/group_vars/all/secrets.yml` — secrets canoniques
+- [Inventaire et modèle de secrets](../inventory/README.md)

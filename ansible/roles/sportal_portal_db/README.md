@@ -10,7 +10,7 @@ sur l'hôte : joignable uniquement par `sportal-net` sous le nom `sportal-postgr
 | Élément | Valeur | Source |
 |---|---|---|
 | Playbook | `deploy-core.yml` (`hosts: sportal`), rôle exécuté **avant** `sportal_credentials_api` (sa connexion par défaut pointe ici), tags `portal_db`, `deploy` | `deploy-core.yml:79-86` |
-| Vars passées par le playbook | `prod_dir: {{ sportal_project_dir }}/environments/prod`, `env_file: {{ sportal_project_dir }}/environments/prod/.env` (variables courtes, reliquat listé dans `CLAUDE.md` « Reste à finaliser ») | `deploy-core.yml:80-83` |
+| Vars passées par le playbook | `prod_dir: {{ sportal_project_dir }}/environments/prod`, `env_file: {{ sportal_project_dir }}/environments/prod/.env` | `deploy-core.yml:80-83` |
 | Compose | `environments/prod/portal-db/docker-compose.yml` (versionné) : image `${PORTAL_DB_IMAGE:-postgres:16-alpine}`, `POSTGRES_DB/USER/PASSWORD` depuis le `.env`, volume `/data/sportal-postgres:/var/lib/postgresql/data`, healthcheck `pg_isready` | compose |
 | Variables `.env` | `PORTAL_DB_IMAGE`, `PORTAL_DB_HOST`, `PORTAL_DB_PORT`, `PORTAL_DB_NAME`, `PORTAL_DB_USER`, `PORTAL_DB_PASSWORD` | `dot_env.j2:119-124` |
 | Inventaire | `sportal_portal_db_image: postgres:16-alpine`, `_host: sportal-postgres`, `_port: 5432`, `_name: sportal_portal`, `_user: sportal` ; `sportal_portal_db_password` dans `secrets.yml` (généré) | `all/main.yml:398-407` |

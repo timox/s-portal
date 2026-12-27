@@ -15,7 +15,7 @@ Source de l'extension : `contributions/guacamole-logout-redirect/` ; build :
 | Ordre | Tâche | Détail |
 |---|---|---|
 | 1 | `file` | crée `sportal_guacamole_logout_redirect_ext_dest_dir` (`/data/guacamole/extensions`, root `0755`) |
-| 2 | `uri` sur `https://api.github.com/repos/<repo>/releases/tags/<tag>` | `Authorization: token {{ sportal_github_token }}` (dépôt privé : l'URL `releases/download/...` ne fonctionne pas avec un jeton), `no_log` |
+| 2 | `uri` sur `https://api.github.com/repos/<repo>/releases/tags/<tag>` | `Authorization: token {{ sportal_github_token }}`, `no_log` |
 | 3 | `set_fact` | URL API de l'asset nommé `sportal_guacamole_logout_redirect_ext_dest_name` |
 | 4 | `get_url` | `Accept: application/octet-stream` (GitHub redirige vers S3), `force: {{ ..._rebuild }}` → le JAR n'est retéléchargé que si absent ou si `_rebuild=true` |
 | 5 | `docker_container_info guacamole-web` | présence du conteneur |
@@ -34,7 +34,7 @@ Le dossier `/data/guacamole/extensions` est monté par `guacamole-web` en
 | `sportal_guacamole_logout_redirect_ext_dest_name` | `guacamole-logout-redirect.jar` | nom du JAR (et de l'asset) |
 | `sportal_guacamole_logout_redirect_ext_rebuild` | `false` | forcer le re-téléchargement |
 | `sportal_guacamole_logout_redirect_ext_restart` | `true` | redémarrer `guacamole-web` après changement |
-| `sportal_github_token` | — | **requis**, `group_vars/all/secrets.yml` (chargé par `vars_files` du playbook) |
+| `sportal_github_token` | — | Jeton envoyé à l’API GitHub, lu par défaut dans OpenBao (`secret/apps/github-ghcr`, champ `token`) |
 
 Aucune de ces variables n'est surchargée dans l'inventaire.
 
@@ -66,4 +66,4 @@ ansible-playbook deploy-guacamole-logout-redirect-ext.yml --limit portal-sat1.ex
 - `ansible/deploy-guacamole-logout-redirect-ext.yml`
 - `environments/prod/guacamole/docker-compose.yml:106`
 - `contributions/guacamole-logout-redirect/`, `.github/workflows/build-logout-redirect-extension.yml`
-- `ansible/inventory/group_vars/all/secrets.yml` (clé `sportal_github_token`, l. 15)
+- [Inventaire](../../inventory/group_vars/all/main.yml) (`sportal_github_token`)

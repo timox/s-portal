@@ -168,8 +168,7 @@ Mappers communs : `groups` (Group Membership), `email`, `preferred_username`.
 
 - **Vaultwarden/OIDCWarden** : rôles via `resource_access.vaultwarden.roles`.
 
-Voir [`../../../environments/prod/docs/04-modules/`](../../../environments/prod/docs/04-modules/)
-pour les guides détaillés par service.
+Voir le [guide de configuration](../../../docs/CONFIGURATION.md) pour les groupes et les droits.
 
 ---
 

@@ -1,25 +1,9 @@
 # sportal_syslog
 
-Receveur syslog centralisé du core (10.0.1.85). Concentre les logs des
-satellites (.84, .86 à .90) puis relaie le tout vers Loki/Alloy distant.
-
-**Ce rôle ne s'exécute que sur le core.** Les satellites n'ont pas besoin
-de receiver — ils émettent via le log-driver Docker (cf. `sportal_host`).
-
-## Architecture
-
-```
-satellites .86-.89  ──UDP/514──▶  core .85 (ce rôle)
-                                       │  forward agrégé
-                                       ▼
-                                Loki/Alloy 10.10.0.231:514
-                                       │
-                                       ▼
-                                  Grafana
-```
-
-Voir la section **Observabilité — architecture des logs** dans le
-`CLAUDE.md` racine du repo pour le rationale complet.
+Le cœur reçoit les journaux des satellites via le pilote syslog de Docker.
+Il les stocke localement et peut les relayer vers un collecteur distant.
+Configurer `sportal_syslog_remote_target` dans
+[l’inventaire](../../inventory/group_vars/all/main.yml) selon votre réseau.
 
 ## Implémentation
 
@@ -29,8 +13,7 @@ Le rôle pose un drop-in rsyslog `/etc/rsyslog.d/50-sportal-remote.conf`
 1. Active les modules `imudp` + `imtcp` sur le port 514
 2. Stocke localement les messages reçus dans
    `{{ sportal_syslog_log_dir }}/<fromhost-ip>/<programname>.log`
-3. Forwarde tout le trafic reçu vers `sportal_syslog_remote_target`
-   (Loki/Alloy distant)
+3. Relaie les journaux vers `sportal_syslog_remote_target` si la cible est renseignée
 
 Le service `rsyslog` est redémarré (`state: restarted`) via le handler
 `restart rsyslog` quand le drop-in change. Le rôle pose aussi
@@ -47,7 +30,7 @@ purge des logs orphelins qui appelle `api-v2` (`/api/logs/purge`).
 |----------|--------|-------------|
 | `sportal_deploy_syslog` | `true` sur le core, `false` sur les satellites (via `group_vars/sportal_satellites.yml`) | Active le déploiement |
 | `sportal_syslog_log_dir` | `/data/syslog/logs` | Répertoire de stockage local |
-| `sportal_syslog_remote_target` | `10.10.0.231:514` | Cible UDP du relais (vide = pas de forward) |
+| `sportal_syslog_remote_target` | Défini par l’inventaire | Cible UDP du relais (vide = pas de forward) |
 | `sportal_syslog_udp_port` / `_tcp_port` | `514` / `514` | Ports d'écoute |
 | `sportal_syslog_logrotate_rotate` | `3` | Rotations conservées (jours) |
 | `sportal_syslog_logrotate_maxsize` | `100M` | Rotation anticipée au-delà |
