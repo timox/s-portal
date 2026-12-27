@@ -47,7 +47,12 @@ class IdleWarningModelATests(unittest.TestCase):
         self.assertNotIn("/api/user'", body)
 
     def test_server_poll_is_limited_to_policy_and_sso_state(self):
-        self.assertIn("if (d.active === false) { forceLogout('session_ended');", self.source)
+        # La fin de session doit rester immédiate, même pendant une édition.
+        inactive = self.source.split("if (d.active === false) {", 1)[1].split("}", 1)[0]
+        self.assertIn("forceLogout(maxAtDetection != null && maxAtDetection <= 0 "
+                      "? 'max_lifespan' : 'session_ended');", inactive)
+        self.assertIn("return;", inactive)
+        self.assertNotIn("confirm(", inactive)
         self.assertIn("inactivityLock.current = Number(d.inactivityLockSecs)", self.source)
         self.assertIn("lockCountdown.current = Number(d.lockCountdownSecs)", self.source)
         self.assertNotRegex(self.source, r"setRemaining\(d\.remainingSecs\)")
