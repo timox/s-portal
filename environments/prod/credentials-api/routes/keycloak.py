@@ -295,17 +295,13 @@ def search_keycloak_users():
         return roles.kc_unavailable()
     token = get_keycloak_service_token()
     if not token:
-        return jsonify({'users': []})
+        return roles.kc_unavailable()
     out = []
+    headers = {'Authorization': f'Bearer {token}'}
     for realm in KEYCLOAK_REALMS:
+        url = f"{KEYCLOAK_URL}/admin/realms/{realm}/users"
         try:
-            r = http_requests.get(
-                f"{KEYCLOAK_URL}/admin/realms/{realm}/users",
-                params={'search': q, 'max': 20, 'briefRepresentation': 'true'},
-                headers={'Authorization': f'Bearer {token}'}, timeout=10)
-            if not r.ok:
-                continue
-            for u in r.json():
+            for u in roles.iter_keycloak_users(url, headers, brief=True, search=q, page_size=100):
                 if not visible(u.get('username')):
                     continue
                 out.append({
@@ -313,9 +309,11 @@ def search_keycloak_users():
                     'name': ((u.get('firstName') or '') + ' ' + (u.get('lastName') or '')).strip(),
                     'email': u.get('email'),
                 })
-        except Exception:
-            logger.warning("keycloak users (realm %s) indisponible", realm, exc_info=True)
-    return jsonify({'users': out[:30]})
+                if len(out) == 30:
+                    return jsonify({'users': out})
+        except roles.KeycloakUnavailable:
+            return roles.kc_unavailable()
+    return jsonify({'users': out})
 
 
 def _compute_portal_access(groups):
@@ -524,6 +522,13 @@ def group_members(name):
     refus = roles.require_capability(_CAP)
     if refus:
         return refus
+    page = request.args.get('page', type=int)
+    if 'page' in request.args and (page is None or page < 1):
+        return jsonify({'error': 'Page invalide'}), 400
+    query = request.args.get('q', '').strip().casefold()
+    # Sans page, préserver la forme historique pour les autres consommateurs.
+    limit = 50 if page else 500
+    skip = ((page or 1) - 1) * limit
     name = (name or '').strip()
     if not name:
         return jsonify({'error': 'nom de groupe requis'}), 400
@@ -545,31 +550,43 @@ def group_members(name):
                 f"{KEYCLOAK_URL}/admin/realms/{realm}/groups",
                 params={'search': name, 'exact': 'true', 'briefRepresentation': 'true'},
                 headers={'Authorization': f'Bearer {token}'}, timeout=10)
-            if not g.ok or not g.json():
+            if not g.ok:
+                return roles.kc_unavailable()
+            if not g.json():
                 continue
             group = next((x for x in g.json() if x.get('name') == name), None)
             if not group:
                 continue
             gid = group.get('id')
-            m = http_requests.get(
-                f"{KEYCLOAK_URL}/admin/realms/{realm}/groups/{gid}/members",
-                params={'briefRepresentation': 'false', 'max': 500},
-                headers={'Authorization': f'Bearer {token}'}, timeout=10)
-            # sAMAccountName = username Keycloak (mapper LDAP username) ;
-            # department = attribut Keycloak, absent tant qu'il n'est pas
-            # mappe depuis l'AD : renvoye vide, jamais invente.
-            members = [{'username': u.get('username'),
-                        'givenName': u.get('firstName') or '',
-                        'sn': u.get('lastName') or '',
-                        'mail': u.get('email') or '',
-                        'department': ((u.get('attributes') or {}).get('department') or [''])[0],
-                        'compagnie': _compagnie_of(u),
-                        'enabled': bool(u.get('enabled'))} for u in (m.json() if m.ok else [])
-                       if visible(u.get('username'))]
-            members.sort(key=lambda u: (u['username'] or '').lower())
-            return jsonify({'group': name, 'exists': True, 'members': members})
-        except Exception:
-            logger.warning("keycloak members groupe %s (realm %s) indisponible",
-                           name, realm, exc_info=True)
+            url = f"{KEYCLOAK_URL}/admin/realms/{realm}/groups/{gid}/members"
+            headers = {'Authorization': f'Bearer {token}'}
+            members = []
+            # Le décalage et la suite portent uniquement sur les résultats visibles.
+            for u in roles.iter_keycloak_users(url, headers, brief=False, page_size=100):
+                if not visible(u.get('username')):
+                    continue
+                attrs = u.get('attributes') or {}
+                member = {
+                    'username': u.get('username'), 'givenName': u.get('firstName') or '',
+                    'sn': u.get('lastName') or '', 'mail': u.get('email') or '',
+                    'department': (attrs.get('department') or [''])[0],
+                    'compagnie': _compagnie_of(u), 'enabled': bool(u.get('enabled')),
+                }
+                if query and query not in ' '.join(v for v in member.values()
+                                                  if isinstance(v, str)).casefold():
+                    continue
+                if skip:
+                    skip -= 1
+                    continue
+                members.append(member)
+                if len(members) > limit:
+                    break
+            result = members[:limit]
+            if page is None:
+                result.sort(key=lambda u: (u['username'] or '').lower())
+            return jsonify({'group': name, 'exists': True, 'members': result,
+                            'hasMore': len(members) > limit})
+        except (roles.KeycloakUnavailable, http_requests.RequestException, ValueError):
+            return roles.kc_unavailable()
     return jsonify({'group': name, 'exists': False, 'members': [],
                     'error': 'Cible introuvable', 'code': 'target_not_found'}), 404

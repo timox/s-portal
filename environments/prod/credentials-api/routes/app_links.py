@@ -90,6 +90,16 @@ def my_app_links():
 
     Manifeste absent ou illisible -> 503 : le portail n'invente pas un catalogue
     de repli, il dit que sa source est indisponible."""
+    groups = request.groups
+    if 'group' in request.args:
+        import roles
+        from routes.content import VIEW_AUDIENCES
+        if not roles.is_admin():
+            return jsonify({'error': 'Réservé aux administrateurs', 'code': 'admin_required'}), 403
+        audience = request.args['group']
+        if audience not in VIEW_AUDIENCES:
+            return jsonify({'error': 'Audience inconnue', 'code': 'bad_request'}), 400
+        groups = [audience]
     try:
         apps = _projection()
     except Exception:
@@ -101,7 +111,7 @@ def my_app_links():
     from routes.links import load_free_links
     catalogue = apps + _free_as_catalogue(apps, load_free_links()) + _published_connections()
     catalogue.sort(key=lambda x: (x.get('order') or 0, (x.get('label') or '').lower()))
-    visibles = [a for a in catalogue if served_to(a, request.groups)]
+    visibles = [a for a in catalogue if served_to(a, groups)]
     return jsonify({'links': visibles})
 
 

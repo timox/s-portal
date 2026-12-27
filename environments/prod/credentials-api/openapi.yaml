@@ -527,9 +527,12 @@ paths:
       security: [{ oauth2ProxyHeaders: [] }]
       parameters:
         - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 }, description: "Page de 50 membres après filtrage. Sans page, limite historique de 500." }
+        - { name: q, in: query, schema: { type: string }, description: "Filtre texte sur les membres visibles." }
       responses:
+        '400': { description: "Page invalide." }
         '200':
-          description: "Membres du groupe."
+          description: "Membres visibles du groupe."
           content:
             application/json:
               schema:
@@ -537,6 +540,7 @@ paths:
                 properties:
                   group: { type: string }
                   exists: { type: boolean }
+                  hasMore: { type: boolean, description: "Autres résultats visibles disponibles." }
                   members:
                     type: array
                     items:
@@ -3796,7 +3800,11 @@ paths:
         source: "policy-manifest.json, sportal_settings ('links:free'), attributs des connexions Guacamole."
         mecanisme: "Fusion puis filtrage par groupes de l'appelant. [routes/app_links.py my_app_links]"
       security: [{ oauth2ProxyHeaders: [] }]
+      parameters:
+        - { name: group, in: query, schema: { type: string }, description: "Admin seul, projection pour une audience déclarée. Sans ce paramètre, groupes de l’appelant." }
       responses:
+        '400': { description: "Audience inconnue." }
+        '403': { description: "Projection par audience réservée aux administrateurs." }
         '200': { description: "{ links: [...] } visibles de l'appelant.", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '503': { description: "Catalogue indisponible : manifeste illisible (code manifest_unavailable). Aucun fallback.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/rdweb/apps:
@@ -4279,7 +4287,8 @@ paths:
         mecanisme: "Résolution de l'audience, visibilité du groupe, lecture. [routes/content.py get_presentation]"
       security: [{ oauth2ProxyHeaders: [] }]
       responses:
-        '200': { description: "{ hidden, labels, order, descriptions, group }.", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '503': { description: "Lecture indisponible." }
+        '200': { description: "{ hidden, labels, order, descriptions, group, canEdit }.", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '400': { description: "Vue inconnue, ou nom de groupe invalide.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: "Groupe hors du périmètre de l'appelant (code out_of_scope).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: "Aucune audience ne correspond aux groupes de l'appelant (code no_audience).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
